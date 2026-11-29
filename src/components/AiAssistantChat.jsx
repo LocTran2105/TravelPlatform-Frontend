@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { API_BASE_URL } from '../config/api';
 import { toast } from '../utils/toast';
+import useDraggableBubble from '../hooks/useDraggableBubble';
 
 const PLACE_MIME_TYPE = 'application/x-travel-place';
 
@@ -158,6 +159,8 @@ export default function AiAssistantChat({ tripId, trip, onTripUpdated, onAddPlac
   const firstDayId = tripDays[0]?.id != null ? String(tripDays[0].id) : '';
 
   const [isOpen, setIsOpen] = useState(false);
+  // Bong bóng mở chat kéo thả được, thả ra thì hút vào mép / góc gần nhất (kiểu AssistiveTouch)
+  const bubble = useDraggableBubble({ storageKey: 'ai-chat-bubble-pos', size: 56, margin: 20 });
   const [win, setWin] = useState(readWindow);
   const [isMaximized, setIsMaximized] = useState(false);
   const [isCompact, setIsCompact] = useState(() => window.innerWidth < COMPACT_BREAKPOINT);
@@ -858,10 +861,13 @@ export default function AiAssistantChat({ tripId, trip, onTripUpdated, onAddPlac
 
       <button
         type="button"
-        onClick={() => setIsOpen((open) => !open)}
-        aria-label={isOpen ? 'Đóng trợ lý AI' : 'Mở trợ lý AI'}
+        onClick={bubble.guardClick(() => setIsOpen((open) => !open))}
+        {...bubble.handlers}
+        style={bubble.style}
+        aria-label={isOpen ? 'Đóng trợ lý AI' : 'Mở trợ lý AI (kéo để di chuyển)'}
+        title={isOpen ? 'Đóng trợ lý AI' : 'Trợ lý AI · kéo để di chuyển'}
         aria-expanded={isOpen}
-        className={`tp-ai-launcher fixed bottom-5 right-5 z-[5001] flex h-14 w-14 items-center justify-center rounded-full text-white transition hover:-translate-y-1 focus:outline-none focus-visible:ring-4 focus-visible:ring-orange-200 ${isOpen ? 'is-open' : ''}`}
+        className={`tp-ai-launcher fixed z-[5001] flex h-14 w-14 select-none items-center justify-center rounded-full text-white focus:outline-none focus-visible:ring-4 focus-visible:ring-orange-200 ${isOpen ? 'is-open' : ''} ${bubble.dragging ? 'is-dragging cursor-grabbing' : 'cursor-pointer'} ${bubble.idle && !isOpen ? 'is-idle' : ''}`}
       >
         {isOpen ? <X className="h-6 w-6" /> : <MessageCircle className="h-6 w-6" />}
         {!isOpen && <span className="absolute -right-0.5 -top-0.5 h-3.5 w-3.5 rounded-full border-2 border-white bg-emerald-400" />}

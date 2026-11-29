@@ -539,6 +539,12 @@
 .tp-ai-launcher::before { content: ''; position: absolute; inset: 0; border-radius: inherit; border: 2px solid #ff7a59; animation: tp-ai-wave 2.8s ease-out infinite; pointer-events: none; }
 .tp-ai-launcher.is-open { background: #1c2421; color: #fff; }
 .tp-ai-launcher.is-open::before { display: none; }
+/* Bong bóng kéo thả: trượt mượt khi hút vào mép/góc, đi theo tay khi đang kéo; để yên thì mờ bớt cho đỡ che bản đồ */
+.tp-ai-launcher { transition: left .32s cubic-bezier(.2, .8, .2, 1), top .32s cubic-bezier(.2, .8, .2, 1), opacity .4s ease, transform .2s ease; }
+.tp-ai-launcher:not(.is-dragging):hover { transform: translateY(-3px); }
+.tp-ai-launcher.is-dragging { transition: opacity .2s ease; transform: scale(1.08); box-shadow: 0 20px 38px -12px rgba(255, 86, 69, .9); }
+.tp-ai-launcher.is-idle { opacity: .55; }
+.tp-ai-launcher.is-idle:hover, .tp-ai-launcher.is-idle:focus-visible { opacity: 1; }
 @keyframes tp-ai-wave { 0% { transform: scale(1); opacity: .7; } 70%, 100% { transform: scale(1.55); opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {

@@ -8,6 +8,7 @@ import ResilientTileLayer from './ResilientTileLayer';
 import DirectionsPanel from './DirectionsPanel';
 import TripVehicles from './TripVehicles';
 import WeatherLayer from './WeatherLayer';
+import MapDayToolbar from './MapDayToolbar';
 import { DAY_COLORS } from '../utils/tripDetail';
 
 // Phần bản đồ của TripDetail (chip ngày, chỉ đường, Leaflet, cảnh báo thiếu tọa độ). Chỉ hiển thị.
@@ -174,7 +175,23 @@ const TripMap = ({
     <>
       {/* Chọn ngày hiển thị trên bản đồ (không cần cuộn danh sách) */}
       {(tripDays || []).length > 0 && !(activeDestination && isPanelOpen) && (
-        <div className="absolute left-3 top-3 z-[950] flex max-w-[calc(100%-150px)] items-center gap-1.5 overflow-x-auto rounded-2xl bg-white/95 p-1.5 shadow-lg ring-1 ring-black/5 backdrop-blur [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <MapDayToolbar
+          summary={(() => {
+            const dayIndex = (tripDays || []).findIndex(d => d.id === mapDayId);
+            const day = dayIndex >= 0 ? tripDays[dayIndex] : null;
+            const parts = [mapDayMode === 'all' ? 'Cả chuyến' : day ? `Ngày ${day.dayNumber}` : 'Theo cuộn'];
+            if (showWeather && hasWeather) parts.push('Thời tiết');
+            if (directions) parts.push('Chỉ đường');
+            return (
+              <span className="flex items-center gap-1.5">
+                {day && mapDayMode !== 'all' && <span className="h-2 w-2 rounded-full" style={{ backgroundColor: DAY_COLORS[dayIndex % DAY_COLORS.length] }} />}
+                {parts.join(' · ')}
+              </span>
+            );
+          })()}
+          // Bung lại khi người dùng thao tác với chuyến đi: chọn địa điểm, mở chỉ đường, chọn ngày ở thanh bên
+          expandSignal={`${activeDestination?.id ?? ''}|${directions ? 1 : 0}|${mapDayMode}`}
+        >
           {[
             { key: 'auto', label: 'Theo cuộn', title: 'Bản đồ đi theo ngày đang xem trong danh sách' },
             { key: 'all', label: 'Cả chuyến', title: 'Hiện mọi ngày, mỗi ngày một màu' },
@@ -212,7 +229,7 @@ const TripMap = ({
             className={`flex shrink-0 items-center gap-1 rounded-xl px-2.5 py-1 text-xs font-bold transition ${directions ? 'bg-[#FF5645] text-white' : 'text-[#FF5645] hover:bg-red-50'}`}>
             <Navigation className="h-3.5 w-3.5" /> Chỉ đường
           </button>
-        </div>
+        </MapDayToolbar>
       )}
 
       {directions && !(activeDestination && isPanelOpen) && (
