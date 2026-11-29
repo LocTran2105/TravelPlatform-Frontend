@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { motion } from 'motion/react';
-import { ChevronRight, Compass, Plus } from 'lucide-react';
+import { ChevronRight, Compass, Navigation, Plus } from 'lucide-react';
 import SiteHeader from './site/SiteHeader';
 import TakeoffPlane from './site/TakeoffPlane';
 import { HomeGreeting, HomeHero, JourneySteps, SiteFooter } from './site/HomeSections';
@@ -15,6 +15,13 @@ import { API_BASE_URL } from '../config/api';
 
 // Trang chủ chỉ hiện tối đa ngần này chuyến đi, còn lại xem ở trang cá nhân
 const MAX_HOME_TRIPS = 4;
+
+// Ngày hôm nay (giờ máy) dạng YYYY-MM-DD để so với startDate / endDate của chuyến đi
+const todayIso = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+const dayNumberOf = (trip, iso) => Math.round((new Date(`${iso}T00:00:00`) - new Date(`${trip.startDate}T00:00:00`)) / 86400000) + 1;
 
 const Home = () => {
   const navigate = useNavigate();
@@ -105,6 +112,24 @@ const Home = () => {
 
             {/* Bài tuyển kiểm duyệt viên được quản trị viên ưu tiên (chỉ hiện khi có) */}
             <RecruitmentBanner className="mb-6" />
+
+            {/* Đang trong một chuyến đi: lối tắt vào chế độ "Đang đi" */}
+            {(() => {
+              const iso = todayIso();
+              const ongoing = myTrips.find((t) => t.startDate && t.endDate && t.startDate <= iso && iso <= t.endDate);
+              if (!ongoing) return null;
+              return (
+                <Link to={`/trips/${ongoing.id}#section-itinerary`}
+                  className="mb-6 flex items-center gap-3 rounded-2xl border border-[#FF5645]/25 bg-white px-4 py-3 shadow-sm transition hover:border-[#FF5645]/50">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FF5645] text-white"><Navigation className="h-5 w-5" /></span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-extrabold text-slate-900">Hôm nay là Ngày {dayNumberOf(ongoing, iso)} của “{ongoing.title}”</span>
+                    <span className="block text-xs font-semibold text-slate-500">Mở chế độ Đang đi: điểm kế tiếp, giờ đến dự kiến, chỉ đường</span>
+                  </span>
+                  <ChevronRight className="h-5 w-5 text-slate-400" />
+                </Link>
+              );
+            })()}
 
             <HomeGreeting user={user} trips={myTrips} loading={loadingTrips} onExplore={scrollToMap} />
 

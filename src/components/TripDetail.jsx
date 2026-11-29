@@ -29,6 +29,7 @@ import ReportDialog from './ReportDialog';
 import TripMap from './TripMap';
 import TripStays from './TripStays';
 import OptimizeItineraryDialog from './OptimizeItineraryDialog';
+import TodayPanel from './TodayPanel';
 import ExpenseDialogs from './ExpenseDialogs';
 import { presetForDay } from '../utils/directions';
 import { DAY_COLORS, formatFullDate, formatVND, EXPENSE_CATEGORIES, CATEGORY_MAP } from '../utils/tripDetail';
@@ -1206,6 +1207,17 @@ const TripDetail = () => {
     scrollToElement(sectionRefs.current[id]);
   };
 
+  // Link "#section-itinerary" (vd. lối tắt "Đang đi" ở trang chủ): cuộn tới Lịch trình một lần sau khi tải xong
+  const hashScrolledRef = useRef(false);
+  const tripReadyForHash = Boolean(trip);
+  useEffect(() => {
+    if (!tripReadyForHash || hashScrolledRef.current || window.location.hash !== '#section-itinerary') return undefined;
+    hashScrolledRef.current = true;
+    const timer = setTimeout(() => handleScrollToSection('itinerary'), 300);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ chạy một lần khi chuyến đi vừa tải
+  }, [tripReadyForHash]);
+
   const handleScrollToDay = (dayId) => {
     setMapDayMode('auto'); // bấm ngày ở thanh bên: bản đồ lại đi theo ngày đang xem
     setActiveSection('itinerary');
@@ -1810,6 +1822,14 @@ const TripDetail = () => {
                     )}
                   </div>
                 </div>
+                {/* Chế độ "Đang đi": tự bật vào ngày đi; ngoài ngày đi có nút xem thử */}
+                <TodayPanel
+                  tripId={tripId}
+                  trip={trip}
+                  canEdit={canEdit}
+                  onArrived={(day, dest) => handleToggleVisited(day, dest, false)}
+                  onApplied={handleOptimizeApplied}
+                />
                 <TripStays
                   trip={trip}
                   stays={stays}
