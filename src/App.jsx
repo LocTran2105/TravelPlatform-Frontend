@@ -15,6 +15,7 @@ import Home from './components/Home';
 import Login from './components/Login';
 import Register from './components/Register';
 import ResetPassword from './components/ResetPassword';
+import VerifyEmail from './components/VerifyEmail';
 import Profile from './components/Profile'; // Đây là trang Settings sửa mật khẩu/tên
 import PlanTrip from './components/PlanTrip';
 import TripDetail from './components/TripDetail';
@@ -78,6 +79,8 @@ function App() {
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/reset-password" element={<ResetPassword />} />
+        {/* Nhập mã 6 số gửi qua email để kích hoạt tài khoản vừa đăng ký */}
+        <Route path="/verify-email" element={<VerifyEmail />} />
 
         {/* Tách riêng trang Cài đặt tài khoản */}
         <Route path="/settings" element={<Profile />} /> 

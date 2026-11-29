@@ -11,10 +11,9 @@ import {
   Compass,
   AlertCircle,
   ArrowRight,
-  CheckCircle2,
   X,
 } from 'lucide-react';
-import { getSafeRedirect, withRedirect } from '../utils/redirect';
+import { getSafeRedirect, verifyEmailPath, withRedirect } from '../utils/redirect';
 import { API_BASE_URL } from '../config/api';
 import SiteThemeToggle from './site/SiteThemeToggle';
 
@@ -36,7 +35,6 @@ const Register = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
-  const [successMessage, setSuccessMessage] = useState('');
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -61,23 +59,25 @@ const Register = () => {
     setIsLoading(true);
 
     try {
-      // Gọi API Spring Boot
-      await axios.post(`${API_BASE_URL}/api/auth/register`, {
+      // Tạo tài khoản (chưa xác minh) và gửi mã 6 số về email
+      const email = formData.email.trim();
+      const { data } = await axios.post(`${API_BASE_URL}/api/auth/register`, {
         fullName: formData.fullName,
-        email: formData.email,
+        email,
         phoneNumber: formData.phoneNumber,
         password: formData.password,
       });
 
-      setSuccessMessage('Đăng ký thành công! Đang chuyển hướng đến trang đăng nhập...');
-
-      // Chuyển về trang login sau 2 giây
-      setTimeout(() => {
-        navigate(withRedirect('/login', redirect));
-      }, 2000);
+      // Sang bước nhập mã xác minh email
+      navigate(verifyEmailPath(data?.email || email, redirect), {
+        state: { justRegistered: true, resendAfterSeconds: data?.resendAfterSeconds },
+      });
     } catch (error) {
       if (error.response) {
-        setErrorMessage(error.response.data || 'Đăng ký thất bại. Vui lòng thử lại!');
+        const data = error.response.data;
+        setErrorMessage(
+          (typeof data === 'string' ? data.replace(/^Lỗi:\s*/, '') : data?.message) || 'Đăng ký thất bại. Vui lòng thử lại!',
+        );
       } else {
         setErrorMessage('Không thể kết nối đến máy chủ.');
       }
@@ -131,17 +131,11 @@ const Register = () => {
             </p>
           </div>
 
-          {/* Thông báo lỗi / thành công */}
+          {/* Thông báo lỗi (đăng ký thành công thì chuyển sang trang nhập mã xác minh email) */}
           {errorMessage && (
             <div className="mb-5 flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-sm text-rose-700">
               <AlertCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-rose-500" />
               <span>{errorMessage}</span>
-            </div>
-          )}
-          {successMessage && (
-            <div className="mb-5 flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-sm text-emerald-800">
-              <CheckCircle2 className="h-5 w-5 flex-shrink-0 text-emerald-600" />
-              <span>{successMessage}</span>
             </div>
           )}
 

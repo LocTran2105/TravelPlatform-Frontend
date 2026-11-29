@@ -12,3 +12,12 @@ export function getSafeRedirect(search) {
 export function withRedirect(path, redirect) {
   return redirect ? `${path}?redirect=${encodeURIComponent(redirect)}` : path;
 }
+
+// verifyEmailPath('a@b.vn', '/invite/abc') => '/verify-email?email=a%40b.vn&redirect=%2Finvite%2Fabc'
+export function verifyEmailPath(email, redirect) {
+  const params = new URLSearchParams();
+  if (email) params.set('email', email);
+  if (redirect) params.set('redirect', redirect);
+  const query = params.toString();
+  return query ? `/verify-email?${query}` : '/verify-email';
+}

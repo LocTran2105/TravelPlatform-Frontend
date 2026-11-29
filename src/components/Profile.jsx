@@ -1,8 +1,10 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import { User, Lock, Mail, Phone, Camera, CheckCircle2, AlertCircle, AtSign } from 'lucide-react';
+import { User, Lock, Mail, MailCheck, Phone, Camera, CheckCircle2, AlertCircle, AtSign, RotateCcw } from 'lucide-react';
 import { API_BASE_URL } from '../config/api';
+import useCountdown from '../hooks/useCountdown';
+import OtpInput from './OtpInput';
 import SiteHeader from './site/SiteHeader';
 
 const USERNAME_REGEX = /^[a-z0-9][a-z0-9._-]{1,8}[a-z0-9]$/;
@@ -17,6 +19,13 @@ const Profile = () => {
   
   const [message, setMessage] = useState({ type: '', text: '' });
   const [isLoading, setIsLoading] = useState(false);
+
+  // Đổi mật khẩu: 'form' (nhập mật khẩu) -> 'code' (nhập mã gửi về email)
+  const [passwordStep, setPasswordStep] = useState('form');
+  const [passwordCode, setPasswordCode] = useState('');
+  const [codeEmail, setCodeEmail] = useState('');
+  const [resending, setResending] = useState(false);
+  const [resendIn, startResendCountdown] = useCountdown(0);
 
   useEffect(() => {
     const savedUser = localStorage.getItem('user');
@@ -98,6 +107,14 @@ const Profile = () => {
     }
   };
 
+  // Đổi mật khẩu 2 bước: (1) nhập mật khẩu cũ + mới -> gửi mã về email, (2) nhập đúng mã mới đổi
+  const authHeaders = () => ({ Authorization: `Bearer ${localStorage.getItem('token')}` });
+  const errorText = (error, fallback) => {
+    const data = error.response?.data;
+    if (typeof data === 'string' && data.trim()) return data;
+    return data?.message || (error.response ? fallback : 'Không thể kết nối đến máy chủ.');
+  };
+
   const handleChangePassword = async (e) => {
     e.preventDefault();
     if (passwordData.newPassword !== passwordData.confirmPassword) {
@@ -109,18 +126,67 @@ const Profile = () => {
     setMessage({ type: '', text: '' });
 
     try {
-      const token = localStorage.getItem('token');
-      await axios.put(`${API_BASE_URL}/api/users/change-password`, 
+      const { data } = await axios.post(`${API_BASE_URL}/api/users/change-password/request`,
         { oldPassword: passwordData.oldPassword, newPassword: passwordData.newPassword },
-        { headers: { Authorization: `Bearer ${token}` } }
+        { headers: authHeaders() }
       );
-      setMessage({ type: 'success', text: 'Đổi mật khẩu thành công!' });
-      setPasswordData({ oldPassword: '', newPassword: '', confirmPassword: '' });
+      setPasswordStep('code');
+      setPasswordCode('');
+      setCodeEmail(data?.email || user.email);
+      startResendCountdown(data?.resendAfterSeconds || 60);
     } catch (error) {
-      setMessage({ type: 'error', text: error.response?.data || 'Đổi mật khẩu thất bại.' });
+      setMessage({ type: 'error', text: errorText(error, 'Không gửi được mã xác nhận.') });
+      startResendCountdown(Number(errorText(error, '').match(/(\d+)\s*giây/)?.[1] || 0));
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const confirmPasswordChange = async (code = passwordCode) => {
+    if (isLoading) return;
+    if (code.length !== 6) {
+      setMessage({ type: 'error', text: 'Vui lòng nhập đủ 6 chữ số.' });
+      return;
+    }
+    setIsLoading(true);
+    setMessage({ type: '', text: '' });
+    try {
+      await axios.post(`${API_BASE_URL}/api/users/change-password/confirm`, { code }, { headers: authHeaders() });
+      setMessage({ type: 'success', text: `Đổi mật khẩu thành công! Email thông báo đã được gửi tới ${codeEmail}.` });
+      setPasswordData({ oldPassword: '', newPassword: '', confirmPassword: '' });
+      setPasswordStep('form');
+      setPasswordCode('');
+      startResendCountdown(0);
+    } catch (error) {
+      setMessage({ type: 'error', text: errorText(error, 'Xác nhận thất bại.') });
+      setPasswordCode('');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const resendPasswordCode = async () => {
+    if (resending || resendIn > 0) return;
+    setResending(true);
+    setMessage({ type: '', text: '' });
+    try {
+      const { data } = await axios.post(`${API_BASE_URL}/api/users/change-password/resend`, {}, { headers: authHeaders() });
+      setPasswordCode('');
+      setMessage({ type: 'success', text: data?.message || 'Đã gửi mã xác nhận mới.' });
+      startResendCountdown(data?.resendAfterSeconds || 60);
+    } catch (error) {
+      const text = errorText(error, 'Không gửi lại được mã.');
+      setMessage({ type: 'error', text });
+      startResendCountdown(Number(text.match(/(\d+)\s*giây/)?.[1] || 0));
+    } finally {
+      setResending(false);
+    }
+  };
+
+  const cancelPasswordChange = () => {
+    setPasswordStep('form');
+    setPasswordCode('');
+    setMessage({ type: '', text: '' });
   };
 
   if (!user) return null;
@@ -231,8 +297,56 @@ const Profile = () => {
                   {isLoading ? 'Đang lưu...' : 'Lưu thay đổi'}
                 </button>
               </form>
+            ) : passwordStep === 'code' ? (
+              <form onSubmit={(e) => { e.preventDefault(); confirmPasswordChange(); }} className="max-w-md space-y-5">
+                <div className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-[#E04B3B]">
+                    <MailCheck className="h-5 w-5" />
+                  </div>
+                  <div className="text-sm leading-relaxed text-slate-600">
+                    <p className="font-semibold text-slate-900">Kiểm tra email của bạn</p>
+                    Nhập mã 6 số vừa gửi tới <span className="font-semibold text-slate-800">{codeEmail}</span>.
+                    Mật khẩu chỉ được đổi sau khi bạn nhập đúng mã (hiệu lực 10 phút).
+                  </div>
+                </div>
+
+                <OtpInput
+                  value={passwordCode}
+                  onChange={(value) => { setPasswordCode(value); if (message.type === 'error') setMessage({ type: '', text: '' }); }}
+                  onComplete={(value) => confirmPasswordChange(value)}
+                  disabled={isLoading}
+                  invalid={message.type === 'error'}
+                  autoFocus
+                />
+
+                <div className="flex flex-wrap items-center gap-3">
+                  <button type="submit" disabled={isLoading || passwordCode.length !== 6} className="tp-btn-primary px-6 py-2.5 text-sm disabled:opacity-60">
+                    {isLoading ? 'Đang xác nhận...' : 'Xác nhận đổi mật khẩu'}
+                  </button>
+                  <button type="button" onClick={cancelPasswordChange} disabled={isLoading} className="rounded-full border border-slate-200 px-5 py-2.5 text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-60">
+                    Quay lại
+                  </button>
+                </div>
+
+                <p className="text-sm text-slate-500">
+                  Chưa nhận được mã?{' '}
+                  <button
+                    type="button"
+                    onClick={resendPasswordCode}
+                    disabled={resending || resendIn > 0}
+                    className="inline-flex items-center gap-1 font-semibold text-[#E04B3B] hover:underline disabled:cursor-not-allowed disabled:text-slate-400 disabled:no-underline"
+                  >
+                    <RotateCcw className={`h-3.5 w-3.5 ${resending ? 'animate-spin' : ''}`} />
+                    {resending ? 'Đang gửi...' : resendIn > 0 ? `Gửi lại sau ${resendIn}s` : 'Gửi lại mã'}
+                  </button>
+                  <span className="mt-1 block text-xs text-slate-400">Hãy kiểm tra cả thư mục Spam / Quảng cáo.</span>
+                </p>
+              </form>
             ) : (
               <form onSubmit={handleChangePassword} className="max-w-md space-y-5">
+                <p className="text-sm text-slate-500">
+                  Để bảo vệ tài khoản, chúng tôi sẽ gửi mã xác nhận tới email <span className="font-semibold text-slate-700">{user.email}</span> trước khi đổi mật khẩu.
+                </p>
                 <div>
                   <label className="mb-1.5 block text-xs font-semibold text-slate-700">Mật khẩu hiện tại</label>
                   <div className="relative">
@@ -256,7 +370,7 @@ const Profile = () => {
                 </div>
 
                 <button type="submit" disabled={isLoading} className="tp-btn-primary mt-4 px-6 py-2.5 text-sm disabled:opacity-60">
-                  {isLoading ? 'Đang xử lý...' : 'Đổi mật khẩu'}
+                  {isLoading ? 'Đang gửi mã...' : 'Gửi mã xác nhận'}
                 </button>
               </form>
             )}

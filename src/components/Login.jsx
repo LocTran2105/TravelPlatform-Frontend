@@ -14,7 +14,8 @@ import {
 } from 'lucide-react';
 import { GoogleLogin } from '@react-oauth/google';
 import { getHomePathForRole, normalizeRole } from '../utils/auth';
-import { getSafeRedirect, withRedirect } from '../utils/redirect';
+import { getSafeRedirect, verifyEmailPath, withRedirect } from '../utils/redirect';
+import { toast } from '../utils/toast';
 import { API_BASE_URL } from '../config/api';
 import SiteThemeToggle from './site/SiteThemeToggle';
 
@@ -24,9 +25,12 @@ const Login = () => {
   // Địa chỉ cần quay lại sau khi đăng nhập (vd: trang chấp nhận lời mời từ email)
   const redirect = getSafeRedirect(location.search);
 
+  // Vừa xác minh email xong (trang /verify-email chuyển sang): điền sẵn email và hiện lời nhắn
+  const fromVerify = location.state || {};
+
   // State form (khởi tạo email và ghi nhớ đăng nhập từ localStorage)
   const [email, setEmail] = useState(() => {
-    return localStorage.getItem('saved_travel_email') || '';
+    return fromVerify.email || localStorage.getItem('saved_travel_email') || '';
   });
   const [password, setPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(() => {
@@ -37,7 +41,7 @@ const Login = () => {
   // State trạng thái
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
-  const [successMessage, setSuccessMessage] = useState('');
+  const [successMessage, setSuccessMessage] = useState(fromVerify.notice || '');
 
   // State Modal Quên mật khẩu
   const [showForgotModal, setShowForgotModal] = useState(false);
@@ -113,7 +117,11 @@ const Login = () => {
     } catch (error) {
       console.error('Lỗi khi đăng nhập:', error);
 
-      if (error.response) {
+      if (error.response?.data?.code === 'EMAIL_NOT_VERIFIED') {
+        // Tài khoản chưa xác minh email: sang trang nhập mã (tự gửi mã mới)
+        toast.info(error.response.data.message);
+        navigate(verifyEmailPath(error.response.data.email || trimmedEmail, redirect), { state: { autoSend: true } });
+      } else if (error.response) {
         const serverMsg = error.response.data?.message || (typeof error.response.data === 'string' ? error.response.data : '');
         if (serverMsg) {
           setErrorMessage(serverMsg);
