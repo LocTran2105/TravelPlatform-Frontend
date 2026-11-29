@@ -207,7 +207,8 @@ const Login = () => {
 
     try {
       // Gọi API thực tế
-      await axios.post(`${API_BASE_URL}/api/auth/forgot-password?email=${forgotEmail}`);
+      // encodeURIComponent: email có dấu + (vd. ten+travel@gmail.com) không bị đổi thành dấu cách
+      await axios.post(`${API_BASE_URL}/api/auth/forgot-password?email=${encodeURIComponent(forgotEmail.trim())}`);
       
       setForgotStatus({
         loading: false,
@@ -215,7 +216,8 @@ const Login = () => {
         error: '',
       });
     } catch (error) {
-      const msg = error.response?.data || 'Không thể gửi email. Vui lòng kiểm tra lại email hoặc thử lại sau.';
+      const data = error.response?.data;
+      const msg = (typeof data === 'string' && data) || data?.message || 'Không thể gửi email. Vui lòng thử lại sau.';
       setForgotStatus({ loading: false, sent: false, error: msg });
     }
   };
@@ -476,9 +478,9 @@ const Login = () => {
                 </div>
                 <h4 className="text-base font-semibold text-slate-900">Đã gửi hướng dẫn!</h4>
                 <p className="mx-auto mt-1 max-w-xs text-xs text-slate-500">
-                  Chúng tôi đã gửi thư hướng dẫn khôi phục mật khẩu đến{' '}
-                  <strong className="text-slate-800">{forgotEmail}</strong>. Vui lòng kiểm tra
-                  hộp thư (bao gồm cả thư rác).
+                  Nếu <strong className="text-slate-800">{forgotEmail}</strong> đã đăng ký tài khoản,
+                  thư hướng dẫn khôi phục mật khẩu sẽ tới trong vài phút. Vui lòng kiểm tra
+                  hộp thư (bao gồm cả thư rác). Liên kết có hiệu lực 15 phút.
                 </p>
                 <button
                   type="button"

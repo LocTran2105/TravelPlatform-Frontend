@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { NavLink, useLocation, useNavigate, useOutlet } from 'react-router-dom';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import {
@@ -11,6 +11,7 @@ import usePortalTheme from '../hooks/usePortalTheme';
 import ThemeToggle from '../components/portal/ThemeToggle';
 import { PORTAL_COUNTS_EVENT } from '../utils/portalEvents';
 import { getPending, subscribePending } from '../utils/loadingBus';
+import PageLoader from '../components/site/PageLoader';
 
 const PORTALS = {
   partner: {
@@ -280,7 +281,7 @@ export default function PortalLayout({ type }) {
                 exit={{ opacity: 0, filter: 'blur(6px)', transition: { duration: 0.22 } }}
                 transition={{ duration: 0.4, ease: [0.2, 0.7, 0.2, 1] }}
               >
-                {outlet}
+                <Suspense fallback={<PageLoader inline />}>{outlet}</Suspense>
               </motion.div>
             </AnimatePresence>
           </div>

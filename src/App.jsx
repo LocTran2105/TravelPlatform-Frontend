@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import {
   BrowserRouter,
   Routes,
@@ -9,39 +10,43 @@ import useRoleSync from './utils/useRoleSync';
 import Toaster from './components/Toaster';
 import ConfirmDialog from './components/ConfirmDialog';
 import SiteThemeRoot from './components/site/SiteThemeRoot';
+import RouteTitle from './components/site/RouteTitle';
+import PageLoader from './components/site/PageLoader';
+
+// Trang chủ tải ngay; các trang còn lại tải khi mở tới (bundle đầu nhẹ hơn nhiều trên 4G).
 
 // Traveller
 import Home from './components/Home';
-import Login from './components/Login';
-import Register from './components/Register';
-import ResetPassword from './components/ResetPassword';
-import VerifyEmail from './components/VerifyEmail';
-import Profile from './components/Profile'; // Đây là trang Settings sửa mật khẩu/tên
-import PlanTrip from './components/PlanTrip';
-import TripDetail from './components/TripDetail';
-import Community from './components/Community';
-import PublicProfile from './components/PublicProfile';
-import InvitePage from './components/InvitePage';
-import SharePage from './components/SharePage';
-import Notifications from './pages/Notifications';
+const Login = lazy(() => import('./components/Login'));
+const Register = lazy(() => import('./components/Register'));
+const ResetPassword = lazy(() => import('./components/ResetPassword'));
+const VerifyEmail = lazy(() => import('./components/VerifyEmail'));
+const Profile = lazy(() => import('./components/Profile')); // Đây là trang Settings sửa mật khẩu/tên
+const PlanTrip = lazy(() => import('./components/PlanTrip'));
+const TripDetail = lazy(() => import('./components/TripDetail'));
+const Community = lazy(() => import('./components/Community'));
+const PublicProfile = lazy(() => import('./components/PublicProfile'));
+const InvitePage = lazy(() => import('./components/InvitePage'));
+const SharePage = lazy(() => import('./components/SharePage'));
+const Notifications = lazy(() => import('./pages/Notifications'));
 
 // Phân quyền và Layout
 import ProtectedRoute from './routes/ProtectedRoute';
-import PartnerLayout from './layouts/PartnerLayout';
-import AdminLayout from './layouts/AdminLayout';
+const PartnerLayout = lazy(() => import('./layouts/PartnerLayout'));
+const AdminLayout = lazy(() => import('./layouts/AdminLayout'));
 
 // Partner
-import PartnerApplication from './pages/partner/PartnerApplication';
-import BecomePartner from './pages/partner/BecomePartner';
-import PartnerDashboard from './pages/partner/PartnerDashboard';
-import PartnerBusiness from './pages/partner/PartnerBusiness';
-import PartnerSubmissions from './pages/partner/PartnerSubmissions';
+const PartnerApplication = lazy(() => import('./pages/partner/PartnerApplication'));
+const BecomePartner = lazy(() => import('./pages/partner/BecomePartner'));
+const PartnerDashboard = lazy(() => import('./pages/partner/PartnerDashboard'));
+const PartnerBusiness = lazy(() => import('./pages/partner/PartnerBusiness'));
+const PartnerSubmissions = lazy(() => import('./pages/partner/PartnerSubmissions'));
 
 // Admin
-import AdminDashboard from './pages/admin/AdminDashboard';
-import AdminApplications from './pages/admin/AdminApplications';
-import AdminSubmissions from './pages/admin/AdminSubmissions';
-import AdminBusinesses from './pages/admin/AdminBusinesses';
+const AdminDashboard = lazy(() => import('./pages/admin/AdminDashboard'));
+const AdminApplications = lazy(() => import('./pages/admin/AdminApplications'));
+const AdminSubmissions = lazy(() => import('./pages/admin/AdminSubmissions'));
+const AdminBusinesses = lazy(() => import('./pages/admin/AdminBusinesses'));
 
 // CSS
 import './styles/partner-admin.css';
@@ -50,15 +55,16 @@ import './styles/site.css';
 import './styles/site-dark.css';
 
 //Report
-import ModeratorLayout from './layouts/ModeratorLayout';
-import ModerationDashboard from './pages/moderator/ModerationDashboard';
-import ModerationQueue from './pages/moderator/ModerationQueue';
-import ModerationDetail from './pages/moderator/ModerationDetail';
-import ModerationHistory from './pages/moderator/ModerationHistory';
+const ModeratorLayout = lazy(() => import('./layouts/ModeratorLayout'));
+const ModerationDashboard = lazy(() => import('./pages/moderator/ModerationDashboard'));
+const ModerationQueue = lazy(() => import('./pages/moderator/ModerationQueue'));
+const ModerationDetail = lazy(() => import('./pages/moderator/ModerationDetail'));
+const ModerationHistory = lazy(() => import('./pages/moderator/ModerationHistory'));
 
-import AdminModerators from './pages/admin/AdminModerators';
-import AdminRecruitments from './pages/admin/AdminRecruitments';
-import { RecruitmentListPage, RecruitmentDetailPage } from './pages/ModeratorRecruitment';
+const AdminModerators = lazy(() => import('./pages/admin/AdminModerators'));
+const AdminRecruitments = lazy(() => import('./pages/admin/AdminRecruitments'));
+const RecruitmentListPage = lazy(() => import('./pages/ModeratorRecruitment').then((m) => ({ default: m.RecruitmentListPage })));
+const RecruitmentDetailPage = lazy(() => import('./pages/ModeratorRecruitment').then((m) => ({ default: m.RecruitmentDetailPage })));
 
 function App() {
   // Kiểm tra JWT và đồng bộ vai trò (cấp/thu hồi quyền) khi mở ứng dụng
@@ -69,6 +75,8 @@ function App() {
       <SiteThemeRoot />
       <Toaster />
       <ConfirmDialog />
+      <RouteTitle />
+      <Suspense fallback={<PageLoader />}>
       <Routes>
 
         {/* ================= PUBLIC / TRAVELLER ================= */}
@@ -219,6 +227,7 @@ function App() {
         />
 
       </Routes>
+      </Suspense>
     </BrowserRouter>
   );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { History, Home, LayoutDashboard, ListChecks, LogOut, ShieldCheck, ShieldAlert } from 'lucide-react';
 import { motion } from 'motion/react';
@@ -6,6 +6,7 @@ import axiosClient from '../api/axiosClient';
 import useAsyncData from '../utils/useAsyncData';
 import { readStoredUser, roleLabel } from '../utils/moderation';
 import SiteThemeToggle from '../components/site/SiteThemeToggle';
+import PageLoader from '../components/site/PageLoader';
 
 const STATS_REFRESH_MS = 60 * 1000;
 
@@ -86,7 +87,9 @@ export default function ModeratorLayout() {
 
       <main className="h-full flex-1 overflow-y-auto">
         <div className="mx-auto max-w-5xl px-6 py-8 sm:px-10">
-          <Outlet context={{ stats, refreshStats: reload }} />
+          <Suspense fallback={<PageLoader inline />}>
+            <Outlet context={{ stats, refreshStats: reload }} />
+          </Suspense>
         </div>
       </main>
     </div>
