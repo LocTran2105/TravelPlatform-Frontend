@@ -6,6 +6,7 @@ import {
 import axiosClient, { getApiError } from '../api/axiosClient';
 import { buildGoogleMapsUrl } from '../utils/directions';
 import { toast } from '../utils/toast';
+import WeatherCard, { WeatherGlyph } from './WeatherCard';
 
 /**
  * Chế độ "Đang đi" (Today view) trong trang chuyến đi.
@@ -23,11 +24,24 @@ const readFlag = (key) => { try { return localStorage.getItem(key) === '1'; } ca
 const writeFlag = (key, on) => { try { localStorage.setItem(key, on ? '1' : '0'); } catch { /* bỏ qua */ } };
 
 const formatDate = (iso) => (iso ? new Date(`${iso}T00:00:00`).toLocaleDateString('vi-VN', { weekday: 'short', day: '2-digit', month: '2-digit' }) : '');
+// Trễ: so giờ đến dự kiến với giờ đã đặt. Đến sớm quá 1 tiếng thì không nhắc (chỉ là chờ tới giờ).
 const lateText = (minutes) => {
-  if (minutes == null) return null;
+  if (minutes == null || minutes < -60) return null;
   if (minutes >= 5) return { text: `trễ ${minutes} phút`, tone: minutes >= 15 ? 'bg-red-50 text-red-700' : 'bg-amber-50 text-amber-700' };
   if (minutes <= -5) return { text: `sớm ${-minutes} phút`, tone: 'bg-emerald-50 text-emerald-700' };
   return { text: 'đúng giờ', tone: 'bg-emerald-50 text-emerald-700' };
+};
+const pad2 = (n) => String(n).padStart(2, '0');
+/**
+ * Giờ mặc định khi xem thử một ngày: 30 phút trước giờ đã đặt sớm nhất của ngày (không sớm hơn 05:00),
+ * chưa đặt giờ thì 07:30. Như vậy kết quả giống lúc đầu ngày đi thật, không phải "lúc này" (có thể là nửa đêm).
+ */
+const defaultPreviewTime = (trip, dayId) => {
+  const day = (trip?.tripDays || []).find((d) => d.id === dayId);
+  const starts = (day?.destinations || []).map((d) => plannedStart(d.timeRange)).filter((m) => m != null);
+  if (starts.length === 0) return '07:30';
+  const m = Math.max(5 * 60, Math.min(...starts) - 30);
+  return `${pad2(Math.floor(m / 60))}:${pad2(m % 60)}`;
 };
 // Giờ đã đặt "14:00 - 15:00" -> phút bắt đầu
 const plannedStart = (range) => {
@@ -46,7 +60,7 @@ function StopLateChip({ stop }) {
   return late ? <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${late.tone}`}>{late.text}</span> : null;
 }
 
-export default function TodayPanel({ tripId, trip, canEdit, transport, onArrived, onApplied }) {
+export default function TodayPanel({ tripId, trip, canEdit, transport, onArrived, onApplied, weather = {} }) {
   // preview: { dayId, time } khi người dùng bấm "Xem thử" (ngoài ngày đi). null = theo hôm nay.
   const [preview, setPreview] = useState(null);
   const [useLocation, setUseLocation] = useState(() => readFlag(LOCATION_KEY));
@@ -66,8 +80,9 @@ export default function TodayPanel({ tripId, trip, canEdit, transport, onArrived
   const body = useMemo(() => ({
     dayId: preview?.dayId ?? null,
     time: preview?.time || null,
-    latitude: useLocation && coords ? coords.lat : null,
-    longitude: useLocation && coords ? coords.lng : null,
+    // Xem thử không dùng vị trí thật của máy (đang ở nhà, cách điểm đến hàng trăm km)
+    latitude: !preview && useLocation && coords ? coords.lat : null,
+    longitude: !preview && useLocation && coords ? coords.lng : null,
   }), [preview, useLocation, coords]);
   const requestKey = `${tripId}|${tripKey}|${JSON.stringify(body)}|${tick}`;
   const loading = result.key !== requestKey;
@@ -134,8 +149,7 @@ export default function TodayPanel({ tripId, trip, canEdit, transport, onArrived
   const startPreview = () => {
     const firstDay = data?.days?.[0];
     if (!firstDay) return;
-    const now = new Date();
-    setPreview({ dayId: firstDay.dayId, time: `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}` });
+    setPreview({ dayId: firstDay.dayId, time: defaultPreviewTime(trip, firstDay.dayId) });
     setCollapsed(false);
   };
 
@@ -183,13 +197,17 @@ export default function TodayPanel({ tripId, trip, canEdit, transport, onArrived
     <section className="mb-6 overflow-hidden rounded-3xl border border-[#FF5645]/25 bg-white shadow-sm" aria-label="Chế độ Đang đi">
       {/* Đầu thẻ */}
       <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 bg-gradient-to-r from-[#FF5645]/10 via-white to-white px-5 py-4">
-        <span className="relative flex h-2.5 w-2.5">
-          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#FF5645] opacity-60" />
-          <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[#FF5645]" />
-        </span>
+        {preview ? (
+          <span className="rounded-full bg-slate-900 px-2 py-0.5 text-[11px] font-bold text-white">Xem thử</span>
+        ) : (
+          <span className="relative flex h-2.5 w-2.5">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#FF5645] opacity-60" />
+            <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[#FF5645]" />
+          </span>
+        )}
         <div className="min-w-0">
           <p className="text-sm font-extrabold text-slate-900">
-            Đang đi · Ngày {data.dayNumber}{data.date ? ` · ${formatDate(data.date)}` : ''}
+            {preview ? 'Chế độ Đang đi' : 'Đang đi'} · Ngày {data.dayNumber}{data.date ? ` · ${formatDate(data.date)}` : ''}
           </p>
           <p className="text-xs font-semibold text-slate-500">
             <Clock className="mr-1 inline h-3 w-3" />{data.now}{data.simulated && ' (xem thử)'} · Đã đến {data.visitedCount}/{data.totalCount}
@@ -198,7 +216,10 @@ export default function TodayPanel({ tripId, trip, canEdit, transport, onArrived
         <div className="ml-auto flex flex-wrap items-center gap-1.5">
           {preview && (
             <>
-              <select value={preview.dayId ?? ''} onChange={(e) => setPreview((p) => ({ ...p, dayId: Number(e.target.value) }))}
+              <select value={preview.dayId ?? ''} onChange={(e) => {
+                const dayId = Number(e.target.value);
+                setPreview({ dayId, time: defaultPreviewTime(trip, dayId) });
+              }}
                 className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-700" aria-label="Chọn ngày xem thử">
                 {(data.days || []).map((d) => <option key={d.dayId} value={d.dayId}>Ngày {d.dayNumber}</option>)}
               </select>
@@ -206,11 +227,14 @@ export default function TodayPanel({ tripId, trip, canEdit, transport, onArrived
                 className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-700" aria-label="Giả lập giờ hiện tại" />
             </>
           )}
-          <button type="button" onClick={toggleLocation} aria-pressed={useLocation}
-            title={useLocation ? 'Đang tính từ vị trí của bạn (bấm để tắt)' : 'Tính giờ đến từ vị trí hiện tại của bạn'}
-            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold transition ${useLocation ? 'bg-sky-600 text-white' : 'border border-slate-200 text-slate-600 hover:border-slate-400'}`}>
-            {locating ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Crosshair className="h-3.5 w-3.5" />} Vị trí
-          </button>
+          {/* Xem thử: tính từ nơi ở / điểm vừa đến như lúc đang đi thật, không dùng vị trí hiện tại của máy */}
+          {!preview && (
+            <button type="button" onClick={toggleLocation} aria-pressed={useLocation}
+              title={useLocation ? 'Đang tính từ vị trí của bạn (bấm để tắt)' : 'Tính giờ đến từ vị trí hiện tại của bạn'}
+              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold transition ${useLocation ? 'bg-sky-600 text-white' : 'border border-slate-200 text-slate-600 hover:border-slate-400'}`}>
+              {locating ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Crosshair className="h-3.5 w-3.5" />} Vị trí
+            </button>
+          )}
           <button type="button" onClick={() => setTick((n) => n + 1)} title="Tính lại" className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100">
             <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
           </button>
@@ -218,8 +242,9 @@ export default function TodayPanel({ tripId, trip, canEdit, transport, onArrived
             {collapsed ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
           </button>
           {preview && (
-            <button type="button" onClick={() => setPreview(null)} title="Thoát xem thử" className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100">
-              <X className="h-4 w-4" />
+            <button type="button" onClick={() => setPreview(null)}
+              className="inline-flex items-center gap-1 rounded-full bg-slate-900 px-3 py-1 text-xs font-bold text-white hover:bg-slate-700">
+              <X className="h-3.5 w-3.5" /> Thoát xem thử
             </button>
           )}
         </div>
@@ -244,6 +269,11 @@ export default function TodayPanel({ tripId, trip, canEdit, transport, onArrived
             </div>
           ) : (
             <>
+              {/* Ghi chú (vd. đang ở xa khu vực lịch trình nên tính từ nơi ở) */}
+              {!data.behindSchedule && (data.warnings || []).map((w) => (
+                <p key={w} className="rounded-xl bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-600">{w}</p>
+              ))}
+
               {/* Trễ kế hoạch */}
               {data.behindSchedule && (
                 <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3">
@@ -284,6 +314,7 @@ export default function TodayPanel({ tripId, trip, canEdit, transport, onArrived
                       {next.start !== next.arrive && <span className="rounded-full bg-slate-100 px-2 py-0.5 font-semibold text-slate-600">Bắt đầu {next.start}</span>}
                     </div>
                     {(next.warnings || []).map((w) => <p key={w} className="mt-1.5 text-xs font-semibold text-amber-700">⚠ {w}</p>)}
+                    <WeatherCard weather={weather[String(next.destinationId)]} />
                   </div>
                   <div className="flex shrink-0 flex-col gap-2">
                     {directionsUrl && (
@@ -341,6 +372,13 @@ export default function TodayPanel({ tripId, trip, canEdit, transport, onArrived
                         <MapPin className="h-3.5 w-3.5 shrink-0 text-slate-400" />
                         <span className="w-12 shrink-0 font-semibold tabular-nums text-slate-700">{s.arrive}</span>
                         <span className="min-w-0 flex-1 truncate text-slate-800">{s.name}</span>
+                        {weather[String(s.destinationId)]?.available && (
+                          <span title={`${weather[String(s.destinationId)].label} lúc ${weather[String(s.destinationId)].time}`}
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500">
+                            <WeatherGlyph weather={weather[String(s.destinationId)]} className="h-3.5 w-3.5" />
+                            {weather[String(s.destinationId)].temperature != null ? `${Math.round(weather[String(s.destinationId)].temperature)}°` : ''}
+                          </span>
+                        )}
                         <StopLateChip stop={s} />
                       </li>
                     ))}

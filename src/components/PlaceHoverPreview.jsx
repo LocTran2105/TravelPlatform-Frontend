@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 import { useMap } from 'react-leaflet';
 import L from 'leaflet';
 import { MapPin, Utensils, Coffee, Bed, Landmark, Car, Ticket, ImageOff, Newspaper, Star, MousePointerClick, Navigation, Flag } from 'lucide-react';
+import { WeatherGlyph } from './WeatherCard';
+import { forecastConfidence, weatherWhen } from '../utils/weather';
 
 // Kích thước cố định để card không bị lệch vị trí khi ảnh tải xong
 const CARD_W = 224;
@@ -42,12 +44,29 @@ const buildActivityLines = (info) => {
 };
 
 /** Dòng thông báo nằm NGOÀI card ảnh (bên dưới), kèm gợi ý bấm để xem chi tiết. */
-function ActivityStrip({ lines, interactive, onDirectionsFrom, onDirectionsTo }) {
+function ActivityStrip({ lines, interactive, onDirectionsFrom, onDirectionsTo, weather }) {
   return (
     <div
       className="mt-2 rounded-2xl bg-white/95 px-3 py-2 text-[11px] font-semibold text-slate-700 shadow-lg ring-1 ring-black/5 backdrop-blur"
       style={{ width: CARD_W }}
     >
+      {/* Thời tiết dự báo lúc ghé (thẻ này che mất nhãn trên bản đồ nên hiện ở đây) */}
+      {weather?.available && (
+        <div className="leading-5">
+          <p className="flex items-center gap-1.5">
+            <WeatherGlyph weather={weather} className="h-3.5 w-3.5 shrink-0 text-sky-600" />
+            <span className="truncate">
+              {weather.temperature != null && <strong className="text-slate-900">{Math.round(weather.temperature)}° </strong>}
+              {weather.label}
+              {weather.precipitationProbability != null ? ` · mưa ${weather.precipitationProbability}%` : ''}
+            </span>
+          </p>
+          <p className="truncate pl-5 text-[10px] font-medium text-slate-400">
+            Dự báo {weatherWhen(weather)} · {weather.source}
+            {forecastConfidence(weather) && <span className={forecastConfidence(weather).tone}> · {forecastConfidence(weather).text}</span>}
+          </p>
+        </div>
+      )}
       {lines.map(({ key, Icon, text }) => (
         <p key={key} className="flex items-center gap-1.5 leading-5">
           <Icon className="h-3.5 w-3.5 shrink-0 text-[#FF5645]" /> <span className="truncate">{text}</span>
@@ -173,7 +192,7 @@ const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
  * bấm vào card để mở trang thông tin (onCardClick). Dòng thông báo hoạt động nằm ngay dưới card.
  */
 export function MapHoverPreview({
-  stop, coverUrl, activity, onCardEnter, onCardLeave, onCardClick, onDirectionsFrom, onDirectionsTo,
+  stop, coverUrl, activity, onCardEnter, onCardLeave, onCardClick, onDirectionsFrom, onDirectionsTo, weather = null,
 }) {
   const map = useMap();
   const wrapperRef = useRef(null);
@@ -199,7 +218,9 @@ export function MapHoverPreview({
   const lines = buildActivityLines(activity);
   const interactive = typeof onCardClick === 'function';
   const hasDirections = typeof onDirectionsFrom === 'function' || typeof onDirectionsTo === 'function';
-  const totalH = CARD_H + (lines.length > 0 || interactive || hasDirections ? STRIP_GAP + STRIP_H : 0);
+  const hasWeather = Boolean(weather?.available);
+  const totalH = CARD_H + (lines.length > 0 || interactive || hasDirections || hasWeather
+    ? STRIP_GAP + STRIP_H + (hasWeather ? 36 : 0) : 0);
 
   let position = null;
   if (stop) {
@@ -244,9 +265,10 @@ export function MapHoverPreview({
       >
         <PlaceHoverCard dest={stop.dest} number={stop.number} color={stop.color} coverUrl={coverUrl} />
       </div>
-      {(lines.length > 0 || interactive || hasDirections) && (
+      {(lines.length > 0 || interactive || hasDirections || hasWeather) && (
         <ActivityStrip
           lines={lines}
+          weather={weather}
           interactive={interactive}
           onDirectionsFrom={onDirectionsFrom ? () => onDirectionsFrom(stop) : null}
           onDirectionsTo={onDirectionsTo ? () => onDirectionsTo(stop) : null}

@@ -34,8 +34,15 @@ const emptyForm = (trip, stays) => {
   return { id: null, place: null, name: '', address: '', checkInDate: checkIn, checkOutDate: checkOut, note: '' };
 };
 
+// Gợi ý "dùng làm nơi ở" đã bị người dùng bỏ qua (theo từng chuyến đi, lưu trên máy)
+const DISMISS_KEY = (tripId) => `trip-stay-hint-dismissed:${tripId}`;
+const readDismissed = (tripId) => {
+  try { return JSON.parse(localStorage.getItem(DISMISS_KEY(tripId)) || '[]'); } catch { return []; }
+};
+
 const TripStays = ({ trip, stays, canEdit, onChanged, legacyAccommodations = [] }) => {
   const [form, setForm] = useState(null);
+  const [dismissed, setDismissed] = useState(() => readDismissed(trip?.id));
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
   const [saving, setSaving] = useState(false);
@@ -151,8 +158,18 @@ const TripStays = ({ trip, stays, canEdit, onChanged, legacyAccommodations = [] 
     setQuery(dest.placeName);
     setResults([]);
   };
+  // Chỉ gợi ý khi: chưa thêm vào Nơi ở, đêm đó CHƯA có nơi ở (mỗi đêm chỉ ngủ một chỗ), và chưa bị bỏ qua.
+  const nightCovered = (iso) => Boolean(iso) && stays.some((s) =>
+    toInputDate(s.checkInDate) <= iso && iso < toInputDate(s.checkOutDate));
   const legacyNotAdopted = legacyAccommodations.filter((item) =>
-    !stays.some((s) => s.name?.trim().toLowerCase() === item.dest.placeName?.trim().toLowerCase()));
+    !stays.some((s) => s.name?.trim().toLowerCase() === item.dest.placeName?.trim().toLowerCase())
+    && !nightCovered(item.dayDate)
+    && !dismissed.includes(item.dest.id));
+  const dismissHint = (destId) => {
+    const next = [...new Set([...dismissed, destId])];
+    setDismissed(next);
+    try { localStorage.setItem(DISMISS_KEY(trip?.id), JSON.stringify(next)); } catch { /* bỏ qua */ }
+  };
 
   return (
     <div className="mb-8 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
@@ -211,15 +228,25 @@ const TripStays = ({ trip, stays, canEdit, onChanged, legacyAccommodations = [] 
 
       {canEdit && !form && legacyNotAdopted.length > 0 && (
         <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] text-amber-800">
-          <p className="font-bold">Lịch trình đang có chỗ ở nằm lẫn trong các ngày:</p>
-          <div className="mt-2 flex flex-wrap gap-2">
+          <p className="font-bold">Có điểm trong lịch trình được xếp loại là chỗ ở (khách sạn, homestay…)</p>
+          <p className="mt-0.5 text-xs text-amber-700">
+            Nếu bạn ngủ lại ở đó, chuyển sang mục Nơi ở để lộ trình xuất phát / trở về đúng chỗ. Nếu chỉ ghé chơi (quán vừa là homestay vừa là cà phê…), bấm “Không phải chỗ ở”.
+          </p>
+          <ul className="mt-2 space-y-1.5">
             {legacyNotAdopted.slice(0, 4).map((item) => (
-              <button key={item.dest.id} type="button" onClick={() => adoptLegacy(item)}
-                className="rounded-full bg-white px-3 py-1 text-xs font-bold text-amber-700 ring-1 ring-amber-200 transition hover:bg-amber-100">
-                Dùng “{item.dest.placeName}” (Ngày {item.dayNumber}) làm nơi ở
-              </button>
+              <li key={item.dest.id} className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-semibold text-amber-900">“{item.dest.placeName}” · Ngày {item.dayNumber}</span>
+                <button type="button" onClick={() => adoptLegacy(item)}
+                  className="rounded-full bg-white px-3 py-1 text-xs font-bold text-amber-700 ring-1 ring-amber-200 transition hover:bg-amber-100">
+                  Dùng làm nơi ở
+                </button>
+                <button type="button" onClick={() => dismissHint(item.dest.id)}
+                  className="rounded-full px-2 py-1 text-xs font-semibold text-amber-700/80 hover:bg-amber-100">
+                  Không phải chỗ ở
+                </button>
+              </li>
             ))}
-          </div>
+          </ul>
         </div>
       )}
 

@@ -1,0 +1,206 @@
+/* Hiệu ứng thời tiết trên bản đồ chuyến đi (WeatherLayer).
+   Cảnh + nhãn nhiệt độ hiện ~6-7 giây, mờ dần, khoảng 1 phút sau hiện lại (chu kỳ 66 giây).
+   Điểm đang được rê chuột / chọn: nhãn chi tiết hiện rõ. Điểm thời tiết xấu giữ một chấm biểu tượng nhỏ. */
+
+.wx-icon { background: transparent; border: 0; }
+/* Khung hiệu ứng không chặn kéo / bấm bản đồ; chỉ nhãn nhận chuột (tooltip chi tiết) */
+.leaflet-marker-icon.wx-icon, .leaflet-marker-icon.wx-icon.leaflet-interactive { pointer-events: none; }
+.wx-wrap { position: relative; width: 96px; height: 96px; pointer-events: none; }
+
+/* ---------- vòng đời: hiện 6s -> mờ dần 2s -> ẩn ~58s -> lặp lại ---------- */
+.wx-scene {
+  position: absolute; inset: 0 0 22px 0; opacity: 0;
+  animation: wx-cycle 66s ease-out infinite; animation-delay: var(--wx-delay, 0s);
+}
+@keyframes wx-cycle {
+  0% { opacity: 0; transform: translateY(10px) scale(.88); }
+  1.6% { opacity: 1; transform: translateY(0) scale(1); }
+  9% { opacity: 1; transform: translateY(0) scale(1); }
+  12.5% { opacity: 0; transform: translateY(-10px) scale(1.04); }
+  100% { opacity: 0; transform: translateY(-10px) scale(1.04); }
+}
+
+/* ---------- nhãn: kính mờ, biểu tượng tròn theo loại thời tiết ---------- */
+.wx-chip {
+  position: absolute; left: 50%; bottom: 0; transform: translateX(-50%);
+  display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px 3px 3px; white-space: nowrap;
+  border-radius: 999px; pointer-events: none; opacity: 0; z-index: 2;
+  animation: wx-chip-cycle 66s ease-out infinite; animation-delay: var(--wx-delay, 0s);
+  font: 700 12px/18px 'Be Vietnam Pro', system-ui, sans-serif; color: #0f172a; font-variant-numeric: tabular-nums;
+  background: rgba(255, 255, 255, .86); border: 1px solid rgba(255, 255, 255, .9);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  box-shadow: 0 6px 16px rgba(15, 23, 42, .18), 0 1px 2px rgba(15, 23, 42, .12);
+}
+.wx-chip em { font-style: normal; font-weight: 600; color: #2563eb; }
+@keyframes wx-chip-cycle {
+  0% { opacity: 0; transform: translate(-50%, 4px); }
+  2% { opacity: 1; transform: translate(-50%, 0); }
+  11% { opacity: 1; transform: translate(-50%, 0); }
+  14% { opacity: 0; transform: translate(-50%, -2px); }
+  100% { opacity: 0; transform: translate(-50%, -2px); }
+}
+/* Đang xem điểm này: nhãn chi tiết hiện rõ, không mờ */
+.wx-chip.wx-chip-pinned {
+  animation: none; opacity: 1; transform: translateX(-50%); background: rgba(255, 255, 255, .97);
+  box-shadow: 0 10px 24px rgba(15, 23, 42, .25), 0 1px 2px rgba(15, 23, 42, .12);
+}
+.wx-chip-label { margin-left: 2px; font-weight: 600; color: #475569; }
+.wx-static .wx-chip:not(.wx-chip-pinned) { animation: none; opacity: 0; }
+
+/* Chấm nhỏ còn lại ở điểm thời tiết xấu (mưa, dông, bão, gió mạnh, tuyết) khi nhãn đã mờ */
+.wx-mini {
+  position: absolute; left: 50%; bottom: 1px; transform: translateX(-50%); z-index: 1;
+  display: grid; place-items: center; width: 17px; height: 17px; border-radius: 50%;
+  border: 1.5px solid #fff; box-shadow: 0 2px 6px rgba(15, 23, 42, .3); opacity: .92;
+}
+.wx-mini svg { width: 10px; height: 10px; }
+.wx-chip-ico { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; }
+.wx-chip-ico svg { width: 12px; height: 12px; }
+.wx-ico-sunny { background: linear-gradient(135deg, #fcd34d, #f97316); }
+.wx-ico-partly { background: linear-gradient(135deg, #fcd34d, #0ea5e9); }
+.wx-ico-cloudy, .wx-ico-fog { background: linear-gradient(135deg, #94a3b8, #64748b); }
+.wx-ico-rain { background: linear-gradient(135deg, #38bdf8, #1d4ed8); }
+.wx-ico-thunder { background: linear-gradient(135deg, #64748b, #4338ca); }
+.wx-ico-storm { background: linear-gradient(135deg, #334155, #be123c); }
+.wx-ico-snow { background: linear-gradient(135deg, #7dd3fc, #818cf8); }
+.wx-ico-wind { background: linear-gradient(135deg, #2dd4bf, #64748b); }
+.wx-ico-clear_night { background: linear-gradient(135deg, #6366f1, #1e293b); }
+
+/* ---------- mây: nhiều cụm bông chồng lên nhau, sáng ở trên, tối ở đáy ---------- */
+.wx-cl { position: absolute; left: 14px; top: 12px; width: 68px; height: 34px; filter: drop-shadow(0 6px 8px rgba(15, 23, 42, .22)); }
+.wx-cl i, .wx-cl b { position: absolute; display: block; background: var(--cl-fill); }
+.wx-cl i { border-radius: 50%; }
+.wx-cl i:nth-child(1) { left: 6px; top: 12px; width: 26px; height: 26px; }
+.wx-cl i:nth-child(2) { left: 20px; top: 0; width: 34px; height: 34px; }
+.wx-cl i:nth-child(3) { left: 40px; top: 9px; width: 26px; height: 26px; }
+.wx-cl b { left: 4px; right: 2px; bottom: -4px; height: 16px; border-radius: 10px; }
+.wx-cl-white { --cl-fill: radial-gradient(circle at 40% 25%, #fff 0, #f8fafc 45%, #dbe3ec 100%); }
+.wx-cl-grey { --cl-fill: radial-gradient(circle at 40% 25%, #f1f5f9 0, #cbd5e1 55%, #94a3b8 100%); }
+.wx-cl-rain { --cl-fill: radial-gradient(circle at 40% 25%, #e2e8f0 0, #94a3b8 55%, #64748b 100%); }
+.wx-cl-storm { --cl-fill: radial-gradient(circle at 40% 25%, #94a3b8 0, #475569 55%, #1e293b 100%); }
+.wx-cl-snow { --cl-fill: radial-gradient(circle at 40% 25%, #fff 0, #e2e8f0 55%, #b6c2d2 100%); }
+.wx-cl-back { left: 30px; top: 2px; transform: scale(.75); opacity: .9; }
+.wx-cl-front { left: 26px; top: 26px; transform: scale(.8); }
+.wx-drift { animation: wx-drift 4s ease-in-out infinite alternate; }
+.wx-drift-slow { animation: wx-drift 6s ease-in-out infinite alternate-reverse; }
+.wx-cl-shake { animation: wx-shake .4s ease-in-out infinite alternate; }
+.wx-cl-flash { animation: wx-cloud-flash 2.2s linear infinite; }
+@keyframes wx-drift { from { translate: -5px 0; } to { translate: 5px 0; } }
+@keyframes wx-shake { from { translate: -2px 0; } to { translate: 2px 1px; } }
+@keyframes wx-cloud-flash {
+  0%, 30%, 38%, 100% { filter: drop-shadow(0 6px 8px rgba(15, 23, 42, .25)) brightness(1); }
+  32%, 36% { filter: drop-shadow(0 0 14px rgba(254, 240, 138, .9)) brightness(1.9); }
+}
+
+/* ---------- mưa: vệt mảnh trong suốt, hơi nghiêng ---------- */
+.wx-streak {
+  position: absolute; top: 44px; left: var(--x); width: 1.6px; height: 15px; border-radius: 2px; opacity: 0;
+  background: linear-gradient(to bottom, rgba(186, 230, 253, 0), rgba(147, 197, 253, .95));
+  transform: rotate(14deg); animation: wx-rain .75s linear infinite; animation-delay: var(--d);
+}
+.wx-streak-wild { transform: rotate(32deg); animation-duration: .5s; }
+@keyframes wx-rain { 0% { opacity: 0; translate: 0 0; } 20% { opacity: .95; } 100% { opacity: 0; translate: -7px 28px; } }
+
+/* ---------- tuyết ---------- */
+.wx-flake {
+  position: absolute; top: 44px; left: var(--x); width: 5px; height: 5px; border-radius: 50%; opacity: 0;
+  background: radial-gradient(circle, #fff 40%, rgba(255, 255, 255, 0) 75%);
+  animation: wx-snow 2.6s ease-in-out infinite; animation-delay: calc(var(--d) * 3);
+}
+@keyframes wx-snow { 0% { opacity: 0; translate: 0 0; } 20% { opacity: 1; } 50% { translate: 5px 13px; } 100% { opacity: 0; translate: -3px 30px; } }
+
+/* ---------- sấm sét: tia chớp phát sáng ---------- */
+.wx-bolt {
+  position: absolute; left: 42px; top: 34px; width: 14px; height: 26px; opacity: 0;
+  background: linear-gradient(#fef9c3, #facc15);
+  clip-path: polygon(55% 0, 10% 55%, 45% 55%, 25% 100%, 90% 38%, 55% 38%, 80% 0);
+  filter: drop-shadow(0 0 6px rgba(250, 204, 21, .95));
+  animation: wx-bolt 2.2s linear infinite;
+}
+@keyframes wx-bolt { 0%, 30%, 39%, 100% { opacity: 0; } 32%, 37% { opacity: 1; } 34% { opacity: .3; } }
+
+/* ---------- bão: vòng xoáy + gió giật ---------- */
+.wx-vortex {
+  position: absolute; left: 18px; top: -2px; width: 62px; height: 62px; border-radius: 50%; opacity: .5;
+  background: conic-gradient(from 0deg, rgba(71, 85, 105, 0), rgba(71, 85, 105, .85) 25%, rgba(71, 85, 105, 0) 50%, rgba(71, 85, 105, .85) 75%, rgba(71, 85, 105, 0));
+  -webkit-mask: radial-gradient(circle, transparent 18%, #000 20%, #000 60%, transparent 70%);
+  mask: radial-gradient(circle, transparent 18%, #000 20%, #000 60%, transparent 70%);
+  animation: wx-spin 1.3s linear infinite;
+}
+@keyframes wx-spin { to { transform: rotate(360deg); } }
+
+/* ---------- gió: vệt khí trong suốt lướt ngang ---------- */
+.wx-gust {
+  position: absolute; left: 8px; top: calc(20px + var(--g) * 13px); width: 70px; height: 3px; border-radius: 3px; opacity: 0;
+  background: linear-gradient(90deg, rgba(148, 163, 184, 0), rgba(100, 116, 139, .8), rgba(148, 163, 184, 0));
+  animation: wx-gust 1.6s ease-in-out infinite; animation-delay: calc(var(--g) * .3s);
+}
+.wx-storm .wx-gust { top: calc(46px + var(--g) * 8px); }
+@keyframes wx-gust { 0% { opacity: 0; translate: -18px 0; } 40% { opacity: 1; } 100% { opacity: 0; translate: 22px -2px; } }
+.wx-leaf {
+  position: absolute; left: 20px; top: 30px; width: 8px; height: 5px; border-radius: 0 6px 0 6px; background: #65a30d;
+  animation: wx-leaf 1.8s ease-in-out infinite;
+}
+@keyframes wx-leaf { 0% { opacity: 0; translate: -10px 6px; rotate: 0deg; } 30% { opacity: 1; } 100% { opacity: 0; translate: 50px -10px; rotate: 300deg; } }
+
+/* ---------- nắng: quả cầu sáng, quầng tỏa, tia mờ xoay chậm ---------- */
+.wx-orb {
+  position: absolute; left: 32px; top: 12px; width: 32px; height: 32px; border-radius: 50%;
+  background: radial-gradient(circle at 40% 38%, #fffbeb 0, #fde047 38%, #f59e0b 80%, #ea580c 100%);
+  box-shadow: 0 0 18px 6px rgba(253, 224, 71, .55);
+}
+.wx-corona {
+  position: absolute; left: 18px; top: -2px; width: 60px; height: 60px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(253, 224, 71, .55) 0, rgba(253, 186, 116, .2) 45%, transparent 70%);
+  animation: wx-breathe 2.4s ease-in-out infinite;
+}
+.wx-rays {
+  position: absolute; left: 8px; top: -12px; width: 80px; height: 80px; border-radius: 50%; opacity: .55;
+  background: repeating-conic-gradient(from 0deg, rgba(253, 224, 71, .55) 0 6deg, transparent 6deg 24deg);
+  -webkit-mask: radial-gradient(circle, transparent 26%, #000 34%, transparent 70%);
+  mask: radial-gradient(circle, transparent 26%, #000 34%, transparent 70%);
+  animation: wx-spin 18s linear infinite;
+}
+.wx-orb-sm { left: 18px; top: 6px; width: 26px; height: 26px; }
+.wx-corona-sm { left: 6px; top: -6px; width: 50px; height: 50px; }
+@keyframes wx-breathe { 0%, 100% { transform: scale(.9); opacity: .75; } 50% { transform: scale(1.08); opacity: 1; } }
+
+/* ---------- sương mù: dải mờ trôi ---------- */
+.wx-haze {
+  position: absolute; left: 6px; top: calc(16px + var(--h) * 13px); width: 84px; height: 10px; border-radius: 10px;
+  background: rgba(203, 213, 225, .85); filter: blur(3px);
+  animation: wx-drift 3.2s ease-in-out infinite alternate; animation-delay: calc(var(--h) * .5s);
+}
+
+/* ---------- đêm quang ---------- */
+.wx-moon {
+  position: absolute; left: 34px; top: 10px; width: 28px; height: 28px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #f8fafc 0, #e2e8f0 60%, #cbd5e1 100%);
+  box-shadow: inset -6px -4px 0 0 rgba(148, 163, 184, .45);
+}
+.wx-moonglow {
+  position: absolute; left: 22px; top: -2px; width: 52px; height: 52px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(226, 232, 240, .55), transparent 70%); animation: wx-breathe 3s ease-in-out infinite;
+}
+.wx-star {
+  position: absolute; width: 3px; height: 3px; border-radius: 50%; background: #fef9c3; box-shadow: 0 0 6px 1px rgba(254, 249, 195, .9);
+  left: calc(16px + var(--s) * 30px); top: calc(6px + var(--s) * 11px);
+  animation: wx-breathe 1.6s ease-in-out infinite; animation-delay: calc(var(--s) * .4s);
+}
+
+/* ---------- dòng ghi nguồn ở góc bản đồ: trượt ngang vào, đứng ~10 giây, trượt ra; ~3 phút lặp lại ---------- */
+.wx-credit { animation: wx-credit 180s ease-in-out infinite; }
+@keyframes wx-credit {
+  0% { opacity: 0; transform: translateX(-60px); }
+  0.6% { opacity: 1; transform: translateX(0); }
+  6% { opacity: 1; transform: translateX(0); }
+  7.2% { opacity: 0; transform: translateX(80px); }
+  100% { opacity: 0; transform: translateX(80px); }
+}
+
+/* Người dùng tắt chuyển động: không chạy cảnh, chỉ hiện nhãn */
+@media (prefers-reduced-motion: reduce) {
+  .wx-credit { animation: none; }
+  .wx-scene { display: none; }
+  .wx-chip:not(.wx-chip-pinned) { animation: none; opacity: 0; }
+}

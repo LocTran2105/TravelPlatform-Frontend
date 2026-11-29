@@ -1,12 +1,13 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { MapContainer, Marker, Tooltip, useMap, useMapEvents, Polyline } from 'react-leaflet';
 import L from 'leaflet';
-import { Navigation } from 'lucide-react';
+import { CloudSun, Navigation } from 'lucide-react';
 import { MapHoverPreview } from './PlaceHoverPreview';
 import { getDestPlaceId } from '../utils/place';
 import ResilientTileLayer from './ResilientTileLayer';
 import DirectionsPanel from './DirectionsPanel';
 import TripVehicles from './TripVehicles';
+import WeatherLayer from './WeatherLayer';
 import { DAY_COLORS } from '../utils/tripDetail';
 
 // Phần bản đồ của TripDetail (chip ngày, chỉ đường, Leaflet, cảnh báo thiếu tọa độ). Chỉ hiển thị.
@@ -144,8 +145,21 @@ const TripMap = ({
   tripDays, activeDestination, isPanelOpen, setMapDayMode, mapDayMode, mapDayId, dayHasStops,
   setActiveDestination, savingOrder, directions, setDirections, openDirections, directionStops,
   isSidebarOpen, hideHover, mapStops, boundsKey, routeDays, routeData, hover, selectDestination,
-  showHover, destCovers, placeActivity, keepHover, handleDestinationClick, unmappedDestinations, destination
+  showHover, destCovers, placeActivity, keepHover, handleDestinationClick, unmappedDestinations, destination,
+  weather = {},
 }) => {
+  // Lớp thời tiết: nhớ lựa chọn bật/tắt; bấm bật lại thì cảnh chạy lại từ đầu
+  const [showWeather, setShowWeather] = useState(() => {
+    try { return localStorage.getItem('trip-map-weather') !== '0'; } catch { return true; }
+  });
+  const [weatherReplay, setWeatherReplay] = useState(0);
+  const hasWeather = mapStops.some(s => weather[String(s.id)]?.available);
+  const toggleWeather = () => {
+    const next = !showWeather;
+    setShowWeather(next);
+    if (next) setWeatherReplay(n => n + 1);
+    try { localStorage.setItem('trip-map-weather', next ? '1' : '0'); } catch { /* bỏ qua */ }
+  };
   // Lộ trình của các ngày đang hiện trên bản đồ (nối các đoạn đường + các điểm dừng) cho xe chạy
   const vehicleRoutes = routeDays
     .filter(d => !mapDayId || d.id === mapDayId)
@@ -187,6 +201,13 @@ const TripMap = ({
           })}
           {savingOrder && <span className="shrink-0 px-1 text-[11px] font-semibold text-slate-400">Đang lưu…</span>}
           <span className="mx-0.5 h-5 w-px shrink-0 bg-slate-200" />
+          {hasWeather && (
+            <button type="button" onClick={toggleWeather} aria-pressed={showWeather}
+              title={showWeather ? 'Ẩn thời tiết trên bản đồ' : 'Hiện thời tiết dự báo tại các điểm (theo giờ ghé)'}
+              className={`flex shrink-0 items-center gap-1 rounded-xl px-2.5 py-1 text-xs font-bold transition ${showWeather ? 'bg-sky-600 text-white' : 'text-sky-700 hover:bg-sky-50'}`}>
+              <CloudSun className="h-3.5 w-3.5" /> Thời tiết
+            </button>
+          )}
           <button type="button" onClick={() => (directions ? setDirections(null) : openDirections())}
             className={`flex shrink-0 items-center gap-1 rounded-xl px-2.5 py-1 text-xs font-bold transition ${directions ? 'bg-[#FF5645] text-white' : 'text-[#FF5645] hover:bg-red-50'}`}>
             <Navigation className="h-3.5 w-3.5" /> Chỉ đường
@@ -261,6 +282,17 @@ const TripMap = ({
           />
         ))}
 
+        {/* Thời tiết dự báo tại từng điểm theo giờ ghé: cảnh động rồi mờ dần, còn lại nhãn nhỏ */}
+        {showWeather && (
+          <WeatherLayer stops={mapStops} weather={weather} replayKey={`${boundsKey}|${weatherReplay}`}
+            focusId={(() => {
+              // Thẻ xem nhanh đang hiện thì thời tiết nằm trong thẻ (thẻ che nhãn trên bản đồ);
+              // chỉ ghim nhãn trên bản đồ khi không có thẻ che (vd. đang mở panel chi tiết của điểm đó).
+              const cardShown = hover && !(isPanelOpen && activeDestination?.id === hover.id) && mapStops.some(s => s.id === hover.id);
+              return cardShown ? null : (activeDestination?.id ?? null);
+            })()} />
+        )}
+
         {/* Card ảnh + tên khi lia chuột vào địa điểm (từ danh sách hoặc marker) */}
         {(() => {
           // Không hiện card cho địa điểm đang mở sẵn trong panel chi tiết (panel đã có ảnh + tên).
@@ -271,6 +303,7 @@ const TripMap = ({
               stop={hoveredStop || null}
               coverUrl={hoveredStop ? destCovers[String(getDestPlaceId(hoveredStop.dest))] : null}
               activity={hoveredStop ? placeActivity[String(hoveredStop.dest?.placeName || '').trim()] : null}
+              weather={hoveredStop && showWeather ? weather[String(hoveredStop.id)] || null : null}
               onCardEnter={keepHover}
               onCardLeave={() => hideHover(hover?.id, { delayMs: 200 })}
               onCardClick={(stop) => handleDestinationClick(stop.dest, stop.number - 1)}
@@ -280,6 +313,13 @@ const TripMap = ({
           );
         })()}
       </MapContainer>
+      {/* Ghi nguồn thời tiết (bắt buộc theo CC BY 4.0 của Open-Meteo) + nhắc đây là dự báo */}
+      {showWeather && hasWeather && (
+        <div key={`credit-${weatherReplay}`} className="wx-credit pointer-events-none absolute bottom-2 left-2 z-[900] flex max-w-[calc(100%-1rem)] items-center gap-1.5 rounded-full bg-white/95 px-3 py-1 text-[11px] font-semibold text-slate-800 shadow-md ring-1 ring-black/10">
+          <CloudSun className="h-3.5 w-3.5 shrink-0 text-sky-600" />
+          <span className="truncate">Thời tiết là <strong>dự báo tham khảo</strong> từ Open-Meteo / MET Norway, có thể khác thực tế</span>
+        </div>
+      )}
       {unmappedDestinations.length > 0 && (
         <div className="absolute left-4 right-4 bottom-4 z-[900] rounded-xl bg-white/95 border border-amber-200 shadow-lg px-3 py-2 text-xs text-amber-800">
           <strong>{unmappedDestinations.length} địa điểm chưa xác định được tọa độ:</strong>{' '}

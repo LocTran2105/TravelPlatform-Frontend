@@ -30,6 +30,7 @@ import TripMap from './TripMap';
 import TripStays from './TripStays';
 import OptimizeItineraryDialog from './OptimizeItineraryDialog';
 import TodayPanel from './TodayPanel';
+import useTripWeather from '../hooks/useTripWeather';
 import ExpenseDialogs from './ExpenseDialogs';
 import { presetForDay } from '../utils/directions';
 import { DAY_COLORS, formatFullDate, formatVND, EXPENSE_CATEGORIES, CATEGORY_MAP } from '../utils/tripDetail';
@@ -1360,6 +1361,9 @@ const TripDetail = () => {
     : mapDayMode === 'auto'
       ? (dayHasStops(focusedDayId) ? focusedDayId : null)
       : (dayHasStops(mapDayMode) ? mapDayMode : null);
+  // Thời tiết theo giờ ghé tại mọi điểm của chuyến đi (bản đồ + chế độ Đang đi)
+  const { weather: tripWeather } = useTripWeather(trip, routeDays);
+
   const mapStops = useMemo(() => routeDays
     .filter(d => !mapDayId || d.id === mapDayId)
     .flatMap(d => d.stops.map(s => ({ ...s, color: d.color }))), [routeDays, mapDayId]);
@@ -1828,6 +1832,7 @@ const TripDetail = () => {
                   trip={trip}
                   canEdit={canEdit}
                   onArrived={(day, dest) => handleToggleVisited(day, dest, false)}
+                  weather={tripWeather}
                   onApplied={handleOptimizeApplied}
                 />
                 <TripStays
@@ -2044,6 +2049,7 @@ const TripDetail = () => {
           selectDestination={selectDestination}
           showHover={showHover}
           destCovers={destCovers}
+          weather={tripWeather}
           placeActivity={placeActivity}
           keepHover={keepHover}
           handleDestinationClick={handleDestinationClick}
