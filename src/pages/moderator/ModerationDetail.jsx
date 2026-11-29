@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { Link, useLocation, useOutletContext, useParams } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2, Eye, EyeOff, Info, MapPin, ShieldOff, Star } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Eye, EyeOff, Info, MapPin, ShieldOff, Star, UserCog } from 'lucide-react';
 import axiosClient from '../../api/axiosClient';
 import useAsyncData from '../../utils/useAsyncData';
-import { actionLabel, formatDateTime, formatRelative, reasonLabel, typeLabel, REPORT_STATUS_LABELS } from '../../utils/moderation';
+import { actionLabel, formatDateTime, formatRelative, readStoredUser, reasonLabel, typeLabel, REPORT_STATUS_LABELS } from '../../utils/moderation';
 import { AuthorCell, ErrorBox, MediaGrid, Spinner, StatusBadges, TypeBadge } from '../../components/moderation/ModerationParts';
 import ActionDialog from '../../components/moderation/ActionDialog';
 
@@ -103,7 +103,15 @@ function DetailBody({ type, id }) {
           <Card>
             <div className="flex flex-wrap items-start justify-between gap-3">
               <AuthorCell author={data.author} />
-              {data.createdAt && <span className="text-xs font-medium text-slate-400">Đăng lúc {formatDateTime(data.createdAt)}</span>}
+              <div className="flex flex-col items-end gap-1.5">
+                {data.createdAt && <span className="text-xs font-medium text-slate-400">Đăng lúc {formatDateTime(data.createdAt)}</span>}
+                {/* Admin: mở thẳng hồ sơ người viết trong Quản lý người dùng (xem lịch sử vi phạm, khóa tài khoản) */}
+                {readStoredUser()?.role === 'ROLE_ADMIN' && data.author?.id != null && (
+                  <Link to={`/admin/users?open=${data.author.id}`} className="inline-flex items-center gap-1 text-xs font-bold text-slate-500 hover:text-slate-900">
+                    <UserCog className="h-3.5 w-3.5" /> Quản lý tài khoản
+                  </Link>
+                )}
+              </div>
             </div>
 
             {data.locationName && (

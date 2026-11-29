@@ -8,6 +8,7 @@ export const ADMIN_ENDPOINTS = {
   businesses: '/api/admin/businesses',
   moderators: '/api/admin/moderators',
   recruitments: '/api/admin/moderator-recruitments',
+  users: '/api/admin/users',
 };
 
 export const adminApi = {
@@ -149,6 +150,38 @@ export const adminApi = {
   rejectModeratorApplication: (applicationId, note) =>
     axiosClient
       .put(`${ADMIN_ENDPOINTS.recruitments}/applications/${applicationId}/reject`, { note })
+      .then((response) => response.data),
+
+  // ---- Người dùng ----
+  // params: { role, status, verified ('true'|'false'), keyword, page, size }
+  getUsers: (params = {}) =>
+    axiosClient
+      .get(ADMIN_ENDPOINTS.users, { params })
+      .then((response) => response.data),
+
+  getUserSummary: () =>
+    axiosClient
+      .get(`${ADMIN_ENDPOINTS.users}/summary`)
+      .then((response) => response.data),
+
+  getUserDetail: (userId) =>
+    axiosClient
+      .get(`${ADMIN_ENDPOINTS.users}/${userId}`)
+      .then((response) => response.data),
+
+  lockUser: (userId, reason) =>
+    axiosClient
+      .patch(`${ADMIN_ENDPOINTS.users}/${userId}/status`, { status: 'LOCKED', reason })
+      .then((response) => response.data),
+
+  unlockUser: (userId) =>
+    axiosClient
+      .patch(`${ADMIN_ENDPOINTS.users}/${userId}/status`, { status: 'ACTIVE' })
+      .then((response) => response.data),
+
+  verifyUserEmail: (userId) =>
+    axiosClient
+      .post(`${ADMIN_ENDPOINTS.users}/${userId}/verify-email`)
       .then((response) => response.data),
 
   // Ảnh bìa: dùng API upload sẵn có, trả về URL ảnh (chuỗi).

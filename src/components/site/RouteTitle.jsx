@@ -27,6 +27,7 @@ const TITLES = [
   ['/admin/applications', 'Quản trị · Đơn đối tác'],
   ['/admin/submissions', 'Quản trị · Duyệt hồ sơ'],
   ['/admin/businesses', 'Quản trị · Cơ sở kinh doanh'],
+  ['/admin/users', 'Quản trị · Người dùng'],
   ['/admin/moderators', 'Quản trị · Kiểm duyệt viên'],
   ['/admin/recruitments', 'Quản trị · Tuyển kiểm duyệt viên'],
   ['/admin', 'Quản trị · Tổng quan'],

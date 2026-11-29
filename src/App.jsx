@@ -63,6 +63,7 @@ const ModerationHistory = lazy(() => import('./pages/moderator/ModerationHistory
 
 const AdminModerators = lazy(() => import('./pages/admin/AdminModerators'));
 const AdminRecruitments = lazy(() => import('./pages/admin/AdminRecruitments'));
+const AdminUsers = lazy(() => import('./pages/admin/AdminUsers'));
 const RecruitmentListPage = lazy(() => import('./pages/ModeratorRecruitment').then((m) => ({ default: m.RecruitmentListPage })));
 const RecruitmentDetailPage = lazy(() => import('./pages/ModeratorRecruitment').then((m) => ({ default: m.RecruitmentDetailPage })));
 
@@ -177,6 +178,11 @@ function App() {
           <Route
             path="/admin/businesses"
             element={<AdminBusinesses />}
+          />
+
+          <Route
+            path="/admin/users"
+            element={<AdminUsers />}
           />
 
           <Route
