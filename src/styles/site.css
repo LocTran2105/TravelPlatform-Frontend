@@ -550,6 +550,150 @@
 
 .tp-drawer a.tp-btn-primary, .tp-drawer a.tp-btn-primary:hover { color: var(--tp-on-sunset); background: var(--tp-sunset); background-size: 220% 220%; }
 
+/* =====================================================================
+   HỘP THOẠI XÁC NHẬN / NHẬP LIỆU (components/ConfirmDialog.jsx, gọi qua utils/dialog)
+   Dùng chung cho trang du khách và portal: mặc định lấy token --tp-*, ở portal (data-portal-theme) lấy --p-*,
+   nên tự đổi theo giao diện sáng/tối của từng khu.
+   ===================================================================== */
+.tp-dialog-root {
+  --dlg-surface: var(--tp-surface);
+  --dlg-ink: var(--tp-ink);
+  --dlg-ink-2: var(--tp-ink-2);
+  --dlg-muted: var(--tp-muted);
+  --dlg-line: var(--tp-line);
+  --dlg-line-strong: var(--tp-line-strong);
+  --dlg-field: var(--tp-fog);
+  --dlg-hover: var(--tp-hover);
+  --dlg-backdrop: rgba(18, 28, 24, .45);
+  --dlg-shadow: 0 32px 70px -24px rgba(16, 30, 25, .45), 0 2px 6px rgba(16, 30, 25, .06);
+  --dlg-radius: 24px;
+  --dlg-btn-radius: 999px;
+  --dlg-font: 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --dlg-danger: #e04b3b;          --dlg-danger-soft: rgba(255, 86, 69, .12);
+  --dlg-warning: #c76a12;         --dlg-warning-soft: rgba(255, 165, 59, .18);
+  --dlg-success: var(--tp-pine);  --dlg-success-soft: rgba(15, 125, 104, .12);
+  --dlg-primary: var(--tp-violet); --dlg-primary-soft: rgba(109, 90, 230, .12);
+
+  position: fixed; inset: 0; z-index: 5000; /* trên các hộp thoại khác, dưới toast (6000) */
+  display: flex; align-items: center; justify-content: center; padding: 20px;
+  background: var(--dlg-backdrop);
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  font-family: var(--dlg-font); color: var(--dlg-ink);
+}
+:root[data-site-theme='dark'] .tp-dialog-root {
+  --dlg-backdrop: rgba(5, 9, 8, .62);
+  --dlg-shadow: 0 30px 70px -20px rgba(0, 0, 0, .7);
+  --dlg-danger: #ff7a66;  --dlg-danger-soft: rgba(255, 86, 69, .16);
+  --dlg-warning: #f0b45a; --dlg-warning-soft: rgba(255, 165, 59, .16);
+  --dlg-success: #5fc6a4; --dlg-success-soft: rgba(62, 142, 110, .2);
+  --dlg-primary: #a99cff; --dlg-primary-soft: rgba(124, 92, 240, .2);
+}
+:root[data-portal-theme] .tp-dialog-root {
+  --dlg-surface: var(--p-surface);
+  --dlg-ink: var(--p-ink);
+  --dlg-ink-2: var(--p-ink-2);
+  --dlg-muted: var(--p-muted);
+  --dlg-line: var(--p-line);
+  --dlg-line-strong: var(--p-faint);
+  --dlg-field: var(--p-raised);
+  --dlg-hover: var(--p-hover);
+  --dlg-backdrop: var(--p-backdrop);
+  --dlg-shadow: var(--p-shadow-pop);
+  --dlg-radius: 20px;
+  --dlg-btn-radius: var(--p-radius-sm);
+  --dlg-font: var(--p-font);
+  --dlg-danger: var(--p-danger);   --dlg-danger-soft: var(--p-danger-bg);
+  --dlg-warning: var(--p-warning); --dlg-warning-soft: var(--p-warning-bg);
+  --dlg-success: var(--p-success); --dlg-success-soft: var(--p-success-bg);
+  --dlg-primary: var(--p-info);    --dlg-primary-soft: var(--p-info-bg);
+}
+
+.tp-dialog[data-tone='danger']  { --dlg-tone: var(--dlg-danger);  --dlg-tone-soft: var(--dlg-danger-soft); }
+.tp-dialog[data-tone='warning'] { --dlg-tone: var(--dlg-warning); --dlg-tone-soft: var(--dlg-warning-soft); }
+.tp-dialog[data-tone='success'] { --dlg-tone: var(--dlg-success); --dlg-tone-soft: var(--dlg-success-soft); }
+.tp-dialog[data-tone='primary'] { --dlg-tone: var(--dlg-primary); --dlg-tone-soft: var(--dlg-primary-soft); }
+
+.tp-dialog {
+  position: relative; width: min(440px, 100%); max-height: calc(100vh - 40px); overflow-y: auto;
+  padding: 30px 24px 22px; text-align: center; outline: none;
+  /* quầng màu nhẹ theo sắc thái ở phía trên khung */
+  background: radial-gradient(120% 70% at 50% -20%, var(--dlg-tone-soft), transparent 62%), var(--dlg-surface);
+  border: 1px solid var(--dlg-line); border-radius: var(--dlg-radius); box-shadow: var(--dlg-shadow);
+}
+/* dải màu thương hiệu (hoàng hôn → cẩm tú cầu → rừng thông) chảy nhẹ trên đỉnh */
+.tp-dialog::before {
+  content: ''; position: absolute; top: 0; left: 28px; right: 28px; height: 3px; border-radius: 0 0 3px 3px;
+  background: var(--tp-ribbon); background-size: 300% 100%; animation: tp-flow 10s linear infinite;
+}
+
+.tp-dialog-close {
+  position: absolute; top: 12px; right: 12px; width: 32px; height: 32px; display: grid; place-items: center;
+  border-radius: 10px; color: var(--dlg-muted); background: transparent; cursor: pointer;
+  transition: background-color .15s, color .15s;
+}
+.tp-dialog-close:hover { background: var(--dlg-hover); color: var(--dlg-ink); }
+
+.tp-dialog-icon {
+  width: 56px; height: 56px; margin: 0 auto 14px; display: grid; place-items: center; border-radius: 18px;
+  color: var(--dlg-tone); background: var(--dlg-tone-soft);
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--dlg-tone-soft) 45%, transparent);
+  animation: tp-dialog-icon .5s cubic-bezier(.2, .9, .25, 1.25) .06s both;
+}
+@keyframes tp-dialog-icon { from { opacity: 0; transform: scale(.6) rotate(-10deg); } }
+
+.tp-dialog-title { margin: 0 0 6px; padding: 0 16px; font-size: 18px; font-weight: 800; line-height: 1.35; letter-spacing: -.02em; color: var(--dlg-ink); }
+.tp-dialog-message { margin: 0; font-size: 14px; line-height: 1.6; color: var(--dlg-muted); white-space: pre-line; overflow-wrap: anywhere; }
+
+.tp-dialog-field { margin-top: 18px; text-align: left; }
+.tp-dialog-field label { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 600; color: var(--dlg-ink-2); }
+.tp-dialog-required { color: var(--tp-coral); }
+.tp-dialog-input {
+  display: block; width: 100%; padding: 10px 12px; font: inherit; font-size: 14px; line-height: 1.5; color: var(--dlg-ink);
+  background: var(--dlg-field); border: 1px solid var(--dlg-line); border-radius: 12px; outline: none;
+  transition: border-color .15s, box-shadow .15s, background-color .15s;
+}
+textarea.tp-dialog-input { min-height: 96px; resize: vertical; }
+.tp-dialog-input::placeholder { color: var(--dlg-muted); opacity: .8; }
+.tp-dialog-input:focus { border-color: var(--tp-coral); background: var(--dlg-surface); box-shadow: 0 0 0 3px rgba(255, 86, 69, .18); }
+.tp-dialog-input[readonly] { cursor: text; font-size: 13px; }
+.tp-dialog-input[aria-invalid='true'] { border-color: var(--dlg-danger); box-shadow: 0 0 0 3px var(--dlg-danger-soft); }
+.tp-dialog-field-foot { display: flex; justify-content: space-between; gap: 12px; min-height: 18px; margin-top: 6px; font-size: 12px; color: var(--dlg-muted); }
+.tp-dialog-error { color: var(--dlg-danger); font-weight: 600; }
+
+.tp-dialog-actions { display: flex; gap: 10px; margin-top: 22px; }
+.tp-dialog-btn {
+  flex: 1; min-height: 44px; padding: 0 18px; display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid transparent; border-radius: var(--dlg-btn-radius); font: inherit; font-size: 14px; font-weight: 700;
+  cursor: pointer; transition: background-color .2s, border-color .2s, box-shadow .2s, transform .15s, filter .2s;
+}
+.tp-dialog-btn:active { transform: scale(.97); }
+.tp-dialog-btn:focus-visible { outline: 2px solid var(--dlg-tone); outline-offset: 2px; }
+.tp-dialog-btn.is-cancel { color: var(--dlg-ink); background: transparent; border-color: var(--dlg-line); }
+.tp-dialog-btn.is-cancel:hover { background: var(--dlg-hover); border-color: var(--dlg-line-strong); }
+/* Nút xác nhận: gradient hoàng hôn như nút chính của trang; đỏ khi xóa/từ chối; xanh rừng thông khi duyệt */
+.tp-dialog-btn.is-confirm {
+  color: var(--tp-on-sunset); background: var(--tp-sunset); background-size: 220% 220%; animation: tp-shift 7s ease infinite;
+  box-shadow: 0 10px 24px -12px rgba(255, 86, 69, .7), inset 0 1px 0 rgba(255, 255, 255, .45);
+}
+.tp-dialog-btn.is-confirm:hover { transform: translateY(-1px); box-shadow: 0 16px 30px -12px rgba(255, 86, 69, .75), inset 0 1px 0 rgba(255, 255, 255, .45); }
+.tp-dialog[data-tone='danger'] .tp-dialog-btn.is-confirm {
+  color: #fff; background: #e04b3b; animation: none; box-shadow: 0 10px 24px -12px rgba(224, 75, 59, .8);
+}
+.tp-dialog[data-tone='danger'] .tp-dialog-btn.is-confirm:hover { background: #c93f30; }
+.tp-dialog[data-tone='success'] .tp-dialog-btn.is-confirm {
+  color: #fff; background: #0f7d68; animation: none; box-shadow: 0 10px 24px -12px rgba(15, 125, 104, .8);
+}
+.tp-dialog[data-tone='success'] .tp-dialog-btn.is-confirm:hover { background: #0b6a58; }
+
+@media (max-width: 480px) {
+  .tp-dialog-root { align-items: flex-end; padding: 10px; }
+  .tp-dialog { border-radius: 22px 22px 16px 16px; padding: 28px 18px 18px; }
+  .tp-dialog-actions { flex-direction: column-reverse; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tp-dialog::before, .tp-dialog-icon, .tp-dialog-btn.is-confirm { animation: none; }
+}
+
 } /* @layer components */
 
 /* @property phải nằm ngoài @layer */

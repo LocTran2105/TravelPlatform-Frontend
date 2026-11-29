@@ -34,6 +34,7 @@ import { DAY_COLORS, formatFullDate, formatVND, EXPENSE_CATEGORIES, CATEGORY_MAP
 import { API_BASE_URL } from '../config/api';
 import { toast } from '../utils/toast';
 import SiteThemeToggle from './site/SiteThemeToggle';
+import { confirmDialog } from '../utils/dialog';
 
 // Thẻ địa điểm AI (AiAssistantChat) gửi payload JSON với MIME này khi kéo.
 const PLACE_MIME_TYPE = 'application/x-travel-place';
@@ -787,7 +788,11 @@ const TripDetail = () => {
   // Xóa địa điểm khỏi ngày. Place gốc vẫn giữ trong DB; khoản chi đã gắn sẽ chuyển thành "không gắn địa điểm".
   const handleDeleteDestination = async (day, dest) => {
     if (!canEdit || deletingDestId != null) return;
-    if (!window.confirm(`Xóa "${dest.placeName}" khỏi Ngày ${day.dayNumber}?`)) return;
+    if (!(await confirmDialog({
+      title: `Xóa "${dest.placeName}"?`,
+      message: `Địa điểm sẽ bị xóa khỏi Ngày ${day.dayNumber}. Các khoản chi đã gắn với địa điểm này vẫn được giữ lại.`,
+      tone: 'danger', icon: 'trash', confirmText: 'Xóa',
+    }))) return;
     setDeletingDestId(dest.id);
     try {
       const token = localStorage.getItem('token');
@@ -984,7 +989,11 @@ const TripDetail = () => {
   };
 
   const deleteExpense = async (expense) => {
-    if (!window.confirm(`Xóa khoản chi "${expense.title}"?`)) return;
+    if (!(await confirmDialog({
+      title: 'Xóa khoản chi?',
+      message: `Khoản chi "${expense.title}" sẽ bị xóa khỏi chuyến đi.`,
+      tone: 'danger', icon: 'trash', confirmText: 'Xóa',
+    }))) return;
     try {
       const token = localStorage.getItem('token');
       await axios.delete(`${API_BASE_URL}/api/trips/${tripId}/expenses/${expense.id}`, {
@@ -2169,8 +2178,13 @@ const TripDetail = () => {
           </button>
           <button
             type="button"
-            onClick={() => {
-              if (window.confirm(`Đặt lại lịch trình như trước ${itineraryUndo.count} thao tác gần đây?`)) itineraryUndo.reset();
+            onClick={async () => {
+              const confirmed = await confirmDialog({
+                title: 'Đặt lại lịch trình?',
+                message: `Lịch trình sẽ quay về như trước ${itineraryUndo.count} thao tác gần đây.`,
+                tone: 'warning', icon: 'reset', confirmText: 'Đặt lại',
+              });
+              if (confirmed) itineraryUndo.reset();
             }}
             disabled={itineraryUndo.busy}
             title="Quay về lịch trình trước tất cả các thao tác trong phiên này"

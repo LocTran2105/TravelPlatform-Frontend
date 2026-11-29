@@ -4,6 +4,7 @@ import { refreshPortalCounts } from '../../utils/portalEvents';
 import { SkeletonTable } from '../../components/portal/Skeleton';
 import { adminApi } from '../../api/adminApi';
 import { getApiError } from '../../api/axiosClient';
+import { promptDialog } from '../../utils/dialog';
 
 const listOf = (data) => Array.isArray(data) ? data : data?.content || data?.items || data?.data || [];
 const statusMeta = (status) => {
@@ -32,14 +33,22 @@ export default function AdminApplications() {
   useEffect(() => { load(); }, [status]);
 
   const review = async (application, action) => {
-    let note = '';
-    if (action === 'reject') {
-      note = window.prompt('Nhập lý do từ chối đơn đăng ký:') || '';
-      if (!note.trim()) return;
-    } else {
-      note = window.prompt('Ghi chú cho hồ sơ (không bắt buộc):') || '';
-      if (!window.confirm(`Duyệt đơn đăng ký của ${application.displayName || application.contactPerson || 'đối tác này'}?`)) return;
-    }
+    const name = application.displayName || application.contactPerson || 'đối tác này';
+    // Một hộp thoại cho cả ghi chú và xác nhận (trước đây là prompt rồi confirm)
+    const note = action === 'reject'
+      ? await promptDialog({
+        title: 'Từ chối đơn đăng ký?',
+        message: `Đơn đăng ký của ${name} sẽ bị từ chối.`,
+        label: 'Lý do từ chối', placeholder: 'VD: Thông tin pháp lý chưa khớp với giấy tờ…',
+        required: true, multiline: true, tone: 'danger', icon: 'reject', confirmText: 'Từ chối',
+      })
+      : await promptDialog({
+        title: 'Duyệt đơn đăng ký?',
+        message: `Duyệt đơn đăng ký của ${name}?`,
+        label: 'Ghi chú cho hồ sơ (không bắt buộc)', placeholder: 'Ghi chú nội bộ…',
+        multiline: true, tone: 'success', icon: 'approve', confirmText: 'Duyệt',
+      });
+    if (note === null || (action === 'reject' && !note.trim())) return;
     setBusyId(application.id); setError(''); setNotice('');
     try {
       if (action === 'approve') await adminApi.approveApplication(application.id, note);

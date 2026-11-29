@@ -7,6 +7,7 @@ import {
 
 import useRoleSync from './utils/useRoleSync';
 import Toaster from './components/Toaster';
+import ConfirmDialog from './components/ConfirmDialog';
 import SiteThemeRoot from './components/site/SiteThemeRoot';
 
 // Traveller
@@ -66,6 +67,7 @@ function App() {
     <BrowserRouter>
       <SiteThemeRoot />
       <Toaster />
+      <ConfirmDialog />
       <Routes>
 
         {/* ================= PUBLIC / TRAVELLER ================= */}

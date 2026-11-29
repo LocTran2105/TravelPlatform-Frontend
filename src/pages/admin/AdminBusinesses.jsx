@@ -5,6 +5,7 @@ import {
 import { SkeletonTable } from '../../components/portal/Skeleton';
 import { adminApi } from '../../api/adminApi';
 import { getApiError } from '../../api/axiosClient';
+import { confirmDialog } from '../../utils/dialog';
 
 // Quản lý các địa điểm Partner đã có: tìm/lọc, ẩn hoặc hiện, trạng thái hoạt động, sửa vị trí.
 
@@ -82,9 +83,13 @@ export default function AdminBusinesses() {
     }
   };
 
-  const toggleVisibility = (row) => {
+  const toggleVisibility = async (row) => {
     const hide = row.publicationStatus === 'PUBLISHED';
-    if (hide && !window.confirm(`Ẩn "${row.name}"? Địa điểm sẽ không còn hiện trên bản đồ và trong tìm kiếm.`)) return;
+    if (hide && !(await confirmDialog({
+      title: `Ẩn "${row.name}"?`,
+      message: 'Địa điểm sẽ không còn hiện trên bản đồ và trong tìm kiếm.',
+      tone: 'warning', icon: 'hide', confirmText: 'Ẩn địa điểm',
+    }))) return;
     runAction(row, () => adminApi.updateBusinessVisibility(row.id, hide ? 'HIDDEN' : 'PUBLISHED'),
       hide ? `Đã ẩn "${row.name}".` : `"${row.name}" đã hiển thị trở lại.`);
   };

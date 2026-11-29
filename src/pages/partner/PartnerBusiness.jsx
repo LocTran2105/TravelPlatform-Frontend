@@ -8,6 +8,7 @@ import { SkeletonTable } from '../../components/portal/Skeleton';
 import { refreshPortalCounts } from '../../utils/portalEvents';
 import axiosClient, { getApiError } from '../../api/axiosClient';
 import { partnerApi } from '../../api/partnerApi';
+import { confirmDialog } from '../../utils/dialog';
 
 const BUSINESS_TYPES = [
   ['HOTEL', 'Khách sạn'], ['HOMESTAY', 'Homestay'], ['RESORT', 'Resort'],
@@ -298,9 +299,11 @@ export default function PartnerBusiness() {
   };
 
   const submitForReview = async (item) => {
-    const confirmed = window.confirm(
-      `Gửi địa điểm "${item.name}" cho Admin xét duyệt? Hãy đảm bảo địa chỉ, tọa độ, ảnh và thông tin dành cho khách du lịch đã chính xác.`
-    );
+    const confirmed = await confirmDialog({
+      title: 'Gửi xét duyệt?',
+      message: `Địa điểm "${item.name}" sẽ được gửi cho Admin xét duyệt. Hãy đảm bảo địa chỉ, tọa độ, ảnh và thông tin dành cho khách du lịch đã chính xác.`,
+      icon: 'send', confirmText: 'Gửi xét duyệt',
+    });
     if (!confirmed) return;
     setError('');
     setNotice('');
@@ -319,7 +322,11 @@ export default function PartnerBusiness() {
       setError('Địa điểm đang chờ Admin xét duyệt. Không thể ẩn trong thời gian này.');
       return;
     }
-    const confirmed = window.confirm(`Ẩn địa điểm "${item.name}" khỏi danh sách quản lý?`);
+    const confirmed = await confirmDialog({
+      title: 'Ẩn địa điểm?',
+      message: `"${item.name}" sẽ được ẩn khỏi danh sách quản lý.`,
+      tone: 'warning', icon: 'hide', confirmText: 'Ẩn địa điểm',
+    });
     if (!confirmed) return;
     setError('');
     setNotice('');
@@ -416,7 +423,9 @@ export default function PartnerBusiness() {
   };
 
   const deleteMedia = async (mediaItem) => {
-    if (!window.confirm('Xóa ảnh này khỏi hồ sơ địa điểm?')) return;
+    if (!(await confirmDialog({
+      title: 'Xóa ảnh này?', message: 'Ảnh sẽ bị xóa khỏi hồ sơ địa điểm.', tone: 'danger', icon: 'trash', confirmText: 'Xóa ảnh',
+    }))) return;
     setChildSaving(true);
     setDetailsError('');
     setChildNotice('');
@@ -499,7 +508,9 @@ export default function PartnerBusiness() {
   };
 
   const deleteNote = async (note) => {
-    if (!window.confirm(`Ẩn ghi chú "${note.title}"?`)) return;
+    if (!(await confirmDialog({
+      title: 'Ẩn ghi chú?', message: `Ghi chú "${note.title}" sẽ được ẩn.`, tone: 'warning', icon: 'hide', confirmText: 'Ẩn ghi chú',
+    }))) return;
     setChildSaving(true);
     setDetailsError('');
     setChildNotice('');

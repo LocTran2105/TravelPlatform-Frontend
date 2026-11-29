@@ -11,6 +11,7 @@ import { refreshPortalCounts } from '../../utils/portalEvents';
 import { adminApi } from '../../api/adminApi';
 import ResilientTileLayer from '../../components/ResilientTileLayer';
 import { getApiError } from '../../api/axiosClient';
+import { confirmDialog } from '../../utils/dialog';
 
 const listOf = (data) => Array.isArray(data)
   ? data
@@ -339,8 +340,13 @@ export default function AdminSubmissions() {
     const confirmation = placeMode === 'OSM'
       ? `Liên kết với OSM POI đã chọn và phê duyệt địa điểm "${title}"?`
       : `Tạo Place PARTNER tại tọa độ đã xác nhận và phê duyệt địa điểm "${title}"?`;
-    if (action === 'approve' && !window.confirm(confirmation)) return;
-    if (action === 'reject' && !window.confirm(`Từ chối hồ sơ "${title}" và gửi phản hồi cho Partner?`)) return;
+    if (action === 'approve' && !(await confirmDialog({
+      title: 'Phê duyệt địa điểm?', message: confirmation, tone: 'success', icon: 'approve', confirmText: 'Phê duyệt',
+    }))) return;
+    if (action === 'reject' && !(await confirmDialog({
+      title: 'Từ chối hồ sơ?', message: `Từ chối hồ sơ "${title}" và gửi phản hồi cho Partner?`,
+      tone: 'danger', icon: 'reject', confirmText: 'Từ chối',
+    }))) return;
 
     setBusyId(row.id);
     setError('');

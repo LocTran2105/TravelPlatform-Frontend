@@ -20,6 +20,7 @@ import { formatCount, formatCountFull } from './formatCount';
 import { API_BASE_URL } from '../config/api';
 import { toast } from '../utils/toast';
 import { searchPlaces } from '../utils/placeSearch';
+import { confirmDialog } from '../utils/dialog';
 
 const API = `${API_BASE_URL}/api`;
 
@@ -1015,7 +1016,11 @@ const Community = () => {
   };
 
   const handleDeletePost = async (post) => {
-    if (!window.confirm('Xóa bài viết này? Bài viết sẽ biến mất khỏi bảng tin và trang cá nhân.')) return;
+    if (!(await confirmDialog({
+      title: 'Xóa bài viết?',
+      message: 'Bài viết sẽ biến mất khỏi bảng tin và trang cá nhân.',
+      tone: 'danger', icon: 'trash', confirmText: 'Xóa bài viết',
+    }))) return;
     try {
       await axios.delete(`${API}/posts/${post.id}`, { headers: authHeaders() });
       setPosts((prev) => prev.filter((p) => p.id !== post.id));
@@ -1031,7 +1036,11 @@ const Community = () => {
   };
 
   const handleRemoveTrip = async (post) => {
-    if (!window.confirm('Gỡ lịch trình khỏi bài viết? Người khác sẽ không xem và sao chép được nữa. Các bản đã sao chép không bị ảnh hưởng.')) return;
+    if (!(await confirmDialog({
+      title: 'Gỡ lịch trình khỏi bài viết?',
+      message: 'Người khác sẽ không xem và sao chép được nữa. Các bản đã sao chép không bị ảnh hưởng.',
+      tone: 'warning', icon: 'unlink', confirmText: 'Gỡ lịch trình',
+    }))) return;
     try {
       replacePost(await removePostTrip(post.id));
       toast.success('Đã gỡ lịch trình khỏi bài viết.');

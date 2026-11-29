@@ -4,6 +4,7 @@ import axios from 'axios';
 import { Send, CornerDownRight } from 'lucide-react';
 import ReportDialog from './ReportDialog';
 import { API_BASE_URL } from '../config/api';
+import { confirmDialog } from '../utils/dialog';
 
 const API = `${API_BASE_URL}/api/posts`;
 const MAX_LENGTH = 1000; // khớp CommentService.MAX_CONTENT_LENGTH ở backend
@@ -219,10 +220,14 @@ export default function CommentSection({ postId, currentUser, onCountChange }) {
 
   const handleDelete = async (comment) => {
     const hasReplies = comment.replies?.length > 0;
-    const message = hasReplies
-      ? 'Xóa bình luận này? Các trả lời bên dưới cũng sẽ bị xóa.'
-      : 'Bạn có chắc muốn xóa bình luận này?';
-    if (!window.confirm(message)) return;
+    const confirmed = await confirmDialog({
+      title: 'Xóa bình luận?',
+      message: hasReplies
+        ? 'Các trả lời bên dưới cũng sẽ bị xóa theo.'
+        : 'Bạn có chắc muốn xóa bình luận này?',
+      tone: 'danger', icon: 'trash', confirmText: 'Xóa',
+    });
+    if (!confirmed) return;
 
     setActionError('');
     try {

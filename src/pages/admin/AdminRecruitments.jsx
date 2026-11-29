@@ -10,6 +10,7 @@ import { refreshPortalCounts } from '../../utils/portalEvents';
 import Modal from '../../components/portal/Modal';
 import '../../styles/admin-moderators.css';
 import '../../styles/admin-recruitments.css';
+import { confirmDialog } from '../../utils/dialog';
 
 // Giới hạn khớp ModeratorRecruitmentService ở backend
 const MAX_TITLE = 255;
@@ -111,7 +112,11 @@ function EditorModal({ editing, onClose, onSaved }) {
     if (busy) return;
     if (!form.title.trim()) { setError('Vui lòng nhập tiêu đề.'); return; }
     if (!form.content.trim()) { setError('Vui lòng nhập nội dung bài tuyển.'); return; }
-    if (mode === 'publish' && !window.confirm('Đăng bài tuyển? Mọi người dùng sẽ nhận được thông báo (chỉ gửi một lần).')) return;
+    if (mode === 'publish' && !(await confirmDialog({
+      title: 'Đăng bài tuyển?',
+      message: 'Mọi người dùng sẽ nhận được thông báo (chỉ gửi một lần).',
+      icon: 'send', confirmText: 'Đăng bài',
+    }))) return;
 
     const body = {
       title: form.title.trim(),
@@ -379,15 +384,21 @@ export default function AdminRecruitments() {
 
   const act = async (item, action) => {
     if (busyId) return;
-    const confirmText = {
+    const question = {
       publish: item.publishedAt
-        ? 'Hiển thị lại bài tuyển? (Không gửi lại thông báo.)'
-        : 'Đăng bài tuyển? Mọi người dùng sẽ nhận được thông báo (chỉ gửi một lần).',
-      hide: 'Tạm ẩn bài tuyển? Người dùng sẽ không xem được và không nộp đơn được. Các đơn đã nộp vẫn được giữ.',
-      close: 'Đóng nhận đơn? Bài vẫn hiển thị nhưng người dùng không nộp đơn mới được.',
-      delete: 'Xóa bài nháp này?',
+        ? { title: 'Hiển thị lại bài tuyển?', message: 'Không gửi lại thông báo cho người dùng.', icon: 'refresh', confirmText: 'Hiển thị lại' }
+        : { title: 'Đăng bài tuyển?', message: 'Mọi người dùng sẽ nhận được thông báo (chỉ gửi một lần).', icon: 'send', confirmText: 'Đăng bài' },
+      hide: {
+        title: 'Tạm ẩn bài tuyển?', message: 'Người dùng sẽ không xem được và không nộp đơn được. Các đơn đã nộp vẫn được giữ.',
+        tone: 'warning', icon: 'hide', confirmText: 'Tạm ẩn',
+      },
+      close: {
+        title: 'Đóng nhận đơn?', message: 'Bài vẫn hiển thị nhưng người dùng không nộp đơn mới được.',
+        tone: 'warning', icon: 'lock', confirmText: 'Đóng nhận đơn',
+      },
+      delete: { title: 'Xóa bài nháp này?', message: 'Bài nháp sẽ bị xóa.', tone: 'danger', icon: 'trash', confirmText: 'Xóa' },
     }[action];
-    if (confirmText && !window.confirm(confirmText)) return;
+    if (question && !(await confirmDialog(question))) return;
 
     setBusyId(item.id); setError(''); setNotice('');
     try {

@@ -4,6 +4,7 @@ import { BedDouble, CalendarDays, MapPin, Pencil, Plus, Search, Trash2, X } from
 import { API_BASE_URL } from '../config/api';
 import { searchPlaces } from '../utils/placeSearch';
 import { toast } from '../utils/toast';
+import { confirmDialog } from '../utils/dialog';
 
 // Mục "Nơi ở" của chuyến đi: khách sạn/homestay theo từng khoảng đêm, tách khỏi các điểm đi chơi trong ngày.
 // Nơi ở là điểm xuất phát/kết thúc mỗi ngày khi tối ưu lộ trình, và là mốc khi AI gợi ý ngày hôm sau.
@@ -118,7 +119,11 @@ const TripStays = ({ trip, stays, canEdit, onChanged, legacyAccommodations = [] 
   };
 
   const remove = async (stay) => {
-    if (!window.confirm(`Xóa "${stay.name}" khỏi Nơi ở?`)) return;
+    if (!(await confirmDialog({
+      title: 'Xóa nơi ở?',
+      message: `"${stay.name}" sẽ bị xóa khỏi danh sách Nơi ở của chuyến đi.`,
+      tone: 'danger', icon: 'trash', confirmText: 'Xóa',
+    }))) return;
     setDeletingId(stay.id);
     try {
       await axios.delete(`${API_BASE_URL}/api/trips/${trip.id}/stays/${stay.id}`, { headers: authHeaders() });

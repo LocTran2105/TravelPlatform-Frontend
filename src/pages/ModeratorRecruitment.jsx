@@ -9,6 +9,7 @@ import { getApiError } from '../api/axiosClient';
 import { getStoredUser } from '../utils/auth.jsx';
 import { withRedirect } from '../utils/redirect';
 import { toast } from '../utils/toast';
+import { confirmDialog } from '../utils/dialog';
 
 // Giới hạn khớp ModeratorApplicationService ở backend
 const MIN_MOTIVATION = 50;
@@ -253,7 +254,11 @@ export function RecruitmentDetailPage() {
   }, [id]);
 
   const withdraw = async () => {
-    if (!window.confirm('Rút đơn ứng tuyển? Bạn vẫn có thể nộp lại khi bài tuyển còn nhận đơn.')) return;
+    if (!(await confirmDialog({
+      title: 'Rút đơn ứng tuyển?',
+      message: 'Bạn vẫn có thể nộp lại khi bài tuyển còn nhận đơn.',
+      tone: 'warning', icon: 'withdraw', confirmText: 'Rút đơn',
+    }))) return;
     setWithdrawing(true);
     try {
       setDetail(await recruitmentApi.withdraw(id));

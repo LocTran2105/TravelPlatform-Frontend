@@ -5,6 +5,7 @@ import {
 import {
   ArrowUpDown, Bike, Bus, Car, Copy, ExternalLink, Footprints, LocateFixed, MapPin, Navigation, Plus, X,
 } from 'lucide-react';
+import { promptDialog } from '../utils/dialog';
 
 /**
  * Chỉ đường: chọn điểm đi, điểm đến (và điểm dừng nếu muốn) trong lịch trình rồi mở Google Maps.
@@ -106,7 +107,12 @@ export default function DirectionsPanel({ stops, value, onChange, onClose }) {
       await navigator.clipboard.writeText(url);
       setCopied(true);
     } catch {
-      window.prompt('Sao chép đường dẫn:', url);
+      // Trình duyệt chặn ghi clipboard: hiện đường dẫn đã bôi chọn sẵn để người dùng tự sao chép
+      promptDialog({
+        title: 'Sao chép đường dẫn',
+        message: 'Trình duyệt chưa cho phép sao chép tự động. Hãy nhấn Ctrl + C (hoặc giữ để sao chép trên điện thoại).',
+        defaultValue: url, readOnly: true, hideCancel: true, icon: 'link', confirmText: 'Xong',
+      });
     }
   };
 

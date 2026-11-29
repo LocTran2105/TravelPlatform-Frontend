@@ -11,6 +11,7 @@ import { resolveCoverUrl, cloudinaryResize, coverGradient } from '../utils/cover
 import { formatCount, formatCountFull } from './formatCount';
 import { toast } from '../utils/toast';
 import CopyTripDialog from './CopyTripDialog';
+import { confirmDialog } from '../utils/dialog';
 
 const TYPE_ICONS = {
   CAFE: Coffee,
@@ -103,7 +104,11 @@ export default function PostTripCard({ post, currentUser, onPostUpdated }) {
 
   const refresh = async () => {
     if (refreshing) return;
-    if (!window.confirm('Cập nhật lịch trình trong bài theo chuyến đi hiện tại? Người xem sẽ thấy lịch trình và chi phí mới.')) return;
+    if (!(await confirmDialog({
+      title: 'Cập nhật lịch trình trong bài?',
+      message: 'Lịch trình trong bài sẽ được cập nhật theo chuyến đi hiện tại. Người xem sẽ thấy lịch trình và chi phí mới.',
+      icon: 'refresh', confirmText: 'Cập nhật',
+    }))) return;
     setRefreshing(true);
     try {
       const updated = await refreshPostTrip(post.id);
