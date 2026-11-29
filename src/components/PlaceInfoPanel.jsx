@@ -46,9 +46,11 @@ export const MediaPicker = ({ files, onChange, disabled }) => {
   const [error, setError] = useState('');
   const [previews, setPreviews] = useState([]);
 
-  // Tạo URL xem trước trong effect (không dùng useMemo) để không bị thu hồi nhầm khi StrictMode chạy effect 2 lần
+  // Tạo URL xem trước trong effect (không dùng useMemo) để không bị thu hồi nhầm khi StrictMode chạy effect 2 lần.
+  // Đây là đồng bộ với tài nguyên ngoài (object URL) nên đặt state trong effect là cố ý.
   useEffect(() => {
     const next = files.map(f => ({ file: f, url: URL.createObjectURL(f), isVideo: f.type.startsWith('video/') }));
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- object URL phải tạo/thu hồi theo vòng đời effect
     setPreviews(next);
     return () => next.forEach(p => URL.revokeObjectURL(p.url));
   }, [files]);
@@ -118,8 +120,8 @@ const ReviewMediaGrid = ({ media, alt = 'Ảnh đánh giá' }) => {
     if (!isOpen) return;
     const onKey = (e) => {
       if (e.key === 'Escape') setViewerIndex(null);
-      else if (e.key === 'ArrowLeft' && images.length > 1) step(-1);
-      else if (e.key === 'ArrowRight' && images.length > 1) step(1);
+      else if (e.key === 'ArrowLeft' && images.length > 1) setViewerIndex(i => (i - 1 + images.length) % images.length);
+      else if (e.key === 'ArrowRight' && images.length > 1) setViewerIndex(i => (i + 1) % images.length);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);

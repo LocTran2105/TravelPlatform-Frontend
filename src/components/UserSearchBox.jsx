@@ -11,10 +11,10 @@ const UserSearchBox = () => {
   const wrapperRef = useRef(null);
 
   const [query, setQuery] = useState('');
-  const [results, setResults] = useState([]);
+  const [rawResults, setResults] = useState([]);
   const [searchedQuery, setSearchedQuery] = useState(''); // từ khóa của kết quả đang hiển thị
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  const [rawLoading, setLoading] = useState(false);
+  const [rawError, setError] = useState('');
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
 
@@ -22,16 +22,14 @@ const UserSearchBox = () => {
   // Giữ nguyên chữ có dấu vì giờ tìm được cả theo họ tên.
   const keyword = query.replace(/\s+/g, ' ').trim().replace(/^@+/, '').trim();
   const isLoggedIn = Boolean(localStorage.getItem('token'));
+  // Ô tìm kiếm trống: không hiện kết quả / lỗi / đang tải cũ
+  const results = keyword ? rawResults : [];
+  const loading = keyword ? rawLoading : false;
+  const error = keyword ? rawError : '';
 
   // Gọi API sau khi người dùng ngừng gõ 300ms
   useEffect(() => {
-    if (!keyword) {
-      setResults([]);
-      setSearchedQuery('');
-      setError('');
-      setLoading(false);
-      return undefined;
-    }
+    if (!keyword) return undefined;
 
     const token = localStorage.getItem('token');
     if (!token) return undefined; // chưa đăng nhập: hiển thị lời nhắc đăng nhập

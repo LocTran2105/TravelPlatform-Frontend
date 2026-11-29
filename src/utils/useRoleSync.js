@@ -32,7 +32,7 @@ export default function useRoleSync() {
           // normalizeRole('') trả về ROLE_TRAVELLER nên phải bỏ qua phản hồi không có role.
           if (!response?.data?.role) return;
           const serverRole = normalizeRole(response.data.role);
-          let stored = null;
+          let stored;
           try {
             stored = JSON.parse(localStorage.getItem('user') || 'null');
           } catch {

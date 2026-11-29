@@ -1,7 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import axios from 'axios';
-import { Lock, Eye, EyeOff, Compass, AlertCircle, CheckCircle2, ArrowRight } from 'lucide-react';
+import { Lock, Eye, EyeOff, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { API_BASE_URL } from '../config/api';
 import SiteThemeToggle from './site/SiteThemeToggle';
 
@@ -14,13 +14,10 @@ const ResetPassword = () => {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [message, setMessage] = useState({ type: '', text: '' });
-
-  useEffect(() => {
-    if (!token) {
-      setMessage({ type: 'error', text: 'Đường dẫn không hợp lệ. Vui lòng kiểm tra lại link trong email.' });
-    }
-  }, [token]);
+  // Link thiếu token: báo lỗi ngay từ đầu
+  const [message, setMessage] = useState(() => (token
+    ? { type: '', text: '' }
+    : { type: 'error', text: 'Đường dẫn không hợp lệ. Vui lòng kiểm tra lại link trong email.' }));
 
   const handleSubmit = async (e) => {
     e.preventDefault();

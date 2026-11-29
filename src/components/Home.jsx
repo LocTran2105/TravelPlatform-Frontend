@@ -18,7 +18,9 @@ const MAX_HOME_TRIPS = 4;
 
 const Home = () => {
   const navigate = useNavigate();
-  const [user, setUser] = useState(null);
+  const [user, setUser] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('user') || 'null'); } catch { return null; }
+  });
   // Máy bay đỏ cất cánh mỗi lần mở trang chủ
   const [showTakeoff, setShowTakeoff] = useState(true);
 
@@ -45,17 +47,10 @@ const Home = () => {
     }
   };
 
+  // Có user thì tải chuyến đi ngay khi mở trang (sau một microtask, không đặt state đồng bộ trong effect)
   useEffect(() => {
-    const savedUser = localStorage.getItem('user');
-    if (savedUser) {
-      try {
-        const parsedUser = JSON.parse(savedUser);
-        setUser(parsedUser);
-        fetchMyTrips(); // Gọi API ngay khi có User
-      } catch {
-        setUser(null);
-      }
-    }
+    if (user) Promise.resolve().then(() => fetchMyTrips());
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ chạy lúc mở trang
   }, []);
 
   const isLoggedIn = Boolean(user);

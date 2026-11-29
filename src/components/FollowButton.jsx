@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 import { API_BASE_URL } from '../config/api';
@@ -22,11 +22,14 @@ const FollowButton = ({ targetUsername, initialIsFollowing = false, isFollowingM
   const [errorMsg, setErrorMsg] = useState('');
   const navigate = useNavigate();
 
-  // Đồng bộ lại khi chuyển sang hồ sơ khác hoặc dữ liệu từ server thay đổi
-  useEffect(() => {
+  // Đồng bộ lại khi chuyển sang hồ sơ khác hoặc dữ liệu từ server thay đổi (điều chỉnh ngay khi render)
+  const syncKey = `${Boolean(initialIsFollowing)}|${targetUsername}`;
+  const [lastSyncKey, setLastSyncKey] = useState(syncKey);
+  if (lastSyncKey !== syncKey) {
+    setLastSyncKey(syncKey);
     setIsFollowing(Boolean(initialIsFollowing));
     setErrorMsg('');
-  }, [initialIsFollowing, targetUsername]);
+  }
 
   const handleToggleFollow = async () => {
     const token = localStorage.getItem('token');

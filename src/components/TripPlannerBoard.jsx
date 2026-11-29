@@ -1,26 +1,13 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { DragDropContext, Droppable, Draggable } from '@hello-pangea/dnd';
-import axios from 'axios';
-import { API_BASE_URL } from '../config/api';
+import axiosInstance from '../api/axiosClient';
 
 export default function TripPlannerBoard({ tripId, dayId }) {
   const [recommendations, setRecommendations] = useState([]);
   const [itinerary, setItinerary] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  // Cấu hình Axios instance tự động gắn Token từ localStorage
-  const axiosInstance = axios.create({
-    baseURL: API_BASE_URL, // Domain BE của bạn
-  });
-
-  axiosInstance.interceptors.request.use((config) => {
-    // Lấy token từ nơi bạn lưu khi login (localStorage, sessionStorage, Redux...)
-    const token = localStorage.getItem('token'); 
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
-    return config;
-  });
+  // axiosClient (api/axiosClient) đã tự gắn token và xử lý hết phiên
 
   // 1. Lấy dữ liệu đề xuất từ Backend
   useEffect(() => {

@@ -2,12 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useMap } from 'react-leaflet';
 import L from 'leaflet';
-import axios from 'axios';
 import { MapPin, Utensils, Coffee, Bed, Landmark, Car, Ticket, ImageOff, Newspaper, Star, MousePointerClick, Navigation, Flag } from 'lucide-react';
-import { getDestPlaceId } from '../utils/place';
-import { API_BASE_URL } from '../config/api';
-
-const COVER_CHUNK_SIZE = 100; // khớp MAX_PLACE_IDS của PlaceCoverService
 
 // Kích thước cố định để card không bị lệch vị trí khi ảnh tải xong
 const CARD_W = 224;
@@ -16,93 +11,6 @@ const CARD_GAP = 20;  // khoảng cách từ marker tới card
 const CARD_PAD = 12;  // lề tối thiểu với mép bản đồ
 const STRIP_GAP = 8;  // khoảng cách giữa card và dòng thông báo
 const STRIP_H = 100;  // chiều cao tối đa dòng thông báo (+ nút chỉ đường) bên dưới card
-
-// Place ID hợp lệ của một điểm trong lịch trình (null nếu là địa điểm tự nhập, chưa liên kết bảng places).
-// Đặt ở utils để file không phụ thuộc leaflet dùng được; export lại để các import cũ vẫn chạy.
-export { getDestPlaceId };
-
-/**
- * Lấy ảnh cover của mọi Place trong chuyến đi bằng đúng 1 request (chia chunk nếu > 100 ID).
- * Backend chỉ trả ảnh Partner đã được Admin duyệt; Place không có ảnh sẽ không có key trong kết quả.
- * Trả về { covers: { [placeId]: url } }.
- */
-export function usePlaceCovers(trip) {
-  const [covers, setCovers] = useState({});
-  const requestedRef = useRef(new Set());
-  // Chỉ chặn setState khi component thật sự unmount. Không huỷ theo từng lần đổi idsKey:
-  // ID đã đánh dấu "đã gửi" thì kết quả của nó phải được ghi lại, kể cả khi effect chạy lại
-  // (React StrictMode chạy effect 2 lần ở dev; thêm địa điểm trong lúc request đang chạy).
-  const aliveRef = useRef(true);
-  useEffect(() => {
-    aliveRef.current = true;
-    return () => { aliveRef.current = false; };
-  }, []);
-
-  const ids = [...new Set((trip?.tripDays || [])
-    .flatMap((day) => (day.destinations || []).map(getDestPlaceId))
-    .filter((id) => id != null))];
-  const idsKey = ids.join(',');
-
-  useEffect(() => {
-    const token = localStorage.getItem('token');
-    if (!token || !idsKey) return undefined;
-
-    const pending = idsKey.split(',').filter((id) => !requestedRef.current.has(id));
-    if (pending.length === 0) return undefined;
-    pending.forEach((id) => requestedRef.current.add(id));
-
-    (async () => {
-      for (let i = 0; i < pending.length; i += COVER_CHUNK_SIZE) {
-        const chunk = pending.slice(i, i + COVER_CHUNK_SIZE);
-        try {
-          const { data } = await axios.get(`${API_BASE_URL}/api/v1/places/covers`, {
-            params: { placeIds: chunk.join(',') },
-            headers: { Authorization: `Bearer ${token}` },
-          });
-          if (aliveRef.current && data && typeof data === 'object') {
-            setCovers((previous) => ({ ...previous, ...data }));
-          }
-        } catch (error) {
-          // Cho phép thử lại ở lần đổi lịch trình tiếp theo.
-          chunk.forEach((id) => requestedRef.current.delete(id));
-          console.warn('Không tải được ảnh đại diện địa điểm:', error);
-        }
-      }
-    })();
-    return undefined;
-  }, [idsKey]);
-
-  return { covers };
-}
-
-/**
- * Hoạt động cộng đồng của các địa điểm trong chuyến đi (bài đăng, đánh giá; số mới trong 30 ngày).
- * 1 request cho cả chuyến đi; chỉ gọi lại khi danh sách tên địa điểm thay đổi.
- * Trả về { [placeName]: { posts, recentPosts, reviews, recentReviews, avgRating } }.
- */
-export function usePlaceActivity(trip) {
-  const [activity, setActivity] = useState({});
-  const names = [...new Set((trip?.tripDays || [])
-    .flatMap((day) => (day.destinations || []).map((dest) => String(dest?.placeName || '').trim()))
-    .filter(Boolean))].sort();
-  const namesKey = names.join('\u0001');
-
-  useEffect(() => {
-    const token = localStorage.getItem('token');
-    if (!token || !namesKey) return undefined;
-    let cancelled = false;
-    axios.post(`${API_BASE_URL}/api/v1/places/activity`, { names: namesKey.split('\u0001') }, {
-      headers: { Authorization: `Bearer ${token}` },
-    }).then(({ data }) => {
-      if (!cancelled && data && typeof data === 'object') setActivity(data);
-    }).catch((error) => {
-      console.warn('Không tải được hoạt động cộng đồng của địa điểm:', error);
-    });
-    return () => { cancelled = true; };
-  }, [namesKey]);
-
-  return activity;
-}
 
 // 12 -> "9+" để dòng thông báo luôn gọn
 const countLabel = (n) => (n > 9 ? '9+' : String(n));

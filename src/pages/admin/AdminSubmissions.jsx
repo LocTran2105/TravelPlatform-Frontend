@@ -217,7 +217,11 @@ export default function AdminSubmissions() {
     }
   };
 
-  useEffect(() => { load(); }, [status]);
+// Tải khi mở trang / đổi bộ lọc: gọi sau một microtask (hàm tải đặt state loading ngay đầu)
+  useEffect(() => {
+    Promise.resolve().then(() => load());
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- load được tạo lại mỗi lần render
+  }, [status]);
 
   const loadOsmCandidates = async (submissionId) => {
     setOsmLoading(true);

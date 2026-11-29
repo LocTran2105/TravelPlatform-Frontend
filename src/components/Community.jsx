@@ -722,7 +722,8 @@ const Community = () => {
   };
 
   useEffect(() => {
-    fetchPosts();
+    // Gọi sau một microtask: fetchPosts đặt state loading, không chạy đồng bộ trong thân effect
+    Promise.resolve().then(() => fetchPosts());
 
     // Lấy user thật từ server (localStorage có thể thiếu username)
     if (getToken()) {

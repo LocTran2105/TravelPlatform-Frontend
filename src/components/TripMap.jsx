@@ -2,7 +2,8 @@ import { useEffect, useRef } from 'react';
 import { MapContainer, Marker, Tooltip, useMap, useMapEvents, Polyline } from 'react-leaflet';
 import L from 'leaflet';
 import { Navigation } from 'lucide-react';
-import { MapHoverPreview, getDestPlaceId } from './PlaceHoverPreview';
+import { MapHoverPreview } from './PlaceHoverPreview';
+import { getDestPlaceId } from '../utils/place';
 import ResilientTileLayer from './ResilientTileLayer';
 import DirectionsPanel from './DirectionsPanel';
 import TripVehicles from './TripVehicles';
@@ -17,8 +18,11 @@ function MapBounds({ points, boundsKey, activePoint, activeKey }) {
   const map = useMap();
   const pointsRef = useRef(points);
   const activePointRef = useRef(activePoint);
-  pointsRef.current = points;
-  activePointRef.current = activePoint;
+  // Cập nhật ref sau mỗi lần render (không gán trong lúc render); effect này đứng trước các effect dùng ref
+  useEffect(() => {
+    pointsRef.current = points;
+    activePointRef.current = activePoint;
+  });
 
   // Leaflet cần đo lại kích thước sau khi đổi tab hoặc kéo thanh chia panel.
   useEffect(() => {

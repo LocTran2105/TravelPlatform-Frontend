@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
-import { Star, AlertCircle, CheckCircle2, User } from 'lucide-react';
+import { Star, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { API_BASE_URL } from '../config/api';
 
 const TripReviews = ({ tripId }) => {
@@ -19,11 +19,6 @@ const TripReviews = ({ tripId }) => {
   // Lấy thông tin user hiện tại để ẩn/hiện form
   const currentUser = JSON.parse(localStorage.getItem('user') || 'null');
   const token = localStorage.getItem('token');
-
-  useEffect(() => {
-    fetchReviews(0);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tripId]);
 
   const fetchReviews = async (pageNumber) => {
     setLoading(true);
@@ -46,6 +41,11 @@ const TripReviews = ({ tripId }) => {
     }
   };
 
+  useEffect(() => {
+    Promise.resolve().then(() => fetchReviews(0));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- tải lại khi đổi chuyến đi
+  }, [tripId]);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (rating === 0) {
@@ -57,7 +57,7 @@ const TripReviews = ({ tripId }) => {
     setMessage({ type: '', text: '' });
 
     try {
-      const res = await axios.post(
+      await axios.post(
         `${API_BASE_URL}/api/trips/${tripId}/reviews`,
         { rating, comment },
         { headers: { Authorization: `Bearer ${token}` } }

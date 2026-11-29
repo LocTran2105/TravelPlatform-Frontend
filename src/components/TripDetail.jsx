@@ -17,7 +17,8 @@ import TripMembersStack from './TripMembersStack';
 import TripMembersDialog from './TripMembersDialog';
 import TripCoverImage from './TripCoverImage';
 import CoverImagePicker from './CoverImagePicker';
-import { usePlaceCovers, usePlaceActivity, getDestPlaceId } from './PlaceHoverPreview';
+import { usePlaceCovers, usePlaceActivity } from '../hooks/usePlaceHoverData';
+import { getDestPlaceId } from '../utils/place';
 import usePartnerHours from '../hooks/usePartnerHours';
 import useItineraryUndo, { orderSnapshot } from '../hooks/useItineraryUndo';
 import { postMatchesPlace } from '../utils/place';
@@ -215,9 +216,9 @@ const TripDetail = () => {
   const [trip, setTrip] = useState(null);
   const [coverPickerOpen, setCoverPickerOpen] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [, setError] = useState('');
   
-  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const [isSidebarOpen] = useState(true);
   const [activeSection, setActiveSection] = useState('overview');
   const [isItineraryExpanded, setIsItineraryExpanded] = useState(true); // danh sách ngày trong thanh bên mặc định mở
   
@@ -412,10 +413,14 @@ const TripDetail = () => {
       if (!token) { navigate('/login'); return; }
       const response = await axios.get(`${API_BASE_URL}/api/trips/${tripId}`, { headers: { Authorization: `Bearer ${token}` } });
       setTrip(response.data);
-    } catch (err) { setError('Lỗi máy chủ'); } finally { setLoading(false); }
+    } catch { setError('Lỗi máy chủ'); } finally { setLoading(false); }
   };
 
-  useEffect(() => { fetchTripDetails(); }, [tripId]);
+  // Tải chuyến đi khi mở / đổi tripId (fetchTripDetails được tạo lại mỗi lần render nên không đưa vào deps)
+  useEffect(() => {
+    Promise.resolve().then(() => fetchTripDetails());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tripId]);
 
   // Nơi ở: tải lại khi đổi chuyến đi hoặc sau khi thêm/sửa/xóa (fetchStays tăng staysReload).
   const [staysReload, setStaysReload] = useState(0);
@@ -430,7 +435,6 @@ const TripDetail = () => {
       .catch(() => { if (!cancelled) setStays([]); });
     return () => { cancelled = true; };
   }, [tripId, staysReload]);
-  useEffect(() => { fetchExpenses(); }, [tripId]);
 
   // Danh sách thành viên (chủ chuyến đi đứng đầu). Người chưa là thành viên không xem được trang này.
   useEffect(() => {
@@ -862,7 +866,7 @@ const TripDetail = () => {
       const pageId = Object.keys(pages)[0];
       if (pageId !== "-1" && pages[pageId].extract) setPlaceInfo({ extract: pages[pageId].extract, loading: false });
       else setPlaceInfo({ extract: `Không tìm thấy thông tin trên Wikipedia.`, loading: false });
-    } catch (e) { setPlaceInfo({ extract: 'Không thể tải thông tin lúc này.', loading: false }); }
+    } catch { setPlaceInfo({ extract: 'Không thể tải thông tin lúc này.', loading: false }); }
 
     try {
       // Gửi kèm token để thấy cả bài chỉ bạn bè / người theo dõi được xem.
@@ -932,6 +936,10 @@ const TripDetail = () => {
       console.error('Lỗi tải chi phí:', e);
     }
   };
+  useEffect(() => {
+    Promise.resolve().then(() => fetchExpenses());
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ tải lại khi đổi chuyến đi
+  }, [tripId]);
 
   // preset.destinationId: mở sẵn với địa điểm đã chọn (từ nút "Thêm chi phí" của địa điểm)
   const openExpenseDialog = (preset = {}) => {
@@ -1177,7 +1185,7 @@ const TripDetail = () => {
         headers: { Authorization: `Bearer ${token}` }
       });
       fetchReviews(activeDestination.placeName); 
-    } catch (e) { toast.info("Bạn cần đăng nhập để thả tim."); }
+    } catch { toast.info("Bạn cần đăng nhập để thả tim."); }
   };
 
   // Cuộn khung chính tới một phần tử. Trong lúc cuộn mượt, tạm tắt bộ theo dõi để thanh bên không nhấp nháy qua các mục ở giữa.
@@ -1211,8 +1219,7 @@ const TripDetail = () => {
   const missingCoordinateDestinations = useMemo(() =>
     (trip?.tripDays || []).flatMap(day => (day.destinations || [])
       .filter(dest => dest?.id != null && dest?.placeName && !hasCoord(dest)
-        && !geocodedCoordinates[dest.id]
-        && !geocodeAttemptedRef.current.has(String(dest.id)))
+        && !geocodedCoordinates[dest.id])
       .map(dest => ({ id: dest.id, placeName: dest.placeName }))),
     [trip, geocodedCoordinates]
   );
@@ -1229,6 +1236,8 @@ const TripDetail = () => {
       const newlyResolved = {};
       for (const destinationItem of missingCoordinateDestinations) {
         if (cancelled || controller.signal.aborted) return;
+        // Đã thử geocode điểm này (thành công hay không) thì không gọi Photon lại
+        if (geocodeAttemptedRef.current.has(String(destinationItem.id))) continue;
         const cacheKey = `${destinationItem.placeName}|${trip?.destination || ''}`.toLowerCase();
         const cached = destinationGeocodeCache.get(cacheKey);
         if (cached && isValidLatLng(cached.latitude, cached.longitude)) {
@@ -1276,6 +1285,7 @@ const TripDetail = () => {
       cancelled = true;
       controller.abort();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- missingCoordinatesKey đại diện cho danh sách điểm
   }, [missingCoordinatesKey, trip?.destination]);
 
   // Các điểm có tọa độ hợp lệ theo từng ngày; ưu tiên tọa độ đã lưu, fallback Photon cho bản ghi cũ.
@@ -1405,6 +1415,7 @@ const TripDetail = () => {
     })();
 
     return () => controller.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- routeKey đại diện cho routeDays
   }, [routeKey, focusedDayId]);
 
   useEffect(() => { tripRef.current = trip; });

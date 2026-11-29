@@ -19,10 +19,17 @@ const Profile = () => {
     && PORTAL_PREFIXES.some((prefix) => location.state.from === prefix || location.state.from.startsWith(`${prefix}/`))
     ? location.state.from : null;
   const backLabel = location.state?.fromLabel || 'trang quản trị';
-  const [user, setUser] = useState(null);
+  const readSavedUser = () => {
+    try { return JSON.parse(localStorage.getItem('user') || 'null'); } catch { return null; }
+  };
+  const [user, setUser] = useState(() => (localStorage.getItem('token') ? readSavedUser() : null));
   const [activeTab, setActiveTab] = useState('info'); // 'info' hoặc 'password'
   
-  const [formData, setFormData] = useState({ fullName: '', phoneNumber: '', username: '' });
+  const [formData, setFormData] = useState(() => ({
+    fullName: user?.fullName || '',
+    phoneNumber: user?.phoneNumber || '',
+    username: user?.username || '',
+  }));
   const [passwordData, setPasswordData] = useState({ oldPassword: '', newPassword: '', confirmPassword: '' });
   
   const [message, setMessage] = useState({ type: '', text: '' });
@@ -36,21 +43,13 @@ const Profile = () => {
   const [resendIn, startResendCountdown] = useCountdown(0);
 
   useEffect(() => {
-    const savedUser = localStorage.getItem('user');
     const token = localStorage.getItem('token');
-    
-    if (!savedUser || !token) {
+    const parsedUser = token ? readSavedUser() : null;
+
+    if (!parsedUser) {
       navigate('/login');
       return;
     }
-    
-    const parsedUser = JSON.parse(savedUser);
-    setUser(parsedUser);
-    setFormData({
-      fullName: parsedUser.fullName || '',
-      phoneNumber: parsedUser.phoneNumber || '',
-      username: parsedUser.username || ''
-    });
 
     // localStorage chỉ lưu id/email/fullName/role lúc đăng nhập,
     // nên tải hồ sơ đầy đủ (số điện thoại, username...) từ server.

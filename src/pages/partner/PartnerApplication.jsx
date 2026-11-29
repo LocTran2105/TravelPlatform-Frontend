@@ -91,10 +91,9 @@ export default function PartnerApplication() {
     }
   };
 
+  // Chỉ tải hồ sơ một lần khi trang được mở.
   useEffect(() => {
-    loadApplications();
-    // Chỉ tải hồ sơ một lần khi trang được mở.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    Promise.resolve().then(() => loadApplications());
   }, []);
 
   const changeField = (event) => {

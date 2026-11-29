@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import {
   Bot,
@@ -243,7 +243,9 @@ export default function AiAssistantChat({ tripId, trip, onTripUpdated, onAddPlac
   const [inputText, setInputText] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [conversationId, setConversationId] = useState(null);
-  const [targetDayId, setTargetDayId] = useState(firstDayId);
+  // Ngày đang chọn để thêm địa điểm; chưa chọn (hoặc chuyến vừa có ngày đầu tiên) thì dùng ngày 1
+  const [pickedDayId, setTargetDayId] = useState(firstDayId);
+  const targetDayId = pickedDayId || firstDayId;
   const [addingPlaceId, setAddingPlaceId] = useState(null);
   // Thẻ đã được thêm vào ngày nào: hiện ngay trên thẻ, KHÔNG thêm tin nhắn mới (tránh khung chat tự cuộn xuống).
   const [addedPlaces, setAddedPlaces] = useState({}); // { placeKey: [dayNumber, ...] }
@@ -255,12 +257,19 @@ export default function AiAssistantChat({ tripId, trip, onTripUpdated, onAddPlac
   const sendingRef = useRef(false);
   const requestedCoverIdsRef = useRef(new Set());
 
-  useEffect(() => {
-    let active = true;
+  // Đổi chuyến đi / điểm đến: làm mới khung chat ngay trong lúc render (không cần effect)
+  const resetKey = `${tripId}|${trip?.destination ?? ''}|${firstDayId}`;
+  const [lastResetKey, setLastResetKey] = useState(resetKey);
+  if (lastResetKey !== resetKey) {
+    setLastResetKey(resetKey);
     setMessages([{ sender: 'ai', text: makeGreeting(trip), recommendations: [] }]);
     setConversationId(null);
     setTargetDayId(firstDayId);
+  }
 
+  // Tải lịch sử hội thoại đã lưu của chuyến đi
+  useEffect(() => {
+    let active = true;
     const token = localStorage.getItem('token');
     if (tripId && token) {
       axios.get(`${API_BASE_URL}/api/v1/trips/${tripId}/ai/history`, {
@@ -283,10 +292,6 @@ export default function AiAssistantChat({ tripId, trip, onTripUpdated, onAddPlac
 
     return () => { active = false; };
   }, [tripId, trip?.destination, firstDayId]);
-
-  useEffect(() => {
-    if (!targetDayId && firstDayId) setTargetDayId(firstDayId);
-  }, [firstDayId, targetDayId]);
 
   // Fetch all recommendation cover images in one request (no N+1 calls).
   useEffect(() => {
@@ -489,7 +494,7 @@ export default function AiAssistantChat({ tripId, trip, onTripUpdated, onAddPlac
   };
 
   const quickPrompts = [
-    { label: 'Khám phá địa điểm', action: handleDiscoverPlaces },
+    { label: 'Khám phá địa điểm', discover: true },
     { label: 'Tìm chỗ ở', text: 'Tìm khách sạn hoặc homestay phù hợp với ngày đi, số khách, ngân sách và vị trí các điểm tham quan của chuyến đi này.' },
     { label: 'Tìm quán ăn', text: 'Tìm nhà hàng và quán ăn thực tế phù hợp tại điểm đến của chuyến đi này.' },
     ...(tripDays.length > 1 ? [{ label: `Ngày ${tripDays[1].dayNumber} nên đi đâu?`, text: `Ngày ${tripDays[1].dayNumber} mình nên đi đâu? Ưu tiên các địa điểm thuận đường.` }] : []),
@@ -521,8 +526,6 @@ export default function AiAssistantChat({ tripId, trip, onTripUpdated, onAddPlac
       detail: { tripId, dayId: targetDayId, place: { name: getPlaceName(place), address: place?.address ?? null } },
     }));
   };
-
-  const openChat = () => setIsOpen(true);
 
   return (
     <>
@@ -793,7 +796,7 @@ export default function AiAssistantChat({ tripId, trip, onTripUpdated, onAddPlac
                   <button
                     key={prompt.label}
                     type="button"
-                    onClick={() => prompt.action ? prompt.action() : handleSend(prompt.text)}
+                    onClick={() => (prompt.discover ? handleDiscoverPlaces() : handleSend(prompt.text))}
                     className="rounded-full border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 transition hover:border-slate-400 hover:text-slate-900"
                   >
                     <Sparkles className="mr-1 inline h-3 w-3" />{prompt.label}

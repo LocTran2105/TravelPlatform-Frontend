@@ -139,16 +139,15 @@ export default function PartnerBusiness() {
   const [noteForm, setNoteForm] = useState(EMPTY_NOTE_FORM);
   const [editingNoteId, setEditingNoteId] = useState(null);
 
+  // Object URL xem trước: tạo / thu hồi theo vòng đời effect (đồng bộ với tài nguyên ngoài nên đặt state ở đây là cố ý)
   useEffect(() => {
-    if (!selectedMediaFile) {
-      setMediaPreviewUrl('');
-      return undefined;
-    }
-
+    if (!selectedMediaFile) return undefined;
     const previewUrl = URL.createObjectURL(selectedMediaFile);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- object URL phải gắn với vòng đời effect
     setMediaPreviewUrl(previewUrl);
     return () => URL.revokeObjectURL(previewUrl);
   }, [selectedMediaFile]);
+  const shownMediaPreviewUrl = selectedMediaFile ? mediaPreviewUrl : '';
 
   // Link từ dashboard: ?edit=<id>&tab=<info|media|hours|notes> mở đúng địa điểm và tab cần bổ sung
   function openFromQuery(list) {
@@ -177,7 +176,10 @@ export default function PartnerBusiness() {
     }
   };
 
-  useEffect(() => { loadBusinesses(); }, []);
+  useEffect(() => {
+    Promise.resolve().then(() => loadBusinesses());
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ tải một lần khi mở trang
+  }, []);
 
   useEffect(() => {
     if (searchParams.get('create') === '1') {
@@ -698,10 +700,10 @@ export default function PartnerBusiness() {
                           <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={handleMediaFileChange} disabled={pending || childSaving} />
                           <small className="portal-muted-label">JPG, PNG, WEBP hoặc GIF · Tối đa 10 MB</small>
                         </label>
-                        {mediaPreviewUrl && (
+                        {shownMediaPreviewUrl && (
                           <div className="portal-field full">
                             <span>Xem trước</span>
-                            <img src={mediaPreviewUrl} alt="Ảnh đang chọn" style={{ maxWidth: '100%', width: 260, maxHeight: 180, objectFit: 'cover', borderRadius: 10, border: '1px solid var(--p-line)' }} />
+                            <img src={shownMediaPreviewUrl} alt="Ảnh đang chọn" style={{ maxWidth: '100%', width: 260, maxHeight: 180, objectFit: 'cover', borderRadius: 10, border: '1px solid var(--p-line)' }} />
                             <small className="portal-muted-label">{selectedMediaFile?.name}</small>
                           </div>
                         )}

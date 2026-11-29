@@ -40,7 +40,9 @@ export default function PartnerSubmissions() {
     }
   };
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    Promise.resolve().then(() => load());
+  }, []);
 
   return (
     <div className="portal-page">

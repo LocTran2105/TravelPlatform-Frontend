@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import {
@@ -18,6 +18,7 @@ import { getSafeRedirect, verifyEmailPath, withRedirect } from '../utils/redirec
 import { toast } from '../utils/toast';
 import { API_BASE_URL } from '../config/api';
 import SiteThemeToggle from './site/SiteThemeToggle';
+import { clearAuthNotice, readAuthNotice } from '../api/axiosClient';
 
 const Login = () => {
   const navigate = useNavigate();
@@ -40,7 +41,9 @@ const Login = () => {
 
   // State trạng thái
   const [isLoading, setIsLoading] = useState(false);
-  const [errorMessage, setErrorMessage] = useState('');
+  // Vừa bị đăng xuất vì hết phiên / tài khoản bị khóa: hiện lý do (đọc ở đây, xóa trong effect)
+  const [errorMessage, setErrorMessage] = useState(readAuthNotice);
+  useEffect(() => { clearAuthNotice(); }, []);
   const [successMessage, setSuccessMessage] = useState(fromVerify.notice || '');
 
   // State Modal Quên mật khẩu

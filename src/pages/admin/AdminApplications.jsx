@@ -30,7 +30,11 @@ export default function AdminApplications() {
     finally { setLoading(false); }
   };
 
-  useEffect(() => { load(); }, [status]);
+// Tải khi mở trang / đổi bộ lọc: gọi sau một microtask (hàm tải đặt state loading ngay đầu)
+  useEffect(() => {
+    Promise.resolve().then(() => load());
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- load được tạo lại mỗi lần render
+  }, [status]);
 
   const review = async (application, action) => {
     const name = application.displayName || application.contactPerson || 'đối tác này';
