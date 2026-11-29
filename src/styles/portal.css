@@ -180,6 +180,34 @@
 .portal-account-info strong, .portal-account-info span { display: block; white-space: nowrap; }
 .portal-account-info strong { font-size: 13px; font-weight: 600; }
 .portal-account-info span { font-size: 12px; color: var(--p-muted); }
+/* Menu tài khoản trên thanh trên cùng */
+.portal-account-wrap { position: relative; }
+.portal-account-button {
+  border: 1px solid transparent; background: transparent; color: inherit; font: inherit; text-align: left;
+  border-radius: 12px; padding: 4px 8px 4px 8px; cursor: pointer; transition: background-color .15s, border-color .15s;
+}
+.portal-account-button:hover, .portal-account-button[aria-expanded="true"] { background: var(--p-hover); border-color: var(--p-line-soft); }
+.portal-account-button:focus-visible { outline: 2px solid var(--p-focus); outline-offset: 2px; }
+.portal-account-caret { color: var(--p-muted); transition: transform .15s var(--p-ease); }
+.portal-account-caret.is-open { transform: rotate(180deg); }
+.portal-account-menu {
+  position: absolute; right: 0; top: calc(100% + 8px); z-index: 60; min-width: 232px; padding: 6px;
+  background: var(--p-raised); border: 1px solid var(--p-line); border-radius: var(--p-radius);
+  box-shadow: var(--p-shadow-pop); color: var(--p-ink);
+}
+.portal-account-menu-head { padding: 8px 10px 10px; border-bottom: 1px solid var(--p-line-soft); margin-bottom: 4px; }
+.portal-account-menu-head strong { display: block; font-size: 13px; font-weight: 650; }
+.portal-account-menu-head span { display: block; font-size: 12px; color: var(--p-muted); }
+.portal-account-item {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 38px; padding: 0 10px;
+  border: 0; border-radius: 9px; background: transparent; color: var(--p-ink); font: inherit; font-size: 14px;
+  font-weight: 550; text-decoration: none; cursor: pointer; text-align: left;
+}
+.portal-account-item svg { color: var(--p-muted); }
+.portal-account-item:hover, .portal-account-item:focus-visible { background: var(--p-hover); outline: none; }
+.portal-account-item.is-danger, .portal-account-item.is-danger svg { color: var(--p-danger); }
+.portal-account-item.is-danger:hover { background: var(--p-danger-bg); }
+.portal-account-sep { height: 1px; margin: 4px 6px; background: var(--p-line-soft); }
 .portal-stage { position: relative; flex: 1; }
 .portal-content { width: 100%; max-width: 1480px; margin: 0 auto; padding: 28px 32px 56px; }
 

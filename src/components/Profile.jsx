@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import { User, Lock, Mail, MailCheck, Phone, Camera, CheckCircle2, AlertCircle, AtSign, RotateCcw } from 'lucide-react';
+import { User, Lock, Mail, MailCheck, Phone, Camera, CheckCircle2, AlertCircle, AtSign, RotateCcw, ArrowLeft } from 'lucide-react';
 import { API_BASE_URL } from '../config/api';
 import useCountdown from '../hooks/useCountdown';
 import OtpInput from './OtpInput';
@@ -9,8 +9,16 @@ import SiteHeader from './site/SiteHeader';
 
 const USERNAME_REGEX = /^[a-z0-9][a-z0-9._-]{1,8}[a-z0-9]$/;
 
+// Mở từ Admin / Partner Portal / Khu kiểm duyệt: hiện nút quay lại đúng trang đang làm việc
+const PORTAL_PREFIXES = ['/admin', '/partner', '/moderation'];
+
 const Profile = () => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const backTo = typeof location.state?.from === 'string'
+    && PORTAL_PREFIXES.some((prefix) => location.state.from === prefix || location.state.from.startsWith(`${prefix}/`))
+    ? location.state.from : null;
+  const backLabel = location.state?.fromLabel || 'trang quản trị';
   const [user, setUser] = useState(null);
   const [activeTab, setActiveTab] = useState('info'); // 'info' hoặc 'password'
   
@@ -197,6 +205,11 @@ const Profile = () => {
       <SiteHeader search={false} />
 
       <main className="mx-auto mt-8 max-w-5xl px-6 pb-20">
+        {backTo && (
+          <Link to={backTo} className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-600 shadow-sm transition hover:border-slate-300 hover:text-slate-900">
+            <ArrowLeft className="h-3.5 w-3.5" /> Quay lại {backLabel}
+          </Link>
+        )}
         <h1 className="text-2xl font-bold text-slate-900">Chỉnh sửa thông tin</h1>
         
         <div className="mt-6 flex flex-col gap-8 md:flex-row">

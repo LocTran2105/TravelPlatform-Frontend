@@ -3,12 +3,13 @@ import { NavLink, useLocation, useNavigate, useOutlet } from 'react-router-dom';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import {
   LayoutDashboard, MapPinned, FileClock, ClipboardCheck, Building2,
-  ShieldCheck, ShieldAlert, UserCog, Megaphone, LogOut, Menu, X, Compass, Home, Store, ChevronRight, PanelLeftClose, PanelLeftOpen,
+  ShieldCheck, ShieldAlert, UserCog, Megaphone, LogOut, Menu, X, Compass, Home, Store, ChevronRight, PanelLeftClose, PanelLeftOpen, KeyRound,
 } from 'lucide-react';
 import { adminApi } from '../api/adminApi';
 import { partnerApi } from '../api/partnerApi';
 import usePortalTheme from '../hooks/usePortalTheme';
 import ThemeToggle from '../components/portal/ThemeToggle';
+import PortalAccountMenu from '../components/portal/PortalAccountMenu';
 import { PORTAL_COUNTS_EVENT } from '../utils/portalEvents';
 import { getPending, subscribePending } from '../utils/loadingBus';
 import PageLoader from '../components/site/PageLoader';
@@ -218,6 +219,10 @@ export default function PortalLayout({ type }) {
             <NavLink to="/home" end onClick={closeMobile} title={collapsed ? 'Về trang chủ' : undefined} className="portal-nav-link">
               <Home size={18} aria-hidden="true" /><span>Về trang chủ</span>
             </NavLink>
+            <NavLink to="/settings" state={{ from: pathname, fromLabel: config.name }} onClick={closeMobile}
+              title={collapsed ? 'Tài khoản của tôi' : undefined} className="portal-nav-link">
+              <KeyRound size={18} aria-hidden="true" /><span>Tài khoản của tôi</span>
+            </NavLink>
             {(config.shortcuts || []).map(({ to, label, icon: Icon }) => (
               <NavLink key={to} to={to} onClick={closeMobile} title={collapsed ? label : undefined}
                 className={({ isActive }) => `portal-nav-link ${isActive ? 'active' : ''}`}>
@@ -260,13 +265,8 @@ export default function PortalLayout({ type }) {
                 <span style={{ textTransform: 'capitalize' }}>{dayFormat.format(now)}</span>
               </div>
               <ThemeToggle theme={theme} onToggle={toggleTheme} />
-              <div className="portal-account">
-                <div className="portal-avatar" aria-hidden="true">{(displayName || user.email || 'U').slice(0, 1).toUpperCase()}</div>
-                <div className="portal-account-info">
-                  <strong>{displayName}</strong>
-                  <span>{user.email || config.role}</span>
-                </div>
-              </div>
+              <PortalAccountMenu user={user} displayName={displayName} roleLabel={config.role}
+                portalName={config.name} onLogout={logout} />
             </div>
           </header>
 

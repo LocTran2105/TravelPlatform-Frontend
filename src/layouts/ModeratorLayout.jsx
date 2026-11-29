@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { History, Home, LayoutDashboard, ListChecks, LogOut, ShieldCheck, ShieldAlert } from 'lucide-react';
+import { History, Home, KeyRound, LayoutDashboard, ListChecks, LogOut, ShieldCheck, ShieldAlert } from 'lucide-react';
 import { motion } from 'motion/react';
 import axiosClient from '../api/axiosClient';
 import useAsyncData from '../utils/useAsyncData';
@@ -75,6 +75,9 @@ export default function ModeratorLayout() {
         <div className="space-y-1 border-t border-slate-100 p-3">
           <Link to="/home" className={navClass(false)}><Home className="h-[18px] w-[18px] shrink-0" /> Về trang chủ</Link>
           {isAdmin && <Link to="/admin" className={navClass(false)}><ShieldAlert className="h-[18px] w-[18px] shrink-0" /> Khu quản trị</Link>}
+          <Link to="/settings" state={{ from: pathname, fromLabel: 'Khu kiểm duyệt' }} className={navClass(false)}>
+            <KeyRound className="h-[18px] w-[18px] shrink-0" /> Tài khoản của tôi
+          </Link>
           <button type="button" onClick={logout} className={navClass(false)}><LogOut className="h-[18px] w-[18px] shrink-0" /> Đăng xuất</button>
           {user && (
             <div className="mt-2 rounded-xl bg-slate-50 px-3 py-2.5">

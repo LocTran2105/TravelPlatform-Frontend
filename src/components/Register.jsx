@@ -68,6 +68,14 @@ const Register = () => {
         password: formData.password,
       });
 
+      // Tài khoản demo (email @example.com...): backend không gửi mã, đăng nhập được ngay
+      if (data?.verificationRequired === false) {
+        navigate(withRedirect('/login', redirect), {
+          state: { email: data?.email || email, notice: data?.message || 'Tạo tài khoản thành công, bạn có thể đăng nhập ngay.' },
+        });
+        return;
+      }
+
       // Sang bước nhập mã xác minh email
       navigate(verifyEmailPath(data?.email || email, redirect), {
         state: { justRegistered: true, resendAfterSeconds: data?.resendAfterSeconds },
