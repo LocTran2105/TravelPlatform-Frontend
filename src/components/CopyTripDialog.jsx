@@ -5,13 +5,12 @@ import { Copy, X, CalendarDays } from 'lucide-react';
 import { copyTripFromPost } from '../api/postTripApi';
 import { getApiError } from '../api/axiosClient';
 import { toast } from '../utils/toast';
+import { toLocalIsoDate } from '../utils/date';
 
 const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), a[href]';
 const MAX_TITLE = 255;
 
-/** 'YYYY-MM-DD' theo giờ máy người dùng (không dùng toISOString vì lệch múi giờ). */
-const toInputDate = (d) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const toInputDate = toLocalIsoDate;
 
 const addDays = (iso, n) => {
   const [y, m, d] = iso.split('-').map(Number);

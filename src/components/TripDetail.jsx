@@ -218,7 +218,7 @@ const TripDetail = () => {
   const [trip, setTrip] = useState(null);
   const [coverPickerOpen, setCoverPickerOpen] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [, setError] = useState('');
+  const [error, setError] = useState('');
   
   const [isSidebarOpen] = useState(true);
   const [activeSection, setActiveSection] = useState('overview');
@@ -415,7 +415,12 @@ const TripDetail = () => {
       if (!token) { navigate('/login'); return; }
       const response = await axios.get(`${API_BASE_URL}/api/trips/${tripId}`, { headers: { Authorization: `Bearer ${token}` } });
       setTrip(response.data);
-    } catch { setError('Lỗi máy chủ'); } finally { setLoading(false); }
+      setError(null);
+    } catch (err) {
+      const message = getApiError(err, 'Không tải được chuyến đi. Vui lòng thử lại.');
+      // Đang xem chuyến đi mà tải lại thất bại: giữ dữ liệu cũ, chỉ báo lỗi
+      if (trip) toast.error(message); else setError(message);
+    } finally { setLoading(false); }
   };
 
   // Tải chuyến đi khi mở / đổi tripId (fetchTripDetails được tạo lại mỗi lần render nên không đưa vào deps)
@@ -665,7 +670,7 @@ const TripDetail = () => {
     let insertAt = sameDay && fromIndex < toIndex ? toIndex - 1 : toIndex;
     insertAt = Math.max(0, Math.min(insertAt, targetList.length));
     if (sameDay && insertAt === fromIndex) return; // thả lại đúng chỗ cũ
-    itineraryUndo.push({
+    const undoUid = itineraryUndo.push({
       kind: 'order',
       label: sameDay ? `đổi thứ tự "${moving?.placeName || 'địa điểm'}"` : `chuyển "${moving?.placeName || 'địa điểm'}" sang Ngày ${toDay.dayNumber}`,
       days: orderSnapshot(trip),
@@ -690,6 +695,7 @@ const TripDetail = () => {
         headers: { Authorization: `Bearer ${token}` },
       });
     } catch (err) {
+      itineraryUndo.discard(undoUid);
       toast.error(getApiError(err, 'Không lưu được thứ tự lịch trình. Dữ liệu sẽ được tải lại.'));
     } finally {
       setSavingOrder(false);
@@ -873,7 +879,11 @@ const TripDetail = () => {
     try {
       // Gửi kèm token để thấy cả bài chỉ bạn bè / người theo dõi được xem.
       const token = localStorage.getItem('token');
-      const postsRes = await axios.get(`${API_BASE_URL}/api/posts`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+      const lat = Number(dest.latitude ?? dest.lat);
+      const lng = Number(dest.longitude ?? dest.lng);
+      const params = { name: dest.placeName || '', limit: 30 };
+      if (Number.isFinite(lat) && Number.isFinite(lng) && (lat !== 0 || lng !== 0)) Object.assign(params, { lat, lng });
+      const postsRes = await axios.get(`${API_BASE_URL}/api/posts/near`, { params, headers: token ? { Authorization: `Bearer ${token}` } : {} });
       // Nhận bài theo tên + tọa độ (ô tìm ở Cộng đồng có thể trả tên/tọa độ hơi khác cho cùng một quán).
       const relatedPosts = (Array.isArray(postsRes.data) ? postsRes.data : []).filter(p => postMatchesPlace(p, dest));
       if (requestId !== activeDestinationRequestRef.current) return; // đã chuyển sang địa điểm khác
@@ -892,23 +902,22 @@ const TripDetail = () => {
   const handleUpdateDestProperty = async (dayId, destId, field, value) => {
     // 1. Chuyển đổi tên field 'time' của API thành 'timeRange' của giao diện
     const stateField = field === 'time' ? 'timeRange' : field;
+    let undoUid = null;
     if (field === 'time') {
       const before = (trip.tripDays || []).flatMap(d => d.destinations || []).find(d => d.id === destId);
       if (before && (before.timeRange || '') !== (value || '')) {
-        itineraryUndo.push({ kind: 'time', label: `đổi giờ "${before.placeName}"`, destId, prev: before.timeRange || '', next: value || '' });
+        undoUid = itineraryUndo.push({ kind: 'time', label: `đổi giờ "${before.placeName}"`, destId, prev: before.timeRange || '', next: value || '' });
       }
     }
 
-    const updatedDays = trip.tripDays.map(day => {
-      if (day.id === dayId) {
-        const updatedDests = day.destinations.map(d => 
-          d.id === destId ? { ...d, [stateField]: value } : d
-        );
-        return { ...day, destinations: updatedDests };
-      }
-      return day;
-    });
-    setTrip({ ...trip, tripDays: updatedDays });
+    // Cập nhật từ state mới nhất (sửa nhanh nhiều lần liên tiếp không ghi đè nhau)
+    setTrip(prev => (prev ? {
+      ...prev,
+      tripDays: (prev.tripDays || []).map(day => (day.id !== dayId ? day : {
+        ...day,
+        destinations: (day.destinations || []).map(d => (d.id === destId ? { ...d, [stateField]: value } : d)),
+      })),
+    } : prev));
 
     // 2. Gửi API xuống Server lưu vĩnh viễn
     try {
@@ -920,6 +929,7 @@ const TripDetail = () => {
       );
     } catch (error) {
       console.error("Lỗi cập nhật địa điểm:", error);
+      itineraryUndo.discard(undoUid);
       toast.error(getApiError(error, 'Không lưu được thay đổi. Dữ liệu sẽ được tải lại.'));
       fetchTripDetails(); // rollback về dữ liệu thật từ server
     }
@@ -1497,7 +1507,20 @@ const TripDetail = () => {
   }, [loading, hasTrip]);
 
   if (loading) return <div className="h-screen flex items-center justify-center font-bold text-slate-500">Đang tải hành trình...</div>;
-  if (!trip) return null;
+  if (!trip) {
+    return (
+      <div className="flex min-h-[70vh] items-center justify-center px-4">
+        <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-sm">
+          <p className="text-lg font-bold text-slate-800">Không mở được chuyến đi</p>
+          <p className="mt-2 text-sm text-slate-500">{error || 'Chuyến đi không tồn tại hoặc bạn không có quyền xem.'}</p>
+          <div className="mt-6 flex justify-center gap-3">
+            <button type="button" onClick={() => { setLoading(true); fetchTripDetails(); }} className="tp-btn-primary rounded-full px-5 py-2 text-sm">Thử lại</button>
+            <button type="button" onClick={() => navigate('/')} className="rounded-full border border-slate-200 px-5 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">Về trang chủ</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   // Nơi ở xuất phát của từng ngày: đêm trước (không có thì đêm nay). Đêm D thuộc stay có checkIn <= D < checkOut.
   const isoOfDay = (day) => {

@@ -58,9 +58,12 @@ async function revert(entry, trip) {
   switch (entry.kind) {
     case 'order': {
       // Bỏ ngày/điểm đã bị xóa; điểm mới thêm sau đó được backend giữ ở cuối ngày.
+      // Chỉ gửi những ngày có thứ tự khác hiện tại (chuyến dài không phải gửi cả lịch trình).
+      const currentIds = new Map(days.map((d) => [String(d.id), (d.destinations || []).map((x) => String(x.id)).join(',')]));
       const order = (entry.days || [])
         .filter((d) => dayIds.has(String(d.dayId)))
-        .map((d) => ({ dayId: d.dayId, destinationIds: d.destinationIds.filter((id) => destById.has(String(id))) }));
+        .map((d) => ({ dayId: d.dayId, destinationIds: d.destinationIds.filter((id) => destById.has(String(id))) }))
+        .filter((d) => currentIds.get(String(d.dayId)) !== d.destinationIds.map(String).join(','));
       if (order.length > 0) await axios.put(`${API_BASE_URL}/api/trips/days/order`, { days: order }, authConfig());
       // Chỉ xóa giờ do tối ưu điền vào mà người dùng chưa sửa lại.
       const clears = Object.entries(entry.filledTimes || {})
@@ -125,13 +128,20 @@ export default function useItineraryUndo({ tripId, canEdit, onReload }) {
 
   /** Ghi một thao tác vừa làm (gọi TRƯỚC khi đổi dữ liệu với 'order', SAU khi server xác nhận với add/delete). */
   const push = useCallback((entry) => {
+    const uid = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     setStack((prev) => [...prev, {
       ...entry,
       tripId: String(tripId),
       at: Date.now(),
-      uid: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      uid,
     }].slice(-MAX_ENTRIES));
+    return uid;
   }, [tripId]);
+
+  /** Bỏ một bản ghi vừa push (thao tác lưu lên server thất bại, không còn gì để hoàn tác). */
+  const discard = useCallback((uid) => {
+    if (uid) setStack((prev) => prev.filter((e) => e.uid !== uid));
+  }, []);
 
   const run = useCallback(async (all) => {
     const entries = stackRef.current.filter((e) => String(e.tripId) === String(tripId));
@@ -179,6 +189,7 @@ export default function useItineraryUndo({ tripId, canEdit, onReload }) {
     last: mine[mine.length - 1] || null,
     busy,
     push,
+    discard,
     undo: () => run(false),
     reset: () => run(true),
   };

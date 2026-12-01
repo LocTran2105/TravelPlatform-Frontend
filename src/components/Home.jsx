@@ -73,12 +73,11 @@ const Home = () => {
   // Chủ chuyến đi mới được chia sẻ / đổi quyền / xóa; tripmate chỉ thấy nhãn quyền của mình
   const isTripOwner = (trip) => {
     if (!user || !trip?.user) return false;
-    if (user.id != null && trip.user.id != null) return user.id === trip.user.id;
-    return Boolean(user.email) && String(trip.user.email || '').toLowerCase() === user.email.toLowerCase();
+    return user.id != null && user.id === trip.user.id;
   };
   const myRoleLabel = (trip) => {
     const mine = (trip.members || []).find(
-      (m) => m.status === 'ACCEPTED' && String(m.user?.email || '').toLowerCase() === String(user?.email || '').toLowerCase()
+      (m) => m.status === 'ACCEPTED' && user?.id != null && m.user?.id === user.id
     );
     return mine?.role === 'VIEWER' ? 'Chỉ xem' : 'Bạn đồng hành';
   };

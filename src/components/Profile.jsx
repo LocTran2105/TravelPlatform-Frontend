@@ -6,6 +6,7 @@ import { API_BASE_URL } from '../config/api';
 import useCountdown from '../hooks/useCountdown';
 import OtpInput from './OtpInput';
 import SiteHeader from './site/SiteHeader';
+import { passwordError } from '../utils/password';
 
 const USERNAME_REGEX = /^[a-z0-9][a-z0-9._-]{1,8}[a-z0-9]$/;
 
@@ -124,6 +125,11 @@ const Profile = () => {
 
   const handleChangePassword = async (e) => {
     e.preventDefault();
+    const pwError = passwordError(passwordData.newPassword);
+    if (pwError) {
+      setMessage({ type: 'error', text: pwError });
+      return;
+    }
     if (passwordData.newPassword !== passwordData.confirmPassword) {
       setMessage({ type: 'error', text: 'Mật khẩu xác nhận không khớp!' });
       return;
@@ -158,7 +164,9 @@ const Profile = () => {
     setIsLoading(true);
     setMessage({ type: '', text: '' });
     try {
-      await axios.post(`${API_BASE_URL}/api/users/change-password/confirm`, { code }, { headers: authHeaders() });
+      const { data } = await axios.post(`${API_BASE_URL}/api/users/change-password/confirm`, { code }, { headers: authHeaders() });
+      // Các phiên cũ bị vô hiệu sau khi đổi mật khẩu: phiên hiện tại dùng token mới
+      if (data?.token) localStorage.setItem('token', data.token);
       setMessage({ type: 'success', text: `Đổi mật khẩu thành công! Email thông báo đã được gửi tới ${codeEmail}.` });
       setPasswordData({ oldPassword: '', newPassword: '', confirmPassword: '' });
       setPasswordStep('form');
@@ -370,7 +378,7 @@ const Profile = () => {
                   <label className="mb-1.5 block text-xs font-semibold text-slate-700">Mật khẩu mới</label>
                   <div className="relative">
                     <Lock className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
-                    <input type="password" value={passwordData.newPassword} onChange={(e) => setPasswordData({...passwordData, newPassword: e.target.value})} required className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm focus:border-[#FF5645] focus:bg-white focus:outline-none" />
+                    <input type="password" value={passwordData.newPassword} onChange={(e) => setPasswordData({...passwordData, newPassword: e.target.value})} required placeholder="Ít nhất 8 ký tự" className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm focus:border-[#FF5645] focus:bg-white focus:outline-none" />
                   </div>
                 </div>
                 <div>

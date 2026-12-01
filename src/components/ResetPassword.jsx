@@ -4,6 +4,7 @@ import axios from 'axios';
 import { Lock, Eye, EyeOff, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { API_BASE_URL } from '../config/api';
 import SiteThemeToggle from './site/SiteThemeToggle';
+import { passwordError } from '../utils/password';
 
 const ResetPassword = () => {
   const navigate = useNavigate();
@@ -23,6 +24,11 @@ const ResetPassword = () => {
     e.preventDefault();
     if (!token) return;
 
+    const pwError = passwordError(password);
+    if (pwError) {
+      setMessage({ type: 'error', text: pwError });
+      return;
+    }
     if (password !== confirmPassword) {
       setMessage({ type: 'error', text: 'Mật khẩu xác nhận không khớp!' });
       return;
@@ -72,7 +78,7 @@ const ResetPassword = () => {
             <label className="mb-1.5 block text-xs font-semibold text-slate-700">Mật khẩu mới</label>
             <div className="relative">
               <Lock className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
-              <input type={showPassword ? 'text' : 'password'} required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-11 text-sm focus:border-[#FF5645] focus:bg-white focus:outline-none" />
+              <input type={showPassword ? 'text' : 'password'} required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Ít nhất 8 ký tự" className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-11 text-sm focus:border-[#FF5645] focus:bg-white focus:outline-none" />
             </div>
           </div>
           <div>

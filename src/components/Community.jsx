@@ -488,7 +488,7 @@ const sharePost = async (post) => {
 // Bài lưu BẢN CHỤP lịch trình + chi phí lúc đăng; ai xem được bài thì xem và sao chép được.
 // ---------------------------------------------------------------------------
 const isOwnTrip = (trip, user) =>
-  Boolean(user && trip?.user && (trip.user.id === user.id || trip.user.email === user.email));
+  Boolean(user && trip?.user && user.id != null && trip.user.id === user.id);
 
 /** Chuyến đi mình làm chủ, mới nhất trước. */
 const ownTripsOf = (trips, user) =>

@@ -8,6 +8,10 @@ import { Calendar, Users, ChevronDown, X, MapPin, AlertCircle, Wallet, Loader2, 
 import { API_BASE_URL } from '../config/api';
 import SiteHeader from './site/SiteHeader';
 import JourneyScene from './site/JourneyScene';
+import { toLocalIsoDate } from '../utils/date';
+
+// Giới hạn độ dài chuyến đi, khớp TripService (backend)
+const MAX_TRIP_DAYS = 60;
 
 const VISIBILITY_LABELS = {
   PRIVATE: 'Riêng tư: chỉ bạn và người đi cùng',
@@ -232,8 +236,8 @@ const PlanTrip = () => {
       const payload = {
         title: `Chuyến đi đến ${destination.trim()}`,
         destination: destination.trim(),
-        startDate: startDate ? startDate.toISOString().split('T')[0] : null,
-        endDate: endDate ? endDate.toISOString().split('T')[0] : null,
+        startDate: startDate ? toLocalIsoDate(startDate) : null,
+        endDate: endDate ? toLocalIsoDate(endDate) : null,
         totalBudget: budgetValue,
         visibility: visibility,
         isPublic: visibility === 'PUBLIC',
@@ -339,6 +343,7 @@ const PlanTrip = () => {
                   selectsStart
                   startDate={startDate}
                   endDate={endDate}
+                  maxDate={endDate || undefined}
                   monthsShown={1}
                   placeholderText="Ngày bắt đầu"
                   className="outline-none text-gray-700 w-full text-base font-semibold bg-transparent cursor-pointer"
@@ -355,6 +360,7 @@ const PlanTrip = () => {
                   startDate={startDate}
                   endDate={endDate}
                   minDate={startDate}
+                  maxDate={startDate ? new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate() + MAX_TRIP_DAYS - 1) : undefined}
                   monthsShown={1}
                   placeholderText="Ngày kết thúc"
                   className="outline-none text-gray-700 w-full text-base font-semibold bg-transparent cursor-pointer"
