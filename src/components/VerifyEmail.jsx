@@ -97,7 +97,7 @@ const VerifyEmail = () => {
       toast.success('Xác minh email thành công! Hãy đăng nhập để bắt đầu.');
       navigate(withRedirect('/login', redirect), {
         replace: true,
-        state: { email: target, notice: 'Email đã được xác minh. Đăng nhập để bắt đầu hành trình của bạn!' },
+        state: { email: target, notice: 'Email đã được xác minh. Đăng nhập để bắt đầu hành trình của bạn' },
       });
     } catch (err) {
       setNotice('');

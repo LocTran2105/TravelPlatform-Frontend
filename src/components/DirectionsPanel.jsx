@@ -43,7 +43,7 @@ function StopSelect({ label, value, onChange, stops, allowCurrent, excludeIds = 
         className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:border-slate-400"
       >
         <option value="">— Chọn địa điểm —</option>
-        {allowCurrent && <option value={CURRENT_LOCATION}>📍 Vị trí hiện tại của tôi</option>}
+        {allowCurrent && <option value={CURRENT_LOCATION}>Vị trí hiện tại của tôi</option>}
         {byDay.map(([dayNumber, items]) => (
           <optgroup key={dayNumber} label={`Ngày ${dayNumber}`}>
             {items.map((stop) => (

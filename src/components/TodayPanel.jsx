@@ -196,7 +196,7 @@ export default function TodayPanel({ tripId, trip, canEdit, transport, onArrived
   return (
     <section className="mb-6 overflow-hidden rounded-3xl border border-[#FF5645]/25 bg-white shadow-sm" aria-label="Chế độ Đang đi">
       {/* Đầu thẻ */}
-      <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 bg-gradient-to-r from-[#FF5645]/10 via-white to-white px-5 py-4">
+      <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 bg-orange-50 px-5 py-4">
         {preview ? (
           <span className="rounded-full bg-slate-900 px-2 py-0.5 text-[11px] font-bold text-white">Xem thử</span>
         ) : (
@@ -264,7 +264,7 @@ export default function TodayPanel({ tripId, trip, canEdit, transport, onArrived
               <PartyPopper className="h-6 w-6 shrink-0" />
               <div>
                 <p className="font-bold">{data.message || 'Bạn đã đến hết các điểm hôm nay.'}</p>
-                {data.end && <p className="text-sm">Nghỉ ngơi ở {data.end.name} nhé!</p>}
+                {data.end && <p className="text-sm">Kết thúc ngày ở {data.end.name}</p>}
               </div>
             </div>
           ) : (
@@ -296,7 +296,7 @@ export default function TodayPanel({ tripId, trip, canEdit, transport, onArrived
 
               {/* Điểm kế tiếp */}
               <div className="rounded-2xl border border-slate-200 p-4">
-                <p className="text-[11px] font-bold uppercase tracking-wide text-[#FF5645]">Điểm kế tiếp</p>
+                <p className="text-[11px] font-medium text-[#FF5645]">Điểm kế tiếp</p>
                 <div className="mt-1 flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
                     <h3 className="text-xl font-extrabold text-slate-900">{next.name}</h3>
@@ -313,7 +313,7 @@ export default function TodayPanel({ tripId, trip, canEdit, transport, onArrived
                       {next.hours && <span className="rounded-full bg-slate-100 px-2 py-0.5 font-semibold text-slate-600">{next.hoursEstimated ? 'Giờ ước tính ' : 'Mở cửa '}{next.hours}</span>}
                       {next.start !== next.arrive && <span className="rounded-full bg-slate-100 px-2 py-0.5 font-semibold text-slate-600">Bắt đầu {next.start}</span>}
                     </div>
-                    {(next.warnings || []).map((w) => <p key={w} className="mt-1.5 text-xs font-semibold text-amber-700">⚠ {w}</p>)}
+                    {(next.warnings || []).map((w) => <p key={w} className="mt-1.5 text-xs font-semibold text-amber-700">{w}</p>)}
                     <WeatherCard weather={weather[String(next.destinationId)]} />
                   </div>
                   <div className="flex shrink-0 flex-col gap-2">

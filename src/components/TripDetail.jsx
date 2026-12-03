@@ -6,10 +6,10 @@ import 'leaflet/dist/leaflet.css';
 import { 
   ArrowLeft, Calendar, MapPin, Plus, 
   X, Users, Receipt,
-  Share2, MoreHorizontal, Megaphone,
+  Share2, Megaphone,
   LayoutDashboard, CalendarDays, Wallet, Camera,
   Star,
-  Trash2, Pencil, Wand2, Undo2, RotateCcw
+  Trash2, Pencil, Wand2, Undo2, RotateCcw, Menu, Map as MapIcon, ListTree
 } from 'lucide-react';
 import AiAssistantChat from './AiAssistantChat';
 import ShareTripModal from './ShareTripModal';
@@ -32,12 +32,17 @@ import OptimizeItineraryDialog from './OptimizeItineraryDialog';
 import TodayPanel from './TodayPanel';
 import useTripWeather from '../hooks/useTripWeather';
 import ExpenseDialogs from './ExpenseDialogs';
+import EditTripDialog from './EditTripDialog';
+import TripReviews from './TripReviews';
+import TripNotesPanel from './TripNotesPanel';
+import useTripNotes from '../hooks/useTripNotes';
 import { presetForDay } from '../utils/directions';
 import { DAY_COLORS, formatFullDate, formatVND, EXPENSE_CATEGORIES, CATEGORY_MAP } from '../utils/tripDetail';
 import { API_BASE_URL } from '../config/api';
 import { toast } from '../utils/toast';
 import SiteThemeToggle from './site/SiteThemeToggle';
 import { confirmDialog } from '../utils/dialog';
+import { toLocalIsoDate } from '../utils/date';
 
 // Thẻ địa điểm AI (AiAssistantChat) gửi payload JSON với MIME này khi kéo.
 const PLACE_MIME_TYPE = 'application/x-travel-place';
@@ -221,6 +226,15 @@ const TripDetail = () => {
   const [error, setError] = useState('');
   
   const [isSidebarOpen] = useState(true);
+  // Màn hẹp (dưới 1024px): thanh bên thành ngăn kéo, danh sách và bản đồ là hai màn chuyển qua lại
+  const [navOpen, setNavOpen] = useState(false);
+  const [mobileView, setMobileView] = useState('list'); // list | map
+  useEffect(() => {
+    if (!navOpen) return undefined;
+    const onKey = (event) => { if (event.key === 'Escape') setNavOpen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [navOpen]);
   const [activeSection, setActiveSection] = useState('overview');
   const [isItineraryExpanded, setIsItineraryExpanded] = useState(true); // danh sách ngày trong thanh bên mặc định mở
   
@@ -261,10 +275,7 @@ const TripDetail = () => {
   const [visibleReviewsCount, setVisibleReviewsCount] = useState(3);
 
   // ================= STATES CHO KHỐI MỞ RỘNG (OVERVIEW) =================
-  const [tripNote, setTripNote] = useState('');
-  const [isNoteExpanded, setIsNoteExpanded] = useState(true);
-  const [customSections, setCustomSections] = useState([]); 
-  const [activeMenuId, setActiveMenuId] = useState(null); 
+  const [editTripOpen, setEditTripOpen] = useState(false);
 
   const searchRef = useRef(null);
   const dayRefs = useRef({}); 
@@ -456,7 +467,9 @@ const TripDetail = () => {
         setMembersLoaded(true);
       })
       .catch((err) => {
-        if (!cancelled) console.error('Lỗi tải thành viên:', err);
+        if (cancelled) return;
+        console.error('Lỗi tải thành viên:', err);
+        toast.error(getApiError(err, 'Không tải được danh sách thành viên, một số nút chỉnh sửa có thể bị ẩn.'));
       });
     return () => { cancelled = true; };
   }, [tripId, membersReload]);
@@ -476,6 +489,14 @@ const TripDetail = () => {
   // Hoàn tác (Ctrl+Z) / đặt lại các thao tác trên lịch trình: kéo thả, chuyển ngày, đổi giờ, thêm, xóa, tối ưu.
   const itineraryUndo = useItineraryUndo({ tripId, canEdit, onReload: () => fetchTripDetails() });
   const isViewer = myRole === 'VIEWER';
+  const tripNotes = useTripNotes(trip, canEdit);
+  // Đánh giá chuyến đi: thành viên đã tham gia (không phải người chỉ xem), sau ngày kết thúc
+  const todayIso = toLocalIsoDate(new Date());
+  const tripEnded = Boolean(trip?.endDate) && String(trip.endDate).slice(0, 10) <= todayIso;
+  const isParticipant = myRole === 'OWNER' || myRole === 'EDITOR' || myRole === 'MEMBER';
+  const reviewHint = !isParticipant ? ''
+    : !trip?.endDate ? 'Đặt ngày đi cho chuyến đi để thành viên đánh giá sau khi kết thúc.'
+      : !tripEnded ? 'Các thành viên có thể đánh giá chuyến đi sau khi chuyến đi kết thúc.' : '';
 
   // Trong lúc chưa tải xong danh sách, vẫn hiện avatar chủ chuyến đi
   const stackMembers = useMemo(() => {
@@ -845,7 +866,7 @@ const TripDetail = () => {
       fetchTripDetails();
       fetchExpenses();
     } catch (e) {
-      toast.error(getApiError(e, 'Không xóa được địa điểm. Vui lòng thử lại!'));
+      toast.error(getApiError(e, 'Không xóa được địa điểm. Vui lòng thử lại'));
     } finally {
       setDeletingDestId(null);
     }
@@ -857,6 +878,7 @@ const TripDetail = () => {
     hideHover(null, { force: true });
     setActiveDestination({ ...dest, index: idx + 1 });
     setIsPanelOpen(true);
+    setMobileView('map');
     setNewReviewFiles([]);
     setInfoTab('intro');
     setPlaceInfo({ extract: '', loading: true });
@@ -946,12 +968,14 @@ const TripDetail = () => {
       setExpenseData(res.data);
     } catch (e) {
       console.error('Lỗi tải chi phí:', e);
+      toast.error(getApiError(e, 'Không tải được danh sách chi phí.'));
     }
   };
+  // Tải lại khi đổi chuyến đi hoặc thành viên thay đổi (danh sách người trả / người chia tiền)
   useEffect(() => {
     Promise.resolve().then(() => fetchExpenses());
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ tải lại khi đổi chuyến đi
-  }, [tripId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ tải lại khi đổi chuyến đi / thành viên
+  }, [tripId, membersReload]);
 
   // preset.destinationId: mở sẵn với địa điểm đã chọn (từ nút "Thêm chi phí" của địa điểm)
   const openExpenseDialog = (preset = {}) => {
@@ -965,6 +989,28 @@ const TripDetail = () => {
     setShowAllDests(false);
     setExpenseDialog({ step: 'form' });
   };
+
+  // Sửa khoản chi: điền sẵn form từ khoản chi hiện có
+  const openEditExpense = (exp) => {
+    const splitIds = (exp.splits || []).map(s => s.userId);
+    const isSplit = splitIds.length > 1 || (splitIds.length === 1 && splitIds[0] !== exp.payerId);
+    setExpenseForm({
+      ...EMPTY_EXPENSE_FORM,
+      amount: String(Math.round(Number(exp.amount) || 0)),
+      destinationId: exp.tripDestinationId || null,
+      category: exp.category || null,
+      description: exp.description || '',
+      payerId: exp.payerId,
+      splitMode: isSplit ? 'equal' : 'none',
+      splitUserIds: isSplit ? splitIds : expenseData.members.map(m => m.userId),
+      date: exp.expenseDate ? String(exp.expenseDate).slice(0, 10) : '',
+    });
+    setExpenseError('');
+    setShowAllDests(false);
+    setExpenseDialog({ step: 'form', editingId: exp.id });
+  };
+  // Người trả tiền hoặc chủ chuyến đi mới sửa / xóa được khoản chi (khớp kiểm tra ở backend)
+  const canManageExpense = (exp) => canEdit && (myRole === 'OWNER' || exp.payerId === expenseData.currentUserId);
 
   const closeExpenseDialog = () => { if (!isSavingExpense) setExpenseDialog(null); };
   const updateExpenseForm = (patch) => setExpenseForm(f => ({ ...f, ...patch }));
@@ -996,13 +1042,20 @@ const TripDetail = () => {
       setIsSavingExpense(true);
       setExpenseError('');
       const token = localStorage.getItem('token');
-      await axios.post(`${API_BASE_URL}/api/trips/${tripId}/expenses`, payload, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
+      const editingId = expenseDialog?.editingId;
+      if (editingId) {
+        await axios.put(`${API_BASE_URL}/api/trips/${tripId}/expenses/${editingId}`, payload, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+      } else {
+        await axios.post(`${API_BASE_URL}/api/trips/${tripId}/expenses`, payload, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+      }
       await fetchExpenses();
       setExpenseDialog(null);
     } catch (e) {
-      setExpenseError(getApiError(e, 'Không lưu được khoản chi. Vui lòng thử lại!'));
+      setExpenseError(getApiError(e, 'Không lưu được khoản chi. Vui lòng thử lại'));
     } finally {
       setIsSavingExpense(false);
     }
@@ -1021,7 +1074,7 @@ const TripDetail = () => {
       });
       await fetchExpenses();
     } catch (e) {
-      toast.error(getApiError(e, 'Không xóa được khoản chi. Vui lòng thử lại!'));
+      toast.error(getApiError(e, 'Không xóa được khoản chi. Vui lòng thử lại'));
     }
   };
 
@@ -1051,7 +1104,7 @@ const TripDetail = () => {
       setTrip(prev => ({ ...prev, totalBudget: amount }));
       setBudgetDialogOpen(false);
     } catch (e) {
-      toast.error(getApiError(e, 'Không lưu được ngân sách. Vui lòng thử lại!'));
+      toast.error(getApiError(e, 'Không lưu được ngân sách. Vui lòng thử lại'));
     } finally {
       setIsSavingBudget(false);
     }
@@ -1097,7 +1150,7 @@ const TripDetail = () => {
       setInfoTab('reviews');
       setIsPanelOpen(true);
     } catch (e) {
-      setVisitError(getApiError(e, 'Không gửi được đánh giá. Vui lòng thử lại!'));
+      setVisitError(getApiError(e, 'Không gửi được đánh giá. Vui lòng thử lại'));
     } finally {
       setIsSubmittingVisit(false);
     }
@@ -1126,18 +1179,25 @@ const TripDetail = () => {
     setActiveTimePickerDestId(null);
   };
 
-  // LOGIC CUSTOM SECTIONS
-  const handleAddCustomSection = () => {
-    setCustomSections([...customSections, { id: Date.now(), title: '', isExpanded: true, places: [] }]);
+  // Thành viên (không phải chủ) tự rời chuyến đi
+  const handleLeaveTrip = async () => {
+    const ok = await confirmDialog({
+      title: 'Rời chuyến đi?',
+      message: `Bạn sẽ không còn xem hay chỉnh sửa "${trip?.title || 'chuyến đi'}". Muốn quay lại cần chủ chuyến đi mời lại.`,
+      tone: 'danger', confirmText: 'Rời chuyến đi',
+    });
+    if (!ok) return;
+    try {
+      await axios.post(`${API_BASE_URL}/api/trips/${tripId}/leave`, null, { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } });
+      toast.success('Bạn đã rời chuyến đi.');
+      setMembersDialogOpen(false);
+      navigate('/');
+    } catch (err) {
+      toast.error(getApiError(err, 'Không rời được chuyến đi. Vui lòng thử lại.'));
+    }
   };
-  const handleUpdateSectionTitle = (id, newTitle) => {
-    setCustomSections(customSections.map(sec => sec.id === id ? { ...sec, title: newTitle } : sec));
-  };
-  const handleDeleteSection = (id) => {
-    setCustomSections(customSections.filter(sec => sec.id !== id));
-    setActiveMenuId(null);
-  };
-  
+
+
   // LOGIC ĐÁNH GIÁ ĐỊA ĐIỂM
   const fetchReviews = async (locName) => {
     try {
@@ -1174,7 +1234,7 @@ const TripDetail = () => {
       setShowReviewForm(false); // chỉ đóng form khi gửi thành công, lỗi thì giữ nguyên nội dung đã nhập
       fetchReviews(activeDestination.placeName);
     } catch (e) {
-      toast.error(getApiError(e, "Lỗi kết nối đến máy chủ. Vui lòng thử lại!"));
+      toast.error(getApiError(e, "Lỗi kết nối đến máy chủ. Vui lòng thử lại"));
     } finally {
       setIsSubmittingReview(false);
     }
@@ -1212,6 +1272,8 @@ const TripDetail = () => {
   };
 
   const handleScrollToSection = (id) => {
+    setNavOpen(false);
+    setMobileView('list');
     setActiveSection(id);
     setActiveDestination(null);
     setFocusedDayId(id === 'itinerary' ? (trip?.tripDays?.[0]?.id ?? null) : null);
@@ -1230,6 +1292,8 @@ const TripDetail = () => {
   }, [tripReadyForHash]);
 
   const handleScrollToDay = (dayId) => {
+    setNavOpen(false);
+    setMobileView('list');
     setMapDayMode('auto'); // bấm ngày ở thanh bên: bản đồ lại đi theo ngày đang xem
     setActiveSection('itinerary');
     setFocusedDayId(dayId);
@@ -1335,6 +1399,7 @@ const TripDetail = () => {
   }, [routeDays, trip]);
 
   const openDirections = (patch = {}) => {
+    setMobileView('map');
     setIsPanelOpen(false);
     setDirections(prev => ({
       originId: null, destinationId: null, waypointIds: [], mode: 'two-wheeler',
@@ -1389,6 +1454,7 @@ const TripDetail = () => {
   // nếu không marker không được vẽ và thẻ xem nhanh không có chỗ hiện.
   // Khai báo sau routeDays/mapDayId để React Compiler giữ được các useMemo phía trên.
   const selectDestination = (dest, idx) => {
+    setMobileView('map');
     const destDayId = routeDays.find(d => d.stops.some(s => s.id === dest.id))?.id;
     if (!destDayId) {
       // Chưa có tọa độ nên không có marker: mở thẳng trang thông tin.
@@ -1572,11 +1638,22 @@ const TripDetail = () => {
   };
 
   return (
-    <div className="tp-site h-screen w-full flex !bg-slate-50 overflow-hidden">
-      
+    <div className="tp-site h-screen w-full flex !bg-slate-50 overflow-hidden max-lg:h-dvh max-lg:flex-col">
+      {/* 0. THANH TRÊN (màn hẹp): mở ngăn kéo các phần của chuyến đi */}
+      <div className="z-30 flex h-14 shrink-0 items-center gap-2 border-b border-slate-200 bg-white px-3 lg:hidden">
+        <button type="button" onClick={() => setNavOpen(true)} aria-label="Mở các phần của chuyến đi" aria-expanded={navOpen}
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-slate-700 hover:bg-slate-100">
+          <Menu className="h-5 w-5" />
+        </button>
+        <p className="min-w-0 flex-1 truncate text-sm font-bold text-slate-900">{trip.title}</p>
+      </div>
+      {navOpen && (
+        <button type="button" aria-label="Đóng" onClick={() => setNavOpen(false)} className="fixed inset-0 z-50 bg-black/40 lg:hidden" />
+      )}
+
       {/* 1. THANH BÊN */}
-      <aside className={`${isSidebarOpen ? 'w-64' : 'w-0'} flex-shrink-0 bg-white border-r border-slate-200 transition-all duration-300 ease-in-out relative z-20 overflow-hidden`}>
-        <div className="flex h-full w-64 flex-col">
+      <aside className={`${isSidebarOpen ? 'w-64' : 'w-0'} flex-shrink-0 bg-white border-r border-slate-200 transition-all duration-300 ease-in-out relative z-20 overflow-hidden max-lg:fixed max-lg:inset-y-0 max-lg:left-0 max-lg:z-[60] max-lg:w-72 ${navOpen ? 'max-lg:shadow-2xl' : 'max-lg:invisible max-lg:-translate-x-full'}`}>
+        <div className="flex h-full w-64 flex-col max-lg:w-72">
           <div className="border-b border-slate-100 px-4 pb-4 pt-4">
             <div className="mb-3 flex items-center justify-between">
               <Link to="/home" className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 transition-colors hover:text-slate-900">
@@ -1607,7 +1684,7 @@ const TripDetail = () => {
                 </button>
               </div>
               {isItineraryExpanded && (
-                <ol className="ml-[21px] mt-1 space-y-0.5 border-l border-slate-200 pl-2.5">
+                <ol className="ml-5 mt-1 space-y-0.5 border-l border-slate-200 pl-2.5">
                   {(trip.tripDays || []).length === 0 && <li className="px-3 py-1.5 text-xs text-slate-400">Chưa có ngày nào</li>}
                   {(trip.tripDays || []).map((day) => {
                     const isCurrent = activeSection === 'itinerary' && focusedDayId === day.id;
@@ -1671,7 +1748,7 @@ const TripDetail = () => {
       </aside>
 
       {/* 2. MAIN CONTENT */}
-      <div ref={scrollRef} className="flex-1 flex flex-col h-full bg-slate-50 relative overflow-y-auto scroll-smooth">
+      <div ref={scrollRef} className="flex-1 flex flex-col h-full bg-slate-50 relative overflow-y-auto scroll-smooth max-lg:min-h-0 max-lg:pb-20">
         
         {/* --- PHẦN 1: TỔNG QUAN --- */}
         <section id="section-overview" ref={(el) => { sectionRefs.current.overview = el; }} className="shrink-0 pb-12">
@@ -1692,15 +1769,26 @@ const TripDetail = () => {
             <div className="relative -mt-16 mx-auto max-w-4xl px-4 sm:px-8">
               <div className="tp-rise bg-white rounded-2xl shadow-xl p-6 sm:p-8 border border-slate-100 flex flex-col gap-5" style={{ animationDelay: '.15s' }}>
                 <div>
-                  <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight mb-4">{trip.title}</h1>
-                  <div className="flex items-center text-sm font-semibold text-slate-500 gap-2"><Calendar className="w-4 h-4 text-slate-400"/> {formatFullDate(trip.startDate)} — {trip.endDate ? formatFullDate(trip.endDate) : 'Chưa có ngày kết thúc'}</div>
+                  <div className="mb-4 flex items-start justify-between gap-3">
+                    <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">{trip.title}</h1>
+                    {canEdit && (
+                      <button
+                        type="button"
+                        onClick={() => setEditTripOpen(true)}
+                        className="mt-1 inline-flex shrink-0 items-center gap-1.5 rounded-full border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-600 transition-colors hover:bg-slate-50"
+                      >
+                        <Pencil className="h-3.5 w-3.5" /> Sửa
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex items-center text-sm font-semibold text-slate-500 gap-2"><Calendar className="w-4 h-4 shrink-0 text-slate-400"/> {formatFullDate(trip.startDate)} — {trip.endDate ? formatFullDate(trip.endDate) : 'Chưa có ngày kết thúc'}</div>
                 </div>
                 {/* Thành viên: tối đa 3 avatar + "+N". Chủ chuyến đi / người chỉnh sửa bấm vào để xem thành viên và lịch sử thao tác */}
                 <div className="flex flex-wrap items-center gap-3">
                   {isViewer && (
                     <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-500">Chỉ xem</span>
                   )}
-                  <TripMembersStack members={stackMembers} canOpen={canEdit} onOpen={() => setMembersDialogOpen(true)} />
+                  <TripMembersStack members={stackMembers} canOpen={Boolean(myRole)} onOpen={() => setMembersDialogOpen(true)} />
                   {myRole === 'OWNER' && (
                     <button
                       type="button"
@@ -1726,104 +1814,12 @@ const TripDetail = () => {
 
             <div className="mx-auto max-w-4xl px-4 sm:px-8 mt-12">
               
-              {/* === PHẦN 1: GHI CHÚ (NOTES) === */}
-              <div className="mb-10">
-                <div className="flex items-center justify-between mb-3 group cursor-pointer" onClick={() => setIsNoteExpanded(!isNoteExpanded)}>
-                  <h3 className="text-xl font-extrabold text-slate-900 flex items-center gap-2">
-                    <ChevronDownIcon isOpen={isNoteExpanded} /> Ghi chú
-                  </h3>
-                  <button className="p-1 rounded hover:bg-slate-100 opacity-0 group-hover:opacity-100 transition-opacity">
-                    <MoreHorizontal className="w-5 h-5 text-slate-400" />
-                  </button>
-                </div>
-                
-                {isNoteExpanded && (
-                  <div className="pl-6">
-                    <textarea 
-                      value={tripNote}
-                      onChange={(e) => setTripNote(e.target.value)}
-                      placeholder="Viết hoặc dán bất cứ điều gì ở đây: cách di chuyển, mẹo hay, lưu ý..."
-                      className="w-full bg-slate-100/50 hover:bg-slate-100 rounded-xl p-4 text-sm text-slate-700 outline-none border border-transparent focus:border-slate-300 focus:bg-white transition-all resize-none min-h-[100px]"
-                    />
-                  </div>
-                )}
-              </div>
+              {/* === GHI CHÚ: ghi chú chung + các mục (thu gọn được, tự lưu) === */}
+              <TripNotesPanel notes={tripNotes} canEdit={canEdit} />
 
-              <hr className="border-slate-100 mb-10" />
-
-              {/* === PHẦN 2: CÁC KHỐI CUSTOM SECTIONS === */}
-              {customSections.map((section) => (
-                <div key={section.id} className="mb-10">
-                  <div className="flex items-center justify-between mb-3 relative group">
-                    <div className="flex items-center gap-2 flex-1">
-                      <button 
-                        onClick={() => setCustomSections(customSections.map(s => s.id === section.id ? {...s, isExpanded: !s.isExpanded} : s))} 
-                        className="text-slate-400 hover:text-slate-700 transition-colors"
-                      >
-                        <ChevronDownIcon isOpen={section.isExpanded} />
-                      </button>
-                      <input 
-                        type="text"
-                        value={section.title}
-                        onChange={(e) => handleUpdateSectionTitle(section.id, e.target.value)}
-                        placeholder='Thêm tiêu đề (VD: "Nhà hàng cần thử")'
-                        className="text-xl font-extrabold text-slate-800 focus:text-slate-900 placeholder:text-slate-300 bg-transparent outline-none flex-1 border-b border-transparent focus:border-slate-300 transition-colors"
-                      />
-                    </div>
-                    
-                    {/* Nút 3 chấm mở Menu xóa (Tự động hiện khi hover vào vùng section) */}
-                    <div className="relative opacity-0 group-hover:opacity-100 transition-opacity">
-                      <button 
-                        onClick={() => setActiveMenuId(activeMenuId === section.id ? null : section.id)}
-                        className="p-1.5 rounded-md hover:bg-slate-100 text-slate-400 hover:text-slate-700 transition-colors"
-                      >
-                        <MoreHorizontal className="w-5 h-5" />
-                      </button>
-                      
-                      {activeMenuId === section.id && (
-                        <div className="absolute right-0 top-full mt-1 w-40 bg-white rounded-xl shadow-xl border border-slate-100 py-1.5 z-50 animate-fade-in overflow-hidden">
-                          <button 
-                            onClick={() => handleDeleteSection(section.id)}
-                            className="w-full text-left px-4 py-2.5 text-sm font-bold text-rose-600 hover:bg-rose-50 transition-colors"
-                          >
-                            Xóa danh sách này
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                  
-                  {section.isExpanded && (
-                    <div className="pl-7">
-                      {/* Ô thêm địa điểm (Đã bỏ 2 nút và đổi màu sáng hơn) */}
-                      <div className="flex items-center gap-3 bg-white hover:bg-slate-50 rounded-xl px-4 py-3 border border-slate-200 shadow-sm transition-all cursor-text focus-within:ring-2 focus-within:ring-cyan-500/20 focus-within:border-cyan-500">
-                        <MapPin className="w-5 h-5 text-slate-400" />
-                        <input 
-                          type="text" 
-                          placeholder="Thêm địa điểm vào danh sách..." 
-                          className="bg-transparent text-sm text-slate-800 outline-none flex-1 font-medium placeholder:font-normal placeholder:text-slate-400" 
-                        />
-                      </div>
-                    </div>
-                  )}
-                </div>
-              ))}
-
-              {/* === NÚT TẠO SECTION MỚI === */}
-              <div className="flex items-center gap-4 mb-12 group">
-                <hr className="flex-1 border-slate-200" />
-                <button 
-                  onClick={(e) => {
-                    e.preventDefault(); // Chống reload trang ngoài ý muốn
-                    handleAddCustomSection();
-                  }}
-                  className="flex items-center gap-2 px-5 py-2.5 rounded-full border border-slate-200 bg-white text-slate-500 shadow-sm hover:bg-slate-50 hover:border-slate-300 hover:text-slate-900 transition-all active:scale-95"
-                >
-                  <Plus className="w-4 h-4" />
-                  <span className="text-sm font-bold">Thêm tiêu đề mới</span>
-                </button>
-                <hr className="flex-1 border-slate-200" />
-              </div>
+              {(tripEnded || isParticipant) && (
+                <TripReviews tripId={trip.id} canReview={isParticipant && tripEnded} hint={reviewHint} />
+              )}
             </div>
           </div>
         </section>
@@ -1958,7 +1954,7 @@ const TripDetail = () => {
               <div className="py-14 text-center text-slate-400">
                 <Receipt className="w-12 h-12 mx-auto mb-3 text-slate-300" />
                 <p className="font-semibold">Chưa có khoản chi nào</p>
-                <p className="text-sm">Bấm "Thêm chi phí" để bắt đầu theo dõi chi tiêu của chuyến đi.</p>
+                <p className="text-sm">{canEdit ? 'Bấm "Thêm chi phí" để bắt đầu theo dõi chi tiêu của chuyến đi.' : 'Các khoản chi của chuyến đi sẽ hiện ở đây.'}</p>
               </div>
             ) : (
               sortedExpenses.map((exp) => {
@@ -1980,7 +1976,16 @@ const TripDetail = () => {
                       </p>
                     </div>
                     <p className="font-bold text-slate-900 shrink-0">{formatVND(exp.amount)}</p>
-                    {canEdit && (
+                    {canManageExpense(exp) && (
+                      <button
+                        onClick={() => openEditExpense(exp)}
+                        aria-label="Sửa khoản chi"
+                        className="shrink-0 h-8 w-8 rounded-full text-slate-300 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors"
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </button>
+                    )}
+                    {canManageExpense(exp) && (
                       <button
                         onClick={() => deleteExpense(exp)}
                         aria-label="Xóa khoản chi"
@@ -1999,7 +2004,10 @@ const TripDetail = () => {
 
       {/* ================= CỘT 3. BẢN ĐỒ VÀ PANEL CHI TIẾT ĐỊA ĐIỂM ================= */}
       <div
-          className={`hidden md:block relative z-0 h-full min-h-0 overflow-hidden border-l border-slate-200 flex-shrink-0 ${isResizingMap ? '' : 'transition-[width] duration-200'}`}        style={{ width: `${mapPanelWidth}px`, flex: `0 0 ${mapPanelWidth}px` }}
+          /* Màn hẹp: phủ kín dưới thanh trên, ẩn bằng visibility (không phải display) để Leaflet luôn đo đúng kích thước.
+             Màn rộng: cột phải, chừa tối thiểu 380px cho danh sách (256px thanh bên + 380px). */
+          className={`z-0 min-h-0 overflow-hidden border-slate-200 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:top-14 max-lg:z-30 ${mobileView === 'map' ? '' : 'max-lg:invisible'} lg:relative lg:h-full lg:w-[min(var(--map-w),calc(100vw-636px))] lg:shrink-0 lg:border-l ${isResizingMap ? '' : 'lg:transition-[width] lg:duration-200'}`}
+          style={{ '--map-w': `${mapPanelWidth}px` }}
       >
           <div
             role="separator"
@@ -2012,7 +2020,7 @@ const TripDetail = () => {
               setIsResizingMap(true);
             }}
             onDoubleClick={() => setMapPanelWidth(460)}
-            className="absolute -left-[6px] top-0 bottom-0 z-[1300] w-3 cursor-col-resize touch-none flex items-center justify-center group"
+            className="absolute -left-[6px] top-0 bottom-0 z-[1300] w-3 cursor-col-resize touch-none hidden lg:flex items-center justify-center group"
           >
             <span className="h-20 w-1 rounded-full bg-slate-300 group-hover:bg-[#FF5645] group-active:bg-[#FF5645] transition-colors shadow-sm" />
           </div>
@@ -2079,6 +2087,21 @@ const TripDetail = () => {
           unmappedDestinations={unmappedDestinations}
         />
       </div>
+
+      {/* Màn hẹp: chuyển giữa danh sách và bản đồ (ẩn khi đang xem thông tin một địa điểm) */}
+      {!(mobileView === 'map' && activeDestination && isPanelOpen) && (
+        <button
+          type="button"
+          onClick={() => setMobileView((v) => (v === 'map' ? 'list' : 'map'))}
+          className="fixed bottom-6 left-1/2 z-40 inline-flex h-11 -translate-x-1/2 items-center gap-2 rounded-full bg-slate-900 px-5 text-sm font-bold text-white shadow-lg lg:hidden"
+        >
+          {mobileView === 'map' ? <><ListTree className="h-4 w-4" /> Lịch trình</> : <><MapIcon className="h-4 w-4" /> Bản đồ</>}
+        </button>
+      )}
+
+      {editTripOpen && (
+        <EditTripDialog trip={trip} onClose={() => setEditTripOpen(false)} onSaved={fetchTripDetails} />
+      )}
 
       <ExpenseDialogs
         expenseDialog={expenseDialog}
@@ -2190,7 +2213,9 @@ const TripDetail = () => {
           members={stackMembers}
           myId={myId}
           isOwner={myRole === 'OWNER'}
+          canViewActivity={canEdit}
           onManage={() => { setMembersDialogOpen(false); setShareModalView('manage'); }}
+          onLeave={handleLeaveTrip}
           onClose={() => setMembersDialogOpen(false)}
         />
       )}

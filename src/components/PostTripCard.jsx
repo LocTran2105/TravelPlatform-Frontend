@@ -96,7 +96,7 @@ export default function PostTripCard({ post, currentUser, onPostUpdated }) {
 
   const startCopy = () => {
     if (!currentUser || !localStorage.getItem('token')) {
-      toast.info('Vui lòng đăng nhập để sao chép lịch trình!');
+      toast.info('Vui lòng đăng nhập để sao chép lịch trình');
       return;
     }
     setCopying(true);
@@ -135,7 +135,7 @@ export default function PostTripCard({ post, currentUser, onPostUpdated }) {
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2">
-            <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-[#FF5645]">
+            <p className="flex items-center gap-1.5 text-[11px] font-medium text-[#FF5645]">
               <Route className="h-3.5 w-3.5" /> Lịch trình
             </p>
             {copies > 0 && (
@@ -332,7 +332,7 @@ function CostSummary({ trip, itinerary }) {
 
       {general.length > 0 && (
         <div className="mt-3 border-t border-slate-100 pt-2">
-          <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Khoản chi chung</p>
+          <p className="text-[11px] font-medium text-slate-500">Khoản chi chung</p>
           <ul className="mt-1 space-y-1">
             {general.map((e, i) => (
               <li key={i} className="flex items-center justify-between gap-2 text-xs">

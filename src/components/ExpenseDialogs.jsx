@@ -24,7 +24,7 @@ const ExpenseDialogs = ({
           >
             {expenseDialog.step === 'item' && (
               <button
-                onClick={() => setExpenseDialog({ step: 'form' })}
+                onClick={() => setExpenseDialog((d) => ({ ...d, step: 'form' }))}
                 aria-label="Quay lại"
                 className="absolute top-4 left-4 h-8 w-8 rounded-full text-slate-600 flex items-center justify-center hover:bg-slate-100 transition-colors"
               >
@@ -41,7 +41,7 @@ const ExpenseDialogs = ({
 
             {expenseDialog.step === 'form' ? (
               <>
-                <h3 className="text-xl font-extrabold text-slate-900 text-center mb-6 px-8">Thêm chi phí</h3>
+                <h3 className="text-xl font-extrabold text-slate-900 text-center mb-6 px-8">{expenseDialog.editingId ? 'Sửa chi phí' : 'Thêm chi phí'}</h3>
 
                 {/* Số tiền */}
                 <label className="flex items-center gap-3 border border-slate-300 rounded-xl px-4 py-3 mb-3 focus-within:border-slate-500 transition-colors">
@@ -61,7 +61,7 @@ const ExpenseDialogs = ({
                 {/* Chọn mục */}
                 <button
                   type="button"
-                  onClick={() => setExpenseDialog({ step: 'item' })}
+                  onClick={() => setExpenseDialog((d) => ({ ...d, step: 'item' }))}
                   className="w-full flex items-center gap-3 border border-slate-300 rounded-xl px-4 py-3 mb-3 text-left hover:bg-slate-50 transition-colors"
                 >
                   {(() => {
@@ -183,7 +183,7 @@ const ExpenseDialogs = ({
                     {(showAllDests ? allDestinations : allDestinations.slice(0, 3)).map(d => (
                       <button
                         key={d.id}
-                        onClick={() => { updateExpenseForm({ destinationId: d.id }); setExpenseDialog({ step: 'form' }); }}
+                        onClick={() => { updateExpenseForm({ destinationId: d.id }); setExpenseDialog((d) => ({ ...d, step: 'form' })); }}
                         className="w-full flex items-center gap-3 py-2 px-1 text-left rounded-lg hover:bg-slate-50 transition-colors"
                       >
                         <span className="h-9 w-9 shrink-0 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center">
@@ -225,7 +225,7 @@ const ExpenseDialogs = ({
                   {EXPENSE_CATEGORIES.map(({ key, label, Icon }) => (
                     <button
                       key={key}
-                      onClick={() => { updateExpenseForm({ category: key }); setExpenseDialog({ step: 'form' }); }}
+                      onClick={() => { updateExpenseForm({ category: key }); setExpenseDialog((d) => ({ ...d, step: 'form' })); }}
                       className={`flex flex-col items-center justify-center gap-2 rounded-xl py-4 text-xs font-semibold transition-colors ${
                         expenseForm.category === key
                           ? 'bg-red-50 text-[#FF5645] ring-1 ring-[#FF5645]'

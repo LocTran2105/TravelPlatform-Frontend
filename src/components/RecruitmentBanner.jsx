@@ -43,7 +43,7 @@ export default function RecruitmentBanner({ className = '' }) {
   };
 
   return (
-    <div className={`relative overflow-hidden rounded-3xl border border-orange-200 bg-gradient-to-r from-orange-50 via-white to-amber-50 p-5 shadow-sm ${className}`}>
+    <div className={`relative overflow-hidden rounded-3xl border border-orange-200 bg-orange-50 p-5 ${className}`}>
       <button
         type="button"
         onClick={dismiss}
@@ -53,11 +53,11 @@ export default function RecruitmentBanner({ className = '' }) {
         <X className="h-4 w-4" />
       </button>
       <div className="flex flex-col gap-4 pr-8 sm:flex-row sm:items-center">
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#FF5645] to-[#FFA53B] text-white shadow">
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#ff7a45] text-[#1b1210]">
           <Megaphone className="h-6 w-6" />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-xs font-bold uppercase tracking-wide text-[#E04B3B]">Đang tuyển kiểm duyệt viên</p>
+          <p className="text-xs font-medium text-[#E04B3B]">Đang tuyển kiểm duyệt viên</p>
           <p className="truncate text-lg font-bold text-slate-900" title={item.title}>{item.title}</p>
           {item.summary && <p className="line-clamp-2 text-sm text-slate-600">{item.summary}</p>}
           {item.deadline && (

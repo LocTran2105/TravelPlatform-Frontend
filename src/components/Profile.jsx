@@ -1,7 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import { User, Lock, Mail, MailCheck, Phone, Camera, CheckCircle2, AlertCircle, AtSign, RotateCcw, ArrowLeft } from 'lucide-react';
+import { User, Lock, Mail, MailCheck, Phone, Camera, CheckCircle2, AlertCircle, AtSign, RotateCcw, ArrowLeft, Loader2 } from 'lucide-react';
 import { API_BASE_URL } from '../config/api';
 import useCountdown from '../hooks/useCountdown';
 import OtpInput from './OtpInput';
@@ -107,7 +107,7 @@ const Profile = () => {
       localStorage.setItem('user', JSON.stringify(updatedUser));
       setUser(updatedUser);
       setFormData((prev) => ({ ...prev, username }));
-      setMessage({ type: 'success', text: 'Cập nhật thông tin thành công!' });
+      setMessage({ type: 'success', text: 'Cập nhật thông tin thành công' });
     } catch (error) {
       setMessage({ type: 'error', text: error.response?.data || 'Có lỗi xảy ra khi cập nhật.' });
     } finally {
@@ -131,7 +131,7 @@ const Profile = () => {
       return;
     }
     if (passwordData.newPassword !== passwordData.confirmPassword) {
-      setMessage({ type: 'error', text: 'Mật khẩu xác nhận không khớp!' });
+      setMessage({ type: 'error', text: 'Mật khẩu xác nhận không khớp' });
       return;
     }
 
@@ -177,6 +177,51 @@ const Profile = () => {
       setPasswordCode('');
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  // ---------------- Ảnh đại diện ----------------
+  const avatarInputRef = useRef(null);
+  const [avatarBusy, setAvatarBusy] = useState(false);
+
+  const saveAvatar = (avatar) => {
+    const merged = { ...user, avatar: avatar || null };
+    setUser(merged);
+    localStorage.setItem('user', JSON.stringify(merged));
+  };
+
+  const handleAvatarFile = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) { setMessage({ type: 'error', text: 'Vui lòng chọn một tệp ảnh.' }); return; }
+    if (file.size > 5 * 1024 * 1024) { setMessage({ type: 'error', text: 'Ảnh đại diện tối đa 5MB.' }); return; }
+    setAvatarBusy(true);
+    setMessage({ type: '', text: '' });
+    try {
+      const form = new FormData();
+      form.append('file', file);
+      const { data } = await axios.post(`${API_BASE_URL}/api/users/avatar`, form, { headers: authHeaders() });
+      saveAvatar(data?.avatar);
+      setMessage({ type: 'success', text: 'Đã cập nhật ảnh đại diện.' });
+    } catch (error) {
+      setMessage({ type: 'error', text: errorText(error, 'Không tải được ảnh lên. Vui lòng thử lại.') });
+    } finally {
+      setAvatarBusy(false);
+    }
+  };
+
+  const removeAvatar = async () => {
+    setAvatarBusy(true);
+    setMessage({ type: '', text: '' });
+    try {
+      await axios.delete(`${API_BASE_URL}/api/users/avatar`, { headers: authHeaders() });
+      saveAvatar(null);
+      setMessage({ type: 'success', text: 'Đã gỡ ảnh đại diện.' });
+    } catch (error) {
+      setMessage({ type: 'error', text: errorText(error, 'Không gỡ được ảnh đại diện.') });
+    } finally {
+      setAvatarBusy(false);
     }
   };
 
@@ -257,14 +302,33 @@ const Profile = () => {
               <form onSubmit={handleUpdateInfo} className="max-w-md space-y-5">
                 <div className="mb-8 flex items-center gap-5">
                   <div className="relative flex h-20 w-20 items-center justify-center rounded-full bg-orange-100 text-2xl font-bold text-[#c43d2f]">
-                    {user.fullName?.charAt(0).toUpperCase()}
-                    <button type="button" className="absolute bottom-0 right-0 rounded-full border-2 border-white bg-slate-100 p-1.5 text-slate-600 hover:bg-slate-200">
+                    {user.avatar
+                      ? <img src={user.avatar} alt="Ảnh đại diện" className="h-20 w-20 rounded-full object-cover" />
+                      : user.fullName?.charAt(0).toUpperCase()}
+                    {avatarBusy && (
+                      <span className="absolute inset-0 flex items-center justify-center rounded-full bg-white/70">
+                        <Loader2 className="h-6 w-6 animate-spin text-slate-500" />
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => avatarInputRef.current?.click()}
+                      disabled={avatarBusy}
+                      aria-label="Đổi ảnh đại diện"
+                      className="absolute bottom-0 right-0 rounded-full border-2 border-white bg-slate-100 p-1.5 text-slate-600 hover:bg-slate-200 disabled:opacity-60"
+                    >
                       <Camera className="h-3.5 w-3.5" />
                     </button>
+                    <input ref={avatarInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/heic" className="hidden" onChange={handleAvatarFile} />
                   </div>
                   <div>
                     <h3 className="text-lg font-bold text-slate-900">{user.fullName}</h3>
                     <p className="text-sm text-slate-500">{user.role === 'ROLE_TRAVELLER' ? 'Khách du lịch' : 'Quản trị viên'}</p>
+                    {user.avatar && (
+                      <button type="button" onClick={removeAvatar} disabled={avatarBusy} className="mt-1 text-xs font-semibold text-slate-500 underline hover:text-rose-600 disabled:opacity-60">
+                        Gỡ ảnh đại diện
+                      </button>
+                    )}
                   </div>
                 </div>
 

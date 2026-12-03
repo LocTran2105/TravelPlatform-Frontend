@@ -30,7 +30,7 @@ const ResetPassword = () => {
       return;
     }
     if (password !== confirmPassword) {
-      setMessage({ type: 'error', text: 'Mật khẩu xác nhận không khớp!' });
+      setMessage({ type: 'error', text: 'Mật khẩu xác nhận không khớp' });
       return;
     }
 

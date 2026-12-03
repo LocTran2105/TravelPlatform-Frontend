@@ -3,9 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { AnimatePresence, motion } from 'motion/react';
 import {
-  Camera, MapPin, Send,
-  Heart, MessageCircle, Share2, X, MoreHorizontal, Pencil, Trash2, Flag,
-  ChevronLeft, ChevronRight, Play, Route, Unlink
+  Camera, MapPin, Send, Heart, MessageCircle, Share2, X, MoreHorizontal, Pencil, Trash2, Flag, ChevronLeft, ChevronRight, Play, Route, Unlink, Globe2, Users, Handshake, Lock, Compass, Clock,
 } from 'lucide-react';
 import FollowButton from './FollowButton';
 import SiteHeader from './site/SiteHeader';
@@ -29,10 +27,10 @@ const API = `${API_BASE_URL}/api`;
 // ---------------------------------------------------------------------------
 
 const VISIBILITY_OPTIONS = [
-  { value: 'PUBLIC', icon: '🌎', label: 'Công khai' },
-  { value: 'FOLLOWERS', icon: '👥', label: 'Người theo dõi' },
-  { value: 'FRIENDS', icon: '🤝', label: 'Bạn bè' },
-  { value: 'PRIVATE', icon: '🔒', label: 'Chỉ mình tôi' },
+  { value: 'PUBLIC', Icon: Globe2, label: 'Công khai' },
+  { value: 'FOLLOWERS', Icon: Users, label: 'Người theo dõi' },
+  { value: 'FRIENDS', Icon: Handshake, label: 'Bạn bè' },
+  { value: 'PRIVATE', Icon: Lock, label: 'Chỉ mình tôi' },
 ];
 
 const getVisibility = (value) =>
@@ -45,8 +43,8 @@ const PAGE_SIZE = 10;
 
 // Hai kiểu bảng tin: xếp hạng theo điểm (backend: sort=ranked) hoặc mới nhất.
 const FEED_SORTS = [
-  { value: 'ranked', icon: '✨', label: 'Dành cho bạn' },
-  { value: 'latest', icon: '🕒', label: 'Mới nhất' },
+  { value: 'ranked', Icon: Compass, label: 'Dành cho bạn' },
+  { value: 'latest', Icon: Clock, label: 'Mới nhất' },
 ];
 
 const readStoredSort = () => {
@@ -404,7 +402,7 @@ const EditPostModal = ({ post, onClose, onSaved }) => {
             className="mt-1.5 w-full cursor-pointer rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-semibold text-slate-700 outline-none focus:border-[#FF5645]"
           >
             {VISIBILITY_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>{o.icon} {o.label}</option>
+              <option key={o.value} value={o.value}>{o.label}</option>
             ))}
           </select>
         </label>
@@ -472,7 +470,7 @@ const HeartBurst = ({ liked }) => {
 
 /** Chia sẻ bài viết: dùng bảng chia sẻ của thiết bị nếu có, không thì sao chép liên kết. */
 const sharePost = async (post) => {
-  const url = `${window.location.origin}/community`;
+  const url = `${window.location.origin}/posts/${post.id}`;
   const text = post.caption ? `${post.authorName}: ${post.caption.slice(0, 120)}` : `Bài viết của ${post.authorName} trên TravelPlatform`;
   try {
     if (navigator.share) { await navigator.share({ title: 'TravelPlatform', text, url }); return; }
@@ -511,7 +509,7 @@ const TripPicker = ({ containerRef, trips, loading, error, selectedId, onSelect,
 
   return (
     <div className="absolute left-0 top-full z-50 mt-2 w-80 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-      <p className="border-b border-slate-100 px-4 py-2.5 text-xs font-bold uppercase tracking-wide text-slate-500">Chọn lịch trình của bạn</p>
+      <p className="border-b border-slate-100 px-4 py-2.5 text-xs font-medium text-slate-500">Chọn lịch trình của bạn</p>
       <div className="max-h-72 overflow-y-auto">
         {loading && (
           <div className="flex justify-center py-5">
@@ -900,7 +898,7 @@ const Community = () => {
     if (!caption.trim() && attachments.length === 0 && !attachedTrip) return;
 
     if (!getToken()) {
-      toast.info('Vui lòng đăng nhập để đăng bài!');
+      toast.info('Vui lòng đăng nhập để đăng bài');
       return;
     }
 
@@ -943,7 +941,7 @@ const Community = () => {
 
   const handleToggleLike = async (postId, currentIsLiked) => {
     if (!getToken()) {
-      toast.info('Vui lòng đăng nhập để thao tác!');
+      toast.info('Vui lòng đăng nhập để thao tác');
       return;
     }
     if (likeInFlight.current.has(postId)) return;
@@ -988,7 +986,7 @@ const Community = () => {
   // Nhấp đúp vào ảnh: hiện tim to; chưa thích thì thích (đã thích rồi chỉ hiện hiệu ứng)
   const handleDoubleClickLike = (postId, currentIsLiked) => {
     if (!getToken()) {
-      toast.info('Vui lòng đăng nhập để thao tác!');
+      toast.info('Vui lòng đăng nhập để thao tác');
       return;
     }
     setHeartAnimations((prev) => ({ ...prev, [postId]: true }));
@@ -1160,7 +1158,7 @@ const Community = () => {
 
               {/* Thanh công cụ (chỉ MỘT khối, trước đây bị lặp 2 lần) */}
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
@@ -1266,7 +1264,7 @@ const Community = () => {
                     className="cursor-pointer rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-xs font-bold text-slate-600 outline-none transition-colors hover:bg-slate-200"
                   >
                     {VISIBILITY_OPTIONS.map((o) => (
-                      <option key={o.value} value={o.value}>{o.icon} {o.label}</option>
+                      <option key={o.value} value={o.value}>{o.label}</option>
                     ))}
                   </select>
 
@@ -1297,7 +1295,7 @@ const Community = () => {
               {feedSort === tab.value && (
                 <motion.span layoutId="tp-feed-tab" className="tp-feed-tab-pill" transition={{ type: 'spring', stiffness: 420, damping: 34 }} />
               )}
-              {tab.icon} {tab.label}
+              <tab.Icon className="h-4 w-4" /> {tab.label}
             </button>
           ))}
         </div>
@@ -1352,11 +1350,11 @@ const Community = () => {
                           {post.authorName}
                         </Link>
                         <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
-                          <span className="font-semibold">@{post.authorUsername}</span>
-                          <span>•</span>
+                          <span className="font-semibold max-sm:hidden">@{post.authorUsername}</span>
+                          <span className="max-sm:hidden">•</span>
                           <span>{formatDate(post.createdAt)}</span>
                           <span>•</span>
-                          <span title={`Quyền xem: ${vis.label}`}>{vis.icon} {vis.label}</span>
+                          <span title={`Quyền xem: ${vis.label}`} className="inline-flex items-center gap-1"><vis.Icon className="h-3.5 w-3.5" /> {vis.label}</span>
                         </p>
                       </div>
                     </div>
@@ -1365,7 +1363,7 @@ const Community = () => {
                       {/* Badge quan hệ: dùng chính FollowButton như trang cá nhân
                           (Theo dõi / Theo dõi lại / Đang theo dõi / Bạn bè) */}
                       {user && !own && (
-                        <div className="w-32 [&_button]:!w-full [&_button]:!px-3 [&_button]:!py-1.5 [&_button]:!text-xs">
+                        <div className="w-32 max-sm:w-24 max-sm:[&_button]:!min-w-0 [&_button]:!w-full [&_button]:!px-3 [&_button]:!py-1.5 [&_button]:!text-xs">
                           <FollowButton
                             key={`${post.authorUsername}-${post.followedByMe}-${post.followingMe}`}
                             targetUsername={post.authorUsername}

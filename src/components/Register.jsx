@@ -53,12 +53,12 @@ const Register = () => {
       return;
     }
     if (formData.password !== formData.confirmPassword) {
-      setErrorMessage('Mật khẩu xác nhận không khớp!');
+      setErrorMessage('Mật khẩu xác nhận không khớp');
       return;
     }
 
     if (formData.phoneNumber.length < 10) {
-      setErrorMessage('Số điện thoại không hợp lệ!');
+      setErrorMessage('Số điện thoại không hợp lệ');
       return;
     }
 
@@ -90,7 +90,7 @@ const Register = () => {
       if (error.response) {
         const data = error.response.data;
         setErrorMessage(
-          (typeof data === 'string' ? data.replace(/^Lỗi:\s*/, '') : data?.message) || 'Đăng ký thất bại. Vui lòng thử lại!',
+          (typeof data === 'string' ? data.replace(/^Lỗi:\s*/, '') : data?.message) || 'Đăng ký thất bại. Vui lòng thử lại',
         );
       } else {
         setErrorMessage('Không thể kết nối đến máy chủ.');

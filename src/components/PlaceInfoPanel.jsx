@@ -295,7 +295,7 @@ const PlaceInfoPanel = ({
   const wikiText = placeInfo.extract && !(profile && WIKI_EMPTY_MESSAGES.has(placeInfo.extract)) ? placeInfo.extract : '';
 
   return (
-    <div className={`absolute top-4 left-4 bottom-4 w-[400px] bg-white rounded-3xl shadow-2xl z-[1000] border border-slate-100 flex flex-col overflow-hidden transition-transform duration-500 ease-in-out ${activeDestination && isPanelOpen ? 'translate-x-0 opacity-100 pointer-events-auto' : '-translate-x-[120%] opacity-0 pointer-events-none'}`}>
+    <div className={`absolute top-4 left-4 bottom-4 w-[400px] max-w-[calc(100%-2rem)] bg-white rounded-3xl shadow-2xl z-[1000] border border-slate-100 flex flex-col overflow-hidden transition-transform duration-500 ease-in-out ${activeDestination && isPanelOpen ? 'translate-x-0 opacity-100 pointer-events-auto' : '-translate-x-[120%] opacity-0 pointer-events-none'}`}>
       {activeDestination && (
         <>
           {/* Ảnh bìa Panel (Lấy động từ Tab Bài đăng) */}

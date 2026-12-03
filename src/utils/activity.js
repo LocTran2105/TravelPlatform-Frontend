@@ -67,6 +67,14 @@ export const describeActivity = (item) => {
       return `đã xóa khoản chi ${quote(label)}${detail ? ` (${formatMoney(detail)})` : ''}`;
     case 'BUDGET_CHANGED':
       return `đã đặt ngân sách chuyến đi là ${formatMoney(detail) || 'trống'}`;
+    case 'TRIP_INFO_CHANGED':
+      return `đã sửa ${detail || 'thông tin'} của chuyến đi`;
+    case 'TRIP_NOTES_CHANGED':
+      return 'đã cập nhật ghi chú của chuyến đi';
+    case 'EXPENSE_UPDATED':
+      return `đã sửa khoản chi ${quote(label)}${detail ? ` (${formatMoney(detail)})` : ''}`;
+    case 'MEMBER_LEFT':
+      return 'đã rời chuyến đi';
     case 'MEMBER_INVITED':
       return `đã mời ${label || 'một người'} làm ${roleName(detail)}`;
     case 'MEMBER_JOINED':

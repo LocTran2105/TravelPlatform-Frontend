@@ -26,6 +26,7 @@ const PlanTrip = lazy(() => import('./components/PlanTrip'));
 const TripDetail = lazy(() => import('./components/TripDetail'));
 const Community = lazy(() => import('./components/Community'));
 const PublicProfile = lazy(() => import('./components/PublicProfile'));
+const PostPage = lazy(() => import('./components/PostPage'));
 const InvitePage = lazy(() => import('./components/InvitePage'));
 const SharePage = lazy(() => import('./components/SharePage'));
 const Notifications = lazy(() => import('./pages/Notifications'));
@@ -107,6 +108,7 @@ function App() {
         {/* Mở link chia sẻ chuyến đi (nút Share) */}
         <Route path="/share/:token" element={<SharePage />} />
         <Route path="/community" element={<Community />} />
+        <Route path="/posts/:postId" element={<PostPage />} />
 
         {/* Thông báo (trang tự chuyển về /login nếu chưa đăng nhập) */}
         <Route path="/notifications" element={<Notifications />} />

@@ -86,7 +86,7 @@ export default function MediaGallery({ media, showHeart = false, onDoubleClick }
       {/* Tim to ở giữa (chỉ hiện khi nhấp đúp) */}
       {showHeart && (
         <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-black/10">
-          <Heart className="h-24 w-24 animate-pulse fill-rose-500 text-rose-500 drop-shadow-2xl" />
+          <Heart className="h-24 w-24 fill-rose-500 text-rose-500" />
         </div>
       )}
     </div>

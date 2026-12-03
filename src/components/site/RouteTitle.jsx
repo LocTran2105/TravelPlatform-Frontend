@@ -9,6 +9,7 @@ const TITLES = [
   ['/trips/', 'Chuyến đi'],
   ['/plan', 'Lên kế hoạch'],
   ['/community', 'Cộng đồng'],
+  ['/posts', 'Bài viết'],
   ['/profile', 'Hồ sơ'],
   ['/settings', 'Cài đặt tài khoản'],
   ['/notifications', 'Thông báo'],

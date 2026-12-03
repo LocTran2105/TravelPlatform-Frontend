@@ -336,7 +336,7 @@ const PlanTrip = () => {
             </span>
             <div className="flex items-center mt-5 px-1">
               <div className="flex items-center flex-1">
-                <Calendar className="w-5 h-5 text-gray-400 mr-2.5" />
+                <Calendar className="w-5 h-5 shrink-0 text-gray-400 mr-2" />
                 <DatePicker
                   selected={startDate}
                   onChange={(date) => setStartDate(date)}
@@ -352,7 +352,7 @@ const PlanTrip = () => {
               </div>
               <div className="h-6 w-px bg-gray-200 mx-3"></div>
               <div className="flex items-center flex-1 pl-3">
-                <Calendar className="w-5 h-5 text-gray-400 mr-2.5" />
+                <Calendar className="w-5 h-5 shrink-0 text-gray-400 mr-2" />
                 <DatePicker
                   selected={endDate}
                   onChange={(date) => setEndDate(date)}
@@ -379,7 +379,7 @@ const PlanTrip = () => {
               step="100000"
               value={totalBudget}
               onChange={(e) => setTotalBudget(e.target.value)}
-              placeholder="Tổng ngân sách (không bắt buộc)"
+              placeholder="Không bắt buộc"
               aria-label="Tổng ngân sách"
               className="outline-none flex-1 text-gray-700 font-medium placeholder-gray-400 bg-transparent min-w-0"
             />

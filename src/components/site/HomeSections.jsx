@@ -115,7 +115,7 @@ function upcomingLine(trips) {
 export function HomeGreeting({ user, trips, loading, onExplore }) {
   const name = String(user?.fullName || '').trim();
   return (
-    <section className="overflow-hidden rounded-[1.75rem] border border-slate-200/70">
+    <section data-takeoff-zone className="overflow-hidden rounded-[1.75rem] border border-slate-200/70">
       <JourneyScene className="min-h-[300px]" labels={false}>
         <div className="tp-band-fog pointer-events-none absolute inset-0 z-[2]" />
         <div className="relative z-[5] flex min-h-[300px] max-w-xl flex-col justify-center p-6 sm:p-10">

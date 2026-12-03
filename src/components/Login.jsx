@@ -129,7 +129,7 @@ const Login = () => {
         if (serverMsg) {
           setErrorMessage(serverMsg);
         } else if (error.response.status === 401 || error.response.status === 400) {
-          setErrorMessage('Email hoặc mật khẩu không chính xác. Vui lòng thử lại!');
+          setErrorMessage('Email hoặc mật khẩu không chính xác. Vui lòng thử lại');
         } else {
           setErrorMessage(`Máy chủ phản hồi lỗi (${error.response.status}). Vui lòng thử lại sau.`);
         }
@@ -409,7 +409,7 @@ const Login = () => {
                 className="flex items-center gap-1 text-xs font-medium text-slate-500 transition-colors hover:text-[#E04B3B]"
                 title="Tự động điền tài khoản mẫu để trải nghiệm nhanh"
               >
-                <span>⚡ Điền mẫu demo</span>
+                <span>Điền mẫu demo</span>
               </button>
             </div>
 
@@ -479,7 +479,7 @@ const Login = () => {
                 <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
                   <CheckCircle2 className="h-7 w-7" />
                 </div>
-                <h4 className="text-base font-semibold text-slate-900">Đã gửi hướng dẫn!</h4>
+                <h4 className="text-base font-semibold text-slate-900">Đã gửi hướng dẫn</h4>
                 <p className="mx-auto mt-1 max-w-xs text-xs text-slate-500">
                   Nếu <strong className="text-slate-800">{forgotEmail}</strong> đã đăng ký tài khoản,
                   thư hướng dẫn khôi phục mật khẩu sẽ tới trong vài phút. Vui lòng kiểm tra

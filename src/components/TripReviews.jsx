@@ -3,7 +3,12 @@ import axios from 'axios';
 import { Star, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { API_BASE_URL } from '../config/api';
 
-const TripReviews = ({ tripId }) => {
+/**
+ * Đánh giá chuyến đi của các thành viên đã tham gia (sau khi chuyến đi kết thúc).
+ *   canReview : được gửi đánh giá (thành viên, không phải người chỉ xem, chuyến đã kết thúc)
+ *   hint      : lý do chưa đánh giá được (vd. "Bạn có thể đánh giá khi chuyến đi kết thúc")
+ */
+const TripReviews = ({ tripId, canReview = false, hint = '' }) => {
   const [reviews, setReviews] = useState([]);
   const [page, setPage] = useState(0);
   const [hasMore, setHasMore] = useState(true);
@@ -16,14 +21,14 @@ const TripReviews = ({ tripId }) => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [message, setMessage] = useState({ type: '', text: '' });
 
-  // Lấy thông tin user hiện tại để ẩn/hiện form
-  const currentUser = JSON.parse(localStorage.getItem('user') || 'null');
   const token = localStorage.getItem('token');
 
   const fetchReviews = async (pageNumber) => {
     setLoading(true);
     try {
-      const res = await axios.get(`${API_BASE_URL}/api/trips/${tripId}/reviews?page=${pageNumber}&size=5`);
+      const res = await axios.get(`${API_BASE_URL}/api/trips/${tripId}/reviews?page=${pageNumber}&size=5`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
       const { content, last } = res.data;
       
       if (pageNumber === 0) {
@@ -63,14 +68,15 @@ const TripReviews = ({ tripId }) => {
         { headers: { Authorization: `Bearer ${token}` } }
       );
 
-      setMessage({ type: 'success', text: 'Đã gửi đánh giá thành công!' });
+      setMessage({ type: 'success', text: 'Đã gửi đánh giá thành công' });
       setRating(0);
       setComment('');
       
       // Load lại trang đầu tiên để thấy review mới nhất
       fetchReviews(0);
     } catch (error) {
-      setMessage({ type: 'error', text: error.response?.data || 'Không thể gửi đánh giá.' });
+      const data = error.response?.data;
+      setMessage({ type: 'error', text: (typeof data === 'string' && data) || data?.message || 'Không thể gửi đánh giá.' });
     } finally {
       setIsSubmitting(false);
     }
@@ -88,10 +94,10 @@ const TripReviews = ({ tripId }) => {
 
   return (
     <div className="mt-10 border-t border-slate-100 pt-10">
-      <h3 className="text-xl font-extrabold text-slate-900 mb-6">Đánh giá từ cộng đồng</h3>
+      <h3 className="text-xl font-extrabold text-slate-900 mb-6">Đánh giá của thành viên</h3>
 
       {/* ================= FORM ĐÁNH GIÁ ================= */}
-      {currentUser ? (
+      {canReview ? (
         <form onSubmit={handleSubmit} className="mb-10 rounded-2xl border border-slate-200 bg-slate-50 p-6">
           <h4 className="font-semibold text-slate-800 mb-3">Trải nghiệm của bạn thế nào?</h4>
           
@@ -137,16 +143,16 @@ const TripReviews = ({ tripId }) => {
             </button>
           </div>
         </form>
-      ) : (
+      ) : hint ? (
         <div className="mb-10 rounded-2xl bg-slate-50 p-6 text-center text-sm text-slate-500 border border-slate-100">
-          Vui lòng <a href="/login" className="font-bold text-emerald-600 hover:underline">đăng nhập</a> để chia sẻ đánh giá của bạn.
+          {hint}
         </div>
-      )}
+      ) : null}
 
       {/* ================= DANH SÁCH ĐÁNH GIÁ ================= */}
       <div className="space-y-6">
         {reviews.length === 0 && !loading ? (
-          <p className="text-center text-sm text-slate-500 italic py-5">Chưa có đánh giá nào. Hãy là người đầu tiên!</p>
+          <p className="text-center text-sm text-slate-500 italic py-5">Chưa có đánh giá nào.</p>
         ) : (
           reviews.map((review) => (
             <div key={review.id} className="flex gap-4 border-b border-slate-100 pb-6 last:border-0">

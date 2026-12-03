@@ -103,7 +103,7 @@ export default function CoverImagePicker({ tripId, currentUrl, onChanged, onClos
         { headers: { Authorization: `Bearer ${token}` } });
       finish(res.data);
     } catch (e) {
-      setError(apiError(e, 'Không đổi được ảnh bìa. Vui lòng thử lại!'));
+      setError(apiError(e, 'Không đổi được ảnh bìa. Vui lòng thử lại'));
       setBusy(false);
     }
   };
@@ -121,7 +121,7 @@ export default function CoverImagePicker({ tripId, currentUrl, onChanged, onClos
       });
       finish(res.data);
     } catch (e) {
-      setError(apiError(e, 'Không tải được ảnh lên. Vui lòng thử lại!'));
+      setError(apiError(e, 'Không tải được ảnh lên. Vui lòng thử lại'));
       setBusy(false);
     }
   };
@@ -134,7 +134,7 @@ export default function CoverImagePicker({ tripId, currentUrl, onChanged, onClos
       const res = await axios.delete(`${API}/api/trips/${tripId}/cover`, { headers: { Authorization: `Bearer ${token}` } });
       finish(res.data);
     } catch (e) {
-      setError(apiError(e, 'Không gỡ được ảnh bìa. Vui lòng thử lại!'));
+      setError(apiError(e, 'Không gỡ được ảnh bìa. Vui lòng thử lại'));
       setBusy(false);
     }
   };

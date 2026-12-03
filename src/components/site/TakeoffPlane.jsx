@@ -28,7 +28,20 @@ function RedPlane() {
 
 export default function TakeoffPlane({ onDone }) {
   const reduce = useReducedMotion();
-  const [size] = useState(() => ({ w: window.innerWidth, h: window.innerHeight }));
+  // Vùng bay = khung banner (data-takeoff-zone), đo sau khi trang vẽ xong; không có hoặc màn hẹp thì không bay
+  const [zone, setZone] = useState(null);
+  const [measured, setMeasured] = useState(false);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      const el = window.innerWidth >= 1024 ? document.querySelector('[data-takeoff-zone]') : null;
+      if (el) {
+        const r = el.getBoundingClientRect();
+        setZone({ left: r.left + window.scrollX, top: r.top + window.scrollY, w: r.width, h: r.height });
+      }
+      setMeasured(true);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
   const [phase, setPhase] = useState('flying'); // flying | leaving | done
   // Giữ onDone mới nhất mà không khởi động lại hẹn giờ mỗi lần trang cha vẽ lại
   const doneRef = useRef(onDone);
@@ -41,16 +54,21 @@ export default function TakeoffPlane({ onDone }) {
     return () => { clearTimeout(leave); clearTimeout(done); };
   }, [reduce]);
 
-  if (reduce || phase === 'done') return null;
-  const { w, h } = size;
-  const end = { x: w * 0.5, y: h * 0.24 };
-  // Cất cánh ở góc dưới trái, vòng sang phải rồi ngoặt lên trái, sau đó lượn sang giữa nửa trên
-  const d = `M -60 ${h + 40}
-    C ${w * 0.2} ${h * 0.98}, ${w * 0.34} ${h * 0.66}, ${w * 0.25} ${h * 0.5}
-    S ${w * 0.17} ${h * 0.18}, ${end.x} ${end.y}`;
+  // Không có chỗ bay (màn hẹp / trang không có banner): báo xong luôn
+  useEffect(() => { if (measured && !zone) doneRef.current?.(); }, [measured, zone]);
+
+  if (reduce || phase === 'done' || !zone) return null;
+  const { w, h } = zone;
+  // Khối chữ chiếm khoảng 600px bên trái: máy bay chỉ lượn ở phần bản đồ bên phải
+  const x0 = Math.max(w * 0.5, 640);
+  const end = { x: w * 0.86, y: h * 0.28 };
+  const d = `M ${x0} ${h + 40}
+    C ${x0 + (end.x - x0) * 0.2} ${h * 0.8}, ${x0 + (end.x - x0) * 0.75} ${h * 0.8}, ${x0 + (end.x - x0) * 0.6} ${h * 0.5}
+    S ${end.x - 40} ${h * 0.22}, ${end.x} ${end.y}`;
 
   return (
-    <div className="tp-takeoff" data-phase={phase} aria-hidden="true">
+    <div className="tp-takeoff" data-phase={phase} aria-hidden="true"
+      style={{ position: 'absolute', left: zone.left, top: zone.top, width: w, height: h, overflow: 'hidden', borderRadius: 28 }}>
       <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`}>
         <defs>
           <linearGradient id="tp-takeoff-trail" gradientUnits="userSpaceOnUse" x1="0" y1={h} x2={end.x} y2={end.y}>

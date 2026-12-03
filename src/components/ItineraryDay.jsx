@@ -59,11 +59,11 @@ const ItineraryDay = ({
     <div data-day-id={day.id} ref={dayRef} {...getDayDropProps(day)} style={{ '--day': dayColor }}
       data-focused={dropDayId !== day.id && focusedDayId === day.id}
       className={`tp-day-card bg-white border rounded-3xl p-6 shadow-sm transition-all duration-300 ${dropDayId === day.id ? 'border-indigo-400 ring-4 ring-indigo-100 bg-indigo-50/30' : 'border-slate-200'}`}>
-      <h3 className="font-bold text-slate-800 text-lg flex items-center gap-3 mb-6"><span className="tp-day-badge">Ngày {day.dayNumber}</span><span className="text-slate-500">{formatFullDate(day.dayDate)}</span>
+      <h3 className="font-bold text-slate-800 text-lg flex flex-wrap items-center gap-3 mb-6"><span className="tp-day-badge shrink-0 whitespace-nowrap">Ngày {day.dayNumber}</span><span className="text-slate-500">{formatFullDate(day.dayDate)}</span>
         {dropDayId === day.id && <span className="ml-auto text-xs font-bold text-indigo-600">Thả để thêm vào Ngày {day.dayNumber}</span>}
         {droppingDayId === day.id && <span className="ml-auto text-xs font-bold text-slate-500">Đang thêm địa điểm…</span>}
         {dropDayId !== day.id && droppingDayId !== day.id && dayHasStops(day.id) && (
-          <span className="ml-auto flex items-center gap-2">
+          <span className="ml-auto flex shrink-0 items-center gap-2 whitespace-nowrap">
             {openOptimize && (day.destinations || []).length >= 2 && (
               <button
                 type="button"

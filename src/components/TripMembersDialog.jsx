@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import axios from 'axios';
-import { X, Loader2, AlertCircle, UserPlus, Clock } from 'lucide-react';
+import { X, Loader2, AlertCircle, UserPlus, Clock, LogOut } from 'lucide-react';
 import { actorLabel, describeActivity, dayKey, fullTime, timeAgo } from '../utils/activity';
 import { API_BASE_URL } from '../config/api';
 
@@ -36,7 +36,7 @@ const Avatar = ({ src, name, size = 'h-9 w-9' }) =>
  *   onManage  : mở modal mời / quản lý bạn đồng hành
  *   onClose   : đóng
  */
-const TripMembersDialog = ({ trip, members, myId, isOwner, onManage, onClose }) => {
+const TripMembersDialog = ({ trip, members, myId, isOwner, canViewActivity = true, onManage, onLeave, onClose }) => {
   const [tab, setTab] = useState('members'); // members | activity
   const [activity, setActivity] = useState({ items: [], nextBefore: null, loaded: false, now: 0 });
   const [loading, setLoading] = useState(false);
@@ -133,14 +133,18 @@ const TripMembersDialog = ({ trip, members, myId, isOwner, onManage, onClose }) 
         </h2>
         <p className="mt-1 line-clamp-1 px-8 text-center text-xs text-slate-400">{trip.title}</p>
 
-        <div className="mt-4 grid grid-cols-2 rounded-xl bg-slate-100 p-1" role="tablist">
-          <button type="button" role="tab" aria-selected={tab === 'members'} onClick={() => setTab('members')} className={tabClass(tab === 'members')}>
-            Thành viên ({members.length})
-          </button>
-          <button type="button" role="tab" aria-selected={tab === 'activity'} onClick={openActivity} className={tabClass(tab === 'activity')}>
-            Hoạt động
-          </button>
-        </div>
+        {canViewActivity ? (
+          <div className="mt-4 grid grid-cols-2 rounded-xl bg-slate-100 p-1" role="tablist">
+            <button type="button" role="tab" aria-selected={tab === 'members'} onClick={() => setTab('members')} className={tabClass(tab === 'members')}>
+              Thành viên ({members.length})
+            </button>
+            <button type="button" role="tab" aria-selected={tab === 'activity'} onClick={openActivity} className={tabClass(tab === 'activity')}>
+              Hoạt động
+            </button>
+          </div>
+        ) : (
+          <p className="mt-4 text-center text-sm font-bold text-slate-600">{members.length} thành viên</p>
+        )}
 
         <div className="mt-3 min-h-0 flex-1 overflow-y-auto">
           {tab === 'members' ? (
@@ -225,6 +229,17 @@ const TripMembersDialog = ({ trip, members, myId, isOwner, onManage, onClose }) 
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 py-2.5 text-sm font-bold text-white transition-colors hover:bg-slate-800"
             >
               <UserPlus className="h-4 w-4" /> Mời &amp; quản lý thành viên
+            </button>
+          </div>
+        )}
+        {!isOwner && onLeave && tab === 'members' && (
+          <div className="mt-4 border-t border-slate-100 pt-4">
+            <button
+              type="button"
+              onClick={onLeave}
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-rose-200 py-2.5 text-sm font-bold text-rose-600 transition-colors hover:bg-rose-50"
+            >
+              <LogOut className="h-4 w-4" /> Rời chuyến đi
             </button>
           </div>
         )}

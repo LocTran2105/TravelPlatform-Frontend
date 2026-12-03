@@ -247,6 +247,7 @@ export default function PartnerBusiness() {
   function openEdit(item) {
     setEditingId(item.id);
     setEditingStatus(item.verificationStatus || 'DRAFT');
+    setOfflineAcknowledged(false);
     setForm(fromBusiness(item));
     setActiveTab('info');
     resetChildForms();
@@ -255,6 +256,22 @@ export default function PartnerBusiness() {
     setModalOpen(true);
     loadBusinessDetails(item.id);
   }
+
+  // Sửa một địa điểm đang hiển thị công khai sẽ đưa nó về bản nháp (ẩn khỏi du khách) cho tới khi Admin duyệt lại.
+  // Hỏi một lần cho mỗi lần mở hộp thoại chỉnh sửa.
+  const [offlineAcknowledged, setOfflineAcknowledged] = useState(false);
+  const confirmTakeOffline = async () => {
+    const current = businesses.find((b) => b.id === editingId);
+    const isLive = current && (current.publicationStatus === 'PUBLISHED' || current.verificationStatus === 'APPROVED');
+    if (!isLive || offlineAcknowledged) return true;
+    const ok = await confirmDialog({
+      title: 'Địa điểm sẽ tạm ẩn',
+      message: 'Địa điểm này đang hiển thị với du khách. Sau khi lưu thay đổi, địa điểm chuyển về bản nháp và tạm ẩn cho tới khi bạn gửi duyệt và Admin phê duyệt lại. Tiếp tục?',
+      confirmText: 'Vẫn lưu',
+    });
+    if (ok) setOfflineAcknowledged(true);
+    return ok;
+  };
 
   const changeField = (event) => {
     const { name, value } = event.target;
@@ -267,6 +284,7 @@ export default function PartnerBusiness() {
       setError('Địa điểm đang chờ Admin xét duyệt nên không thể chỉnh sửa.');
       return;
     }
+    if (editingId && !(await confirmTakeOffline())) return;
 
     setSaving(true);
     setError('');
@@ -360,6 +378,7 @@ export default function PartnerBusiness() {
       setDetailsError('Ảnh không được vượt quá 10 MB.');
       return;
     }
+    if (!(await confirmTakeOffline())) return;
 
     setChildSaving(true);
     setDetailsError('');
@@ -428,6 +447,7 @@ export default function PartnerBusiness() {
     if (!(await confirmDialog({
       title: 'Xóa ảnh này?', message: 'Ảnh sẽ bị xóa khỏi hồ sơ địa điểm.', tone: 'danger', icon: 'trash', confirmText: 'Xóa ảnh',
     }))) return;
+    if (!(await confirmTakeOffline())) return;
     setChildSaving(true);
     setDetailsError('');
     setChildNotice('');
@@ -447,6 +467,7 @@ export default function PartnerBusiness() {
   const saveHours = async (event) => {
     event.preventDefault();
     if (!editingId) return;
+    if (!(await confirmTakeOffline())) return;
     setChildSaving(true);
     setDetailsError('');
     setChildNotice('');
@@ -472,6 +493,7 @@ export default function PartnerBusiness() {
   const saveNote = async (event) => {
     event.preventDefault();
     if (!editingId) return;
+    if (!(await confirmTakeOffline())) return;
     setChildSaving(true);
     setDetailsError('');
     setChildNotice('');
@@ -513,6 +535,7 @@ export default function PartnerBusiness() {
     if (!(await confirmDialog({
       title: 'Ẩn ghi chú?', message: `Ghi chú "${note.title}" sẽ được ẩn.`, tone: 'warning', icon: 'hide', confirmText: 'Ẩn ghi chú',
     }))) return;
+    if (!(await confirmTakeOffline())) return;
     setChildSaving(true);
     setDetailsError('');
     setChildNotice('');

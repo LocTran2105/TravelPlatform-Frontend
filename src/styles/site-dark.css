@@ -246,7 +246,9 @@
   --color-taupe-950: #f4f7f5;
 }
 
-:root[data-site-theme="dark"] body { background-color: #0f1614; }
+:root[data-site-theme="dark"] body { background-color: #0f1614; color: #e8eeea; }
+/* Ô nhập / hộp thoại không ghi màu chữ riêng (kế thừa từ body) vẫn đọc được trên nền tối */
+:root[data-site-theme="dark"] :is(input, textarea)::placeholder { color: #66756f; opacity: 1; }
 
 /* Nền trắng -> mặt nền tối (chữ trắng giữ nguyên để nút màu, chữ trên ảnh vẫn đúng) */
 :root[data-site-theme="dark"] :is(.bg-white, .hover\:bg-white:hover, .focus\:bg-white:focus, .focus-within\:bg-white:focus-within) { background-color: var(--tp-surface); }
@@ -260,6 +262,8 @@
 :root[data-site-theme="dark"] .ring-white { --tw-ring-color: var(--tp-surface); }
 :root[data-site-theme="dark"] .from-white { --tw-gradient-from: var(--tp-surface); }
 :root[data-site-theme="dark"] .to-white { --tw-gradient-to: var(--tp-surface); }
+/* Vệt mờ ở mép thanh công cụ bản đồ (from-white via-white/90 to-transparent) */
+:root[data-site-theme="dark"] .via-white\/90 { --tw-gradient-via: rgb(23 32 29 / .9); --tw-gradient-via-stops: var(--tw-gradient-position), var(--tw-gradient-from) var(--tw-gradient-from-position), var(--tw-gradient-via) var(--tw-gradient-via-position), var(--tw-gradient-to) var(--tw-gradient-to-position); }
 :root[data-site-theme="dark"] .fill-white { fill: var(--tp-surface); }
 
 /* Nút/khối nền xám đậm có chữ trắng: giữ tối (biến của chúng đã bị đảo sang sáng) */

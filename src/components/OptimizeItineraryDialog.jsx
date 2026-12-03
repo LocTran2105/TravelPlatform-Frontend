@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import {
   AlertTriangle, ArrowRight, BedDouble, Bike, Car, CheckCircle2, Clock, Footprints, Map as MapIcon, Route,
-  Sparkles, Sunrise, Sunset, X, Wand2, CornerDownRight, GripHorizontal, Minus, Maximize2, Minimize2
+  Loader2, Sparkles, Sunrise, Sunset, X, Wand2, CornerDownRight, GripHorizontal, Minus, Maximize2, Minimize2
 } from 'lucide-react';
 import { API_BASE_URL } from '../config/api';
 import { toast } from '../utils/toast';
@@ -235,7 +235,7 @@ const OptimizeItineraryDialog = ({ tripId, dayIds, canEdit, onClose, onApplied, 
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
           {loading && (
             <div className="flex items-center justify-center gap-2 py-16 text-sm font-semibold text-slate-500">
-              <Sparkles className="h-4 w-4 animate-pulse text-[#FF5645]" /> Đang tính lộ trình tốt nhất…
+              <Loader2 className="h-4 w-4 animate-spin text-[#FF5645]" /> Đang tính lộ trình tốt nhất…
             </div>
           )}
           {!loading && error && (

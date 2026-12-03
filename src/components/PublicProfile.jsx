@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, useNavigate, Link, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import { Compass, Pencil, FileText } from 'lucide-react';
 import { motion } from 'motion/react';
@@ -20,6 +20,12 @@ const PublicProfile = () => {
   const [openPost, setOpenPost] = useState(null); // { id, owner }
   const { username } = useParams(); // URL có thể là /profile hoặc /profile/loctran
   const navigate = useNavigate();
+  // Link thông báo cũ dạng /profile/x?post=123: chuyển sang trang bài viết riêng
+  const [searchParams] = useSearchParams();
+  const legacyPostId = searchParams.get('post');
+  useEffect(() => {
+    if (legacyPostId && /^\d+$/.test(legacyPostId)) navigate(`/posts/${legacyPostId}`, { replace: true });
+  }, [legacyPostId, navigate]);
   
   const [currentUser, setCurrentUser] = useState(null); 
   const [profileUser, setProfileUser] = useState(null); 

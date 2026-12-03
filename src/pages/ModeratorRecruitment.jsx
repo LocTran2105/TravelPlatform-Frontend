@@ -35,7 +35,7 @@ function Cover({ recruitment, className }) {
   return recruitment.coverImageUrl
     ? <img src={recruitment.coverImageUrl} alt="" className={`object-cover ${className}`} />
     : (
-      <div className={`flex items-center justify-center bg-gradient-to-br from-[#FF5645] to-[#FFA53B] ${className}`}>
+      <div className={`flex items-center justify-center bg-[#ff7a45] ${className}`}>
         <ShieldCheck className="h-10 w-10 text-white/90" />
       </div>
     );

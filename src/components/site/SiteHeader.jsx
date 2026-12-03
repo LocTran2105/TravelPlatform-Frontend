@@ -58,7 +58,6 @@ export default function SiteHeader({ user: userProp, onLogout, search = true }) 
 
   return (
     <header className="tp-header" data-scrolled={scrolled}>
-      <div className="tp-header-wash" aria-hidden="true" />
       <div className="tp-header-inner mx-auto flex max-w-7xl items-center gap-4 px-4 py-3 sm:px-6 lg:px-8">
         <Link to="/" className="tp-logo flex flex-shrink-0 items-center gap-2.5" aria-label="TravelPlatform, về trang chủ">
           <span className="tp-logo-mark"><Compass className="h-5 w-5" aria-hidden="true" /></span>
