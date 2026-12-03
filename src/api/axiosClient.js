@@ -125,7 +125,7 @@ export function getApiError(
   }
 
   if (!error?.response) {
-    return `Không thể kết nối Backend. Hãy kiểm tra máy chủ tại ${API_BASE_URL}.`;
+    return 'Không kết nối được máy chủ. Hãy kiểm tra mạng rồi thử lại.';
   }
 
   return fallback;

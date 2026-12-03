@@ -41,3 +41,20 @@ export function getStoredUser() {
     return null;
   }
 }
+
+const USER_EVENT = 'stored-user-changed';
+
+/** Lưu người dùng đang đăng nhập và báo cho khung trang (thanh bên, menu tài khoản) vẽ lại. */
+export function storeUser(user) {
+  localStorage.setItem('user', JSON.stringify(user));
+  window.dispatchEvent(new Event(USER_EVENT));
+}
+
+export function subscribeStoredUser(listener) {
+  window.addEventListener(USER_EVENT, listener);
+  window.addEventListener('storage', listener);
+  return () => {
+    window.removeEventListener(USER_EVENT, listener);
+    window.removeEventListener('storage', listener);
+  };
+}

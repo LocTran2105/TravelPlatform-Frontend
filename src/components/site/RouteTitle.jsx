@@ -24,6 +24,7 @@ const TITLES = [
   ['/partner-application', 'Đăng ký đối tác'],
   ['/partner/businesses', 'Đối tác · Cơ sở kinh doanh'],
   ['/partner/submissions', 'Đối tác · Hồ sơ đã gửi'],
+  ['/partner/settings', 'Đối tác · Tài khoản'],
   ['/partner', 'Đối tác · Tổng quan'],
   ['/admin/applications', 'Quản trị · Đơn đối tác'],
   ['/admin/submissions', 'Quản trị · Duyệt hồ sơ'],
@@ -31,10 +32,12 @@ const TITLES = [
   ['/admin/users', 'Quản trị · Người dùng'],
   ['/admin/moderators', 'Quản trị · Kiểm duyệt viên'],
   ['/admin/recruitments', 'Quản trị · Tuyển kiểm duyệt viên'],
+  ['/admin/settings', 'Quản trị · Tài khoản'],
   ['/admin', 'Quản trị · Tổng quan'],
   ['/moderation/queue', 'Kiểm duyệt · Hàng chờ'],
   ['/moderation/history', 'Kiểm duyệt · Lịch sử'],
   ['/moderation/content', 'Kiểm duyệt · Chi tiết'],
+  ['/moderation/settings', 'Kiểm duyệt · Tài khoản'],
   ['/moderation', 'Kiểm duyệt · Tổng quan'],
 ];
 

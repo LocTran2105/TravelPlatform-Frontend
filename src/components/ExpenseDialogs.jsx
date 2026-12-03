@@ -5,7 +5,7 @@ import { formatVND, EXPENSE_CATEGORIES, CATEGORY_MAP } from '../utils/tripDetail
 
 const ExpenseDialogs = ({
   expenseDialog, closeExpenseDialog, setExpenseDialog, expenseForm, updateExpenseForm,
-  selectedExpenseDest, selectedExpenseCategory, expenseData, toggleSplitUser, splitShare,
+  selectedExpenseDest, selectedExpenseCategory, expenseData, toggleSplitUser, splitShareOf, maxExpenseDate,
   expenseError, submitExpense, isSavingExpense, allDestinations, showAllDests, setShowAllDests,
   budgetDialogOpen, isSavingBudget, setBudgetDialogOpen, budgetInput, setBudgetInput, saveBudget,
   balanceDialog, setBalanceDialog, breakdownOpen, setBreakdownOpen, categoryTotals
@@ -138,8 +138,8 @@ const ExpenseDialogs = ({
                                 {m.userId === expenseData.currentUserId ? `Bạn (${m.fullName})` : m.fullName}
                               </span>
                             </span>
-                            {checked && splitShare > 0 && (
-                              <span className="text-xs font-semibold text-slate-500 shrink-0">≈ {formatVND(splitShare)}</span>
+                            {checked && splitShareOf(m.userId) > 0 && (
+                              <span className="text-xs font-semibold text-slate-500 shrink-0">{formatVND(splitShareOf(m.userId))}</span>
                             )}
                           </label>
                         );
@@ -154,6 +154,7 @@ const ExpenseDialogs = ({
                   <input
                     type="date"
                     value={expenseForm.date}
+                    max={maxExpenseDate}
                     onChange={(e) => updateExpenseForm({ date: e.target.value })}
                     className="border border-slate-200 rounded-lg px-2 py-1 text-slate-700 outline-none focus:border-slate-400"
                   />

@@ -673,4 +673,15 @@ textarea.tp-dialog-input { min-height: 96px; resize: vertical; }
 
 } /* @layer components */
 
-
+/* ---------- Màn hình báo lỗi thay cho trang trắng (ErrorBoundary): màu tự đủ, hiện được cả trong portal ---------- */
+.tp-fallback { display: grid; place-items: center; min-height: 100vh; padding: 24px; }
+.tp-fallback.is-inline { min-height: 60vh; }
+.tp-fallback-card {
+  max-width: 460px; padding: 32px; border-radius: 20px; text-align: center;
+  color: var(--tp-ink, #1c2421); background: var(--tp-surface, #fff); border: 1px solid var(--tp-line, #e5e7eb);
+}
+:root[data-portal-theme='dark'] .tp-fallback-card { color: var(--p-ink); background: var(--p-raised); border-color: var(--p-line); }
+.tp-fallback-card > svg { margin: 0 auto; color: #ff7a45; }
+.tp-fallback-card h1 { margin: 16px 0 8px; font-size: 22px; font-weight: 600; color: inherit; }
+.tp-fallback-card p { margin: 0; font-size: 15px; line-height: 1.6; opacity: .8; }
+.tp-fallback-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 24px; }

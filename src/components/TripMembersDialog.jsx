@@ -3,6 +3,7 @@ import axios from 'axios';
 import { X, Loader2, AlertCircle, UserPlus, Clock, LogOut } from 'lucide-react';
 import { actorLabel, describeActivity, dayKey, fullTime, timeAgo } from '../utils/activity';
 import { API_BASE_URL } from '../config/api';
+import { avatarUrl } from '../utils/cover';
 
 const API = API_BASE_URL;
 const PAGE_SIZE = 20;
@@ -20,7 +21,7 @@ const errorText = (error, fallback) => {
 
 const Avatar = ({ src, name, size = 'h-9 w-9' }) =>
   src ? (
-    <img src={src} alt="" className={`${size} shrink-0 rounded-full object-cover`} />
+    <img src={avatarUrl(src)} loading="lazy" alt="" className={`${size} shrink-0 rounded-full object-cover`} />
   ) : (
     <div className={`${size} flex shrink-0 items-center justify-center rounded-full bg-slate-200 text-xs font-bold text-slate-600`}>
       {(name || '?').charAt(0).toUpperCase()}

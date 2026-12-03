@@ -2,6 +2,9 @@ import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { Star, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { API_BASE_URL } from '../config/api';
+import { avatarUrl } from '../utils/cover';
+import { getApiError } from '../api/axiosClient';
+import LoadError from './LoadError';
 
 /**
  * Đánh giá chuyến đi của các thành viên đã tham gia (sau khi chuyến đi kết thúc).
@@ -13,6 +16,7 @@ const TripReviews = ({ tripId, canReview = false, hint = '' }) => {
   const [page, setPage] = useState(0);
   const [hasMore, setHasMore] = useState(true);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState('');
 
   // Form State
   const [rating, setRating] = useState(0);
@@ -25,6 +29,7 @@ const TripReviews = ({ tripId, canReview = false, hint = '' }) => {
 
   const fetchReviews = async (pageNumber) => {
     setLoading(true);
+    setLoadError('');
     try {
       const res = await axios.get(`${API_BASE_URL}/api/trips/${tripId}/reviews?page=${pageNumber}&size=5`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
@@ -40,7 +45,7 @@ const TripReviews = ({ tripId, canReview = false, hint = '' }) => {
       setHasMore(!last);
       setPage(pageNumber);
     } catch (error) {
-      console.error('Lỗi lấy danh sách đánh giá:', error);
+      setLoadError(getApiError(error, 'Không tải được đánh giá.'));
     } finally {
       setLoading(false);
     }
@@ -151,7 +156,9 @@ const TripReviews = ({ tripId, canReview = false, hint = '' }) => {
 
       {/* ================= DANH SÁCH ĐÁNH GIÁ ================= */}
       <div className="space-y-6">
-        {reviews.length === 0 && !loading ? (
+        {loadError && reviews.length === 0 ? (
+          <LoadError compact message={loadError} onRetry={() => fetchReviews(0)} />
+        ) : reviews.length === 0 && !loading ? (
           <p className="text-center text-sm text-slate-500 italic py-5">Chưa có đánh giá nào.</p>
         ) : (
           reviews.map((review) => (
@@ -159,7 +166,7 @@ const TripReviews = ({ tripId, canReview = false, hint = '' }) => {
               {/* Avatar */}
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-100 font-bold text-emerald-700">
                 {review.userAvatar ? (
-                  <img src={review.userAvatar} alt="avatar" className="h-full w-full rounded-full object-cover" />
+                  <img src={avatarUrl(review.userAvatar)} loading="lazy" alt="avatar" className="h-full w-full rounded-full object-cover" />
                 ) : (
                   review.userFullName?.charAt(0).toUpperCase()
                 )}
@@ -183,8 +190,10 @@ const TripReviews = ({ tripId, canReview = false, hint = '' }) => {
         )}
       </div>
 
+      {loadError && reviews.length > 0 && <LoadError compact message={loadError} onRetry={() => fetchReviews(page + 1)} />}
+
       {/* Nút Load More */}
-      {hasMore && reviews.length > 0 && (
+      {!loadError && hasMore && reviews.length > 0 && (
         <div className="mt-8 flex justify-center">
           <button
             onClick={() => fetchReviews(page + 1)}

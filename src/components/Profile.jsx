@@ -1,267 +1,29 @@
-import { useState, useEffect, useRef } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
-import axios from 'axios';
-import { User, Lock, Mail, MailCheck, Phone, Camera, CheckCircle2, AlertCircle, AtSign, RotateCcw, ArrowLeft, Loader2 } from 'lucide-react';
-import { API_BASE_URL } from '../config/api';
-import useCountdown from '../hooks/useCountdown';
+import { User, Lock, Mail, MailCheck, Phone, Camera, CheckCircle2, AlertCircle, AtSign, RotateCcw, Loader2 } from 'lucide-react';
+import useAccountSettings from '../hooks/useAccountSettings';
+import { roleLabel } from '../utils/moderation';
 import OtpInput from './OtpInput';
 import SiteHeader from './site/SiteHeader';
-import { passwordError } from '../utils/password';
 
-const USERNAME_REGEX = /^[a-z0-9][a-z0-9._-]{1,8}[a-z0-9]$/;
-
-// Mở từ Admin / Partner Portal / Khu kiểm duyệt: hiện nút quay lại đúng trang đang làm việc
-const PORTAL_PREFIXES = ['/admin', '/partner', '/moderation'];
-
-const Profile = () => {
-  const navigate = useNavigate();
-  const location = useLocation();
-  const backTo = typeof location.state?.from === 'string'
-    && PORTAL_PREFIXES.some((prefix) => location.state.from === prefix || location.state.from.startsWith(`${prefix}/`))
-    ? location.state.from : null;
-  const backLabel = location.state?.fromLabel || 'trang quản trị';
-  const readSavedUser = () => {
-    try { return JSON.parse(localStorage.getItem('user') || 'null'); } catch { return null; }
-  };
-  const [user, setUser] = useState(() => (localStorage.getItem('token') ? readSavedUser() : null));
-  const [activeTab, setActiveTab] = useState('info'); // 'info' hoặc 'password'
-  
-  const [formData, setFormData] = useState(() => ({
-    fullName: user?.fullName || '',
-    phoneNumber: user?.phoneNumber || '',
-    username: user?.username || '',
-  }));
-  const [passwordData, setPasswordData] = useState({ oldPassword: '', newPassword: '', confirmPassword: '' });
-  
-  const [message, setMessage] = useState({ type: '', text: '' });
-  const [isLoading, setIsLoading] = useState(false);
-
-  // Đổi mật khẩu: 'form' (nhập mật khẩu) -> 'code' (nhập mã gửi về email)
-  const [passwordStep, setPasswordStep] = useState('form');
-  const [passwordCode, setPasswordCode] = useState('');
-  const [codeEmail, setCodeEmail] = useState('');
-  const [resending, setResending] = useState(false);
-  const [resendIn, startResendCountdown] = useCountdown(0);
-
-  useEffect(() => {
-    const token = localStorage.getItem('token');
-    const parsedUser = token ? readSavedUser() : null;
-
-    if (!parsedUser) {
-      navigate('/login');
-      return;
-    }
-
-    // localStorage chỉ lưu id/email/fullName/role lúc đăng nhập,
-    // nên tải hồ sơ đầy đủ (số điện thoại, username...) từ server.
-    axios
-      .get(`${API_BASE_URL}/api/users/profile`, {
-        headers: { Authorization: `Bearer ${token}` }
-      })
-      .then((res) => {
-        const data = res.data || {};
-        const merged = {
-          ...parsedUser,
-          fullName: data.fullName ?? parsedUser.fullName,
-          phoneNumber: data.phoneNumber ?? parsedUser.phoneNumber ?? '',
-          username: data.username ?? parsedUser.username ?? '',
-          avatar: data.avatar ?? parsedUser.avatar
-        };
-        localStorage.setItem('user', JSON.stringify(merged));
-        setUser(merged);
-        setFormData({
-          fullName: merged.fullName || '',
-          phoneNumber: merged.phoneNumber || '',
-          username: merged.username || ''
-        });
-      })
-      .catch((error) => {
-        // Lỗi 401 đã được interceptor trong App.jsx xử lý
-        console.error('Lỗi tải hồ sơ người dùng:', error);
-      });
-  }, [navigate]);
-
-  const handleUpdateInfo = async (e) => {
-    e.preventDefault();
-    setMessage({ type: '', text: '' });
-
-    const username = formData.username.trim().toLowerCase();
-    if (!USERNAME_REGEX.test(username)) {
-      setMessage({
-        type: 'error',
-        text: 'Username dài 3–10 ký tự, chỉ gồm chữ thường, số và . _ - ; phải bắt đầu và kết thúc bằng chữ hoặc số (không có khoảng trắng).'
-      });
-      return;
-    }
-
-    setIsLoading(true);
-    try {
-      const token = localStorage.getItem('token');
-      await axios.put(
-        `${API_BASE_URL}/api/users/profile`,
-        { ...formData, username },
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-
-      const updatedUser = { ...user, fullName: formData.fullName, phoneNumber: formData.phoneNumber, username };
-      localStorage.setItem('user', JSON.stringify(updatedUser));
-      setUser(updatedUser);
-      setFormData((prev) => ({ ...prev, username }));
-      setMessage({ type: 'success', text: 'Cập nhật thông tin thành công' });
-    } catch (error) {
-      setMessage({ type: 'error', text: error.response?.data || 'Có lỗi xảy ra khi cập nhật.' });
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  // Đổi mật khẩu 2 bước: (1) nhập mật khẩu cũ + mới -> gửi mã về email, (2) nhập đúng mã mới đổi
-  const authHeaders = () => ({ Authorization: `Bearer ${localStorage.getItem('token')}` });
-  const errorText = (error, fallback) => {
-    const data = error.response?.data;
-    if (typeof data === 'string' && data.trim()) return data;
-    return data?.message || (error.response ? fallback : 'Không thể kết nối đến máy chủ.');
-  };
-
-  const handleChangePassword = async (e) => {
-    e.preventDefault();
-    const pwError = passwordError(passwordData.newPassword);
-    if (pwError) {
-      setMessage({ type: 'error', text: pwError });
-      return;
-    }
-    if (passwordData.newPassword !== passwordData.confirmPassword) {
-      setMessage({ type: 'error', text: 'Mật khẩu xác nhận không khớp' });
-      return;
-    }
-
-    setIsLoading(true);
-    setMessage({ type: '', text: '' });
-
-    try {
-      const { data } = await axios.post(`${API_BASE_URL}/api/users/change-password/request`,
-        { oldPassword: passwordData.oldPassword, newPassword: passwordData.newPassword },
-        { headers: authHeaders() }
-      );
-      setPasswordStep('code');
-      setPasswordCode('');
-      setCodeEmail(data?.email || user.email);
-      startResendCountdown(data?.resendAfterSeconds || 60);
-    } catch (error) {
-      setMessage({ type: 'error', text: errorText(error, 'Không gửi được mã xác nhận.') });
-      startResendCountdown(Number(errorText(error, '').match(/(\d+)\s*giây/)?.[1] || 0));
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const confirmPasswordChange = async (code = passwordCode) => {
-    if (isLoading) return;
-    if (code.length !== 6) {
-      setMessage({ type: 'error', text: 'Vui lòng nhập đủ 6 chữ số.' });
-      return;
-    }
-    setIsLoading(true);
-    setMessage({ type: '', text: '' });
-    try {
-      const { data } = await axios.post(`${API_BASE_URL}/api/users/change-password/confirm`, { code }, { headers: authHeaders() });
-      // Các phiên cũ bị vô hiệu sau khi đổi mật khẩu: phiên hiện tại dùng token mới
-      if (data?.token) localStorage.setItem('token', data.token);
-      setMessage({ type: 'success', text: `Đổi mật khẩu thành công! Email thông báo đã được gửi tới ${codeEmail}.` });
-      setPasswordData({ oldPassword: '', newPassword: '', confirmPassword: '' });
-      setPasswordStep('form');
-      setPasswordCode('');
-      startResendCountdown(0);
-    } catch (error) {
-      setMessage({ type: 'error', text: errorText(error, 'Xác nhận thất bại.') });
-      setPasswordCode('');
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  // ---------------- Ảnh đại diện ----------------
-  const avatarInputRef = useRef(null);
-  const [avatarBusy, setAvatarBusy] = useState(false);
-
-  const saveAvatar = (avatar) => {
-    const merged = { ...user, avatar: avatar || null };
-    setUser(merged);
-    localStorage.setItem('user', JSON.stringify(merged));
-  };
-
-  const handleAvatarFile = async (event) => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file) return;
-    if (!file.type.startsWith('image/')) { setMessage({ type: 'error', text: 'Vui lòng chọn một tệp ảnh.' }); return; }
-    if (file.size > 5 * 1024 * 1024) { setMessage({ type: 'error', text: 'Ảnh đại diện tối đa 5MB.' }); return; }
-    setAvatarBusy(true);
-    setMessage({ type: '', text: '' });
-    try {
-      const form = new FormData();
-      form.append('file', file);
-      const { data } = await axios.post(`${API_BASE_URL}/api/users/avatar`, form, { headers: authHeaders() });
-      saveAvatar(data?.avatar);
-      setMessage({ type: 'success', text: 'Đã cập nhật ảnh đại diện.' });
-    } catch (error) {
-      setMessage({ type: 'error', text: errorText(error, 'Không tải được ảnh lên. Vui lòng thử lại.') });
-    } finally {
-      setAvatarBusy(false);
-    }
-  };
-
-  const removeAvatar = async () => {
-    setAvatarBusy(true);
-    setMessage({ type: '', text: '' });
-    try {
-      await axios.delete(`${API_BASE_URL}/api/users/avatar`, { headers: authHeaders() });
-      saveAvatar(null);
-      setMessage({ type: 'success', text: 'Đã gỡ ảnh đại diện.' });
-    } catch (error) {
-      setMessage({ type: 'error', text: errorText(error, 'Không gỡ được ảnh đại diện.') });
-    } finally {
-      setAvatarBusy(false);
-    }
-  };
-
-  const resendPasswordCode = async () => {
-    if (resending || resendIn > 0) return;
-    setResending(true);
-    setMessage({ type: '', text: '' });
-    try {
-      const { data } = await axios.post(`${API_BASE_URL}/api/users/change-password/resend`, {}, { headers: authHeaders() });
-      setPasswordCode('');
-      setMessage({ type: 'success', text: data?.message || 'Đã gửi mã xác nhận mới.' });
-      startResendCountdown(data?.resendAfterSeconds || 60);
-    } catch (error) {
-      const text = errorText(error, 'Không gửi lại được mã.');
-      setMessage({ type: 'error', text });
-      startResendCountdown(Number(text.match(/(\d+)\s*giây/)?.[1] || 0));
-    } finally {
-      setResending(false);
-    }
-  };
-
-  const cancelPasswordChange = () => {
-    setPasswordStep('form');
-    setPasswordCode('');
-    setMessage({ type: '', text: '' });
-  };
+/**
+ * Cài đặt tài khoản ở giao diện du khách.
+ * embedded: đặt trong khung có sẵn thanh bên (khu kiểm duyệt) nên bỏ header và nền toàn trang.
+ */
+const Profile = ({ embedded = false }) => {
+  const {
+    user, activeTab, changeTab, message, isLoading,
+    formData, setFormData, handleUpdateInfo,
+    avatarInputRef, avatarBusy, handleAvatarFile, removeAvatar,
+    passwordData, setPasswordData, passwordStep, passwordCode, editPasswordCode, codeEmail,
+    handleChangePassword, confirmPasswordChange, cancelPasswordChange, resendPasswordCode, resending, resendIn,
+  } = useAccountSettings();
 
   if (!user) return null;
 
   return (
-    <div className="min-h-screen bg-slate-50 font-sans text-slate-800">
-      {/* Header đơn giản */}
-      <SiteHeader search={false} />
+    <div className={embedded ? 'text-slate-800' : 'min-h-screen bg-slate-50 font-sans text-slate-800'}>
+      {!embedded && <SiteHeader search={false} />}
 
-      <main className="mx-auto mt-8 max-w-5xl px-6 pb-20">
-        {backTo && (
-          <Link to={backTo} className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-600 shadow-sm transition hover:border-slate-300 hover:text-slate-900">
-            <ArrowLeft className="h-3.5 w-3.5" /> Quay lại {backLabel}
-          </Link>
-        )}
+      <main className={embedded ? '' : 'mx-auto mt-8 max-w-5xl px-6 pb-20'}>
         <h1 className="text-2xl font-bold text-slate-900">Chỉnh sửa thông tin</h1>
         
         <div className="mt-6 flex flex-col gap-8 md:flex-row">
@@ -269,7 +31,7 @@ const Profile = () => {
           <div className="w-full shrink-0 md:w-64">
             <div className="flex flex-col gap-1 rounded-2xl bg-white p-2 shadow-sm border border-slate-100">
               <button
-                onClick={() => { setActiveTab('info'); setMessage({ type: '', text: '' }); }}
+                onClick={() => changeTab('info')}
                 className={`flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition-colors ${
                   activeTab === 'info' ? 'bg-orange-50 text-[#E04B3B]' : 'text-slate-600 hover:bg-slate-50'
                 }`}
@@ -277,7 +39,7 @@ const Profile = () => {
                 <User className="h-4.5 w-4.5" /> Thông tin cá nhân
               </button>
               <button
-                onClick={() => { setActiveTab('password'); setMessage({ type: '', text: '' }); }}
+                onClick={() => changeTab('password')}
                 className={`flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition-colors ${
                   activeTab === 'password' ? 'bg-orange-50 text-[#E04B3B]' : 'text-slate-600 hover:bg-slate-50'
                 }`}
@@ -323,7 +85,7 @@ const Profile = () => {
                   </div>
                   <div>
                     <h3 className="text-lg font-bold text-slate-900">{user.fullName}</h3>
-                    <p className="text-sm text-slate-500">{user.role === 'ROLE_TRAVELLER' ? 'Khách du lịch' : 'Quản trị viên'}</p>
+                    <p className="text-sm text-slate-500">{roleLabel(user.role)}</p>
                     {user.avatar && (
                       <button type="button" onClick={removeAvatar} disabled={avatarBusy} className="mt-1 text-xs font-semibold text-slate-500 underline hover:text-rose-600 disabled:opacity-60">
                         Gỡ ảnh đại diện
@@ -396,7 +158,7 @@ const Profile = () => {
 
                 <OtpInput
                   value={passwordCode}
-                  onChange={(value) => { setPasswordCode(value); if (message.type === 'error') setMessage({ type: '', text: '' }); }}
+                  onChange={editPasswordCode}
                   onComplete={(value) => confirmPasswordChange(value)}
                   disabled={isLoading}
                   invalid={message.type === 'error'}

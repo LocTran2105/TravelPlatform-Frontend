@@ -3,7 +3,7 @@ import { MapContainer, Marker, Popup, useMap, useMapEvents } from 'react-leaflet
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import {
-  Check, Eye, FileCheck2, Image as ImageIcon, LoaderCircle,
+  Check, ChevronLeft, ChevronRight, Eye, FileCheck2, Image as ImageIcon, LoaderCircle,
   MapPin, RefreshCw, X, Search, LocateFixed, ExternalLink, Undo2, RotateCcw,
 } from 'lucide-react';
 import { SkeletonTable } from '../../components/portal/Skeleton';
@@ -13,6 +13,7 @@ import ResilientTileLayer from '../../components/ResilientTileLayer';
 import { getApiError } from '../../api/axiosClient';
 import { confirmDialog } from '../../utils/dialog';
 
+const PAGE_SIZE = 20;
 const listOf = (data) => Array.isArray(data)
   ? data
   : data?.content || data?.items || data?.data || [];
@@ -166,6 +167,8 @@ function DetailField({ label, value }) {
 
 export default function AdminSubmissions() {
   const [rows, setRows] = useState([]);
+  const [page, setPage] = useState(0);
+  const [totals, setTotals] = useState({ pages: 0, items: 0 });
   const [status, setStatus] = useState('PENDING');
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState(null);
@@ -209,7 +212,12 @@ export default function AdminSubmissions() {
     setLoading(true);
     setError('');
     try {
-      setRows(listOf(await adminApi.getBusinessSubmissions(status ? { status } : {})));
+      const result = await adminApi.getBusinessSubmissions({ status, page, size: PAGE_SIZE });
+      const totalPages = result.totalPages ?? 1;
+      // Vừa duyệt xong hồ sơ cuối của trang cuối: lùi về trang trước (effect sẽ tải lại)
+      if (page > 0 && page >= totalPages) { setPage(Math.max(0, totalPages - 1)); return; }
+      setRows(listOf(result));
+      setTotals({ pages: totalPages, items: result.totalElements ?? listOf(result).length });
     } catch (err) {
       setError(getApiError(err, 'Không tải được hàng chờ xác minh địa điểm.'));
     } finally {
@@ -221,7 +229,7 @@ export default function AdminSubmissions() {
   useEffect(() => {
     Promise.resolve().then(() => load());
     // eslint-disable-next-line react-hooks/exhaustive-deps -- load được tạo lại mỗi lần render
-  }, [status]);
+  }, [status, page]);
 
   const loadOsmCandidates = async (submissionId) => {
     setOsmLoading(true);
@@ -402,13 +410,13 @@ export default function AdminSubmissions() {
 
       <div className="portal-filter-row">
         <label>Trạng thái</label>
-        <select value={status} onChange={(e) => setStatus(e.target.value)}>
+        <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(0); }}>
           <option value="PENDING">Chờ duyệt</option>
           <option value="APPROVED">Đã duyệt</option>
           <option value="REJECTED">Đã từ chối</option>
-          <option value="">Tất cả</option>
+          <option value="ALL">Tất cả</option>
         </select>
-        <span>{rows.length} yêu cầu</span>
+        <span>{totals.items} yêu cầu</span>
       </div>
 
       <section className="portal-panel portal-table-panel">
@@ -454,6 +462,16 @@ export default function AdminSubmissions() {
           </div>
         )}
       </section>
+
+      {totals.pages > 1 && (
+        <div className="portal-filter-row" style={{ justifyContent: 'flex-end' }}>
+          <button type="button" className="portal-small-button" disabled={loading || page === 0}
+            onClick={() => setPage((p) => p - 1)} title="Trang trước"><ChevronLeft size={15} /></button>
+          <span>Trang {page + 1} / {totals.pages}</span>
+          <button type="button" className="portal-small-button" disabled={loading || page >= totals.pages - 1}
+            onClick={() => setPage((p) => p + 1)} title="Trang sau"><ChevronRight size={15} /></button>
+        </div>
+      )}
 
       {selected && (
         <div className="portal-modal-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget && !busyId) setSelected(null); }}>

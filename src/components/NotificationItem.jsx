@@ -2,6 +2,7 @@ import {
   Bell, Copy, CornerDownRight, EyeOff, Heart, Megaphone, MessageCircle, RotateCcw, ShieldCheck, UserPlus, X,
 } from 'lucide-react';
 import { describeNotification, timeAgo } from '../utils/notificationText';
+import { avatarUrl } from '../utils/cover';
 
 const ICONS = {
   follow: UserPlus,
@@ -44,7 +45,7 @@ export default function NotificationItem({ item, onOpen, onRemove }) {
       >
         <span className="relative mt-0.5 shrink-0">
           {avatar ? (
-            <img src={avatar} alt="" className="h-10 w-10 rounded-full object-cover" />
+            <img src={avatarUrl(avatar)} loading="lazy" alt="" className="h-10 w-10 rounded-full object-cover" />
           ) : (
             <span className={`flex h-10 w-10 items-center justify-center rounded-full ${TONES[view.tone] || TONES.slate}`}>
               <Icon className="h-5 w-5" />

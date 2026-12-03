@@ -4,6 +4,7 @@ import {
   Routes,
   Route,
   Navigate,
+  useLocation,
 } from 'react-router-dom';
 
 import useRoleSync from './utils/useRoleSync';
@@ -12,6 +13,9 @@ import ConfirmDialog from './components/ConfirmDialog';
 import SiteThemeRoot from './components/site/SiteThemeRoot';
 import RouteTitle from './components/site/RouteTitle';
 import PageLoader from './components/site/PageLoader';
+import ErrorBoundary from './components/ErrorBoundary';
+import useStoredUser from './hooks/useStoredUser';
+import { getHomePathForRole, normalizeRole } from './utils/auth';
 
 // Trang chủ tải ngay; các trang còn lại tải khi mở tới (bundle đầu nhẹ hơn nhiều trên 4G).
 
@@ -30,11 +34,13 @@ const PostPage = lazy(() => import('./components/PostPage'));
 const InvitePage = lazy(() => import('./components/InvitePage'));
 const SharePage = lazy(() => import('./components/SharePage'));
 const Notifications = lazy(() => import('./pages/Notifications'));
+const NotFound = lazy(() => import('./pages/NotFound'));
 
 // Phân quyền và Layout
 import ProtectedRoute from './routes/ProtectedRoute';
 const PartnerLayout = lazy(() => import('./layouts/PartnerLayout'));
 const AdminLayout = lazy(() => import('./layouts/AdminLayout'));
+const PortalSettings = lazy(() => import('./pages/portal/PortalSettings'));
 
 // Partner
 const PartnerApplication = lazy(() => import('./pages/partner/PartnerApplication'));
@@ -68,6 +74,24 @@ const AdminUsers = lazy(() => import('./pages/admin/AdminUsers'));
 const RecruitmentListPage = lazy(() => import('./pages/ModeratorRecruitment').then((m) => ({ default: m.RecruitmentListPage })));
 const RecruitmentDetailPage = lazy(() => import('./pages/ModeratorRecruitment').then((m) => ({ default: m.RecruitmentDetailPage })));
 
+// /settings: tài khoản quản trị / đối tác / kiểm duyệt mở trang cài đặt nằm trong khung làm việc (còn thanh bên);
+// người dùng bình thường giữ trang riêng như cũ.
+function SettingsRoute() {
+  const user = useStoredUser();
+  const role = user ? normalizeRole(user.role) : 'ROLE_TRAVELLER';
+  if (localStorage.getItem('token') && role !== 'ROLE_TRAVELLER') {
+    const home = getHomePathForRole(role);
+    if (home !== '/home') return <Navigate to={`${home}/settings`} replace />;
+  }
+  return <Profile />;
+}
+
+// Lỗi ở một trang không làm trắng cả web; chuyển sang trang khác là thoát lỗi.
+function PageBoundary({ children }) {
+  const { pathname } = useLocation();
+  return <ErrorBoundary resetKey={pathname}>{children}</ErrorBoundary>;
+}
+
 function App() {
   // Kiểm tra JWT và đồng bộ vai trò (cấp/thu hồi quyền) khi mở ứng dụng
   useRoleSync();
@@ -78,6 +102,7 @@ function App() {
       <Toaster />
       <ConfirmDialog />
       <RouteTitle />
+      <PageBoundary>
       <Suspense fallback={<PageLoader />}>
       <Routes>
 
@@ -93,7 +118,7 @@ function App() {
         <Route path="/verify-email" element={<VerifyEmail />} />
 
         {/* Tách riêng trang Cài đặt tài khoản */}
-        <Route path="/settings" element={<Profile />} /> 
+        <Route path="/settings" element={<SettingsRoute />} /> 
         
         {/* Trang hồ sơ mạng xã hội (Public Profile) */}
         <Route path="/profile" element={<PublicProfile />} /> 
@@ -153,6 +178,8 @@ function App() {
             path="/partner/submissions"
             element={<PartnerSubmissions />}
           />
+
+          <Route path="/partner/settings" element={<PortalSettings />} />
         </Route>
 
 
@@ -196,6 +223,8 @@ function App() {
             path="/admin/recruitments"
             element={<AdminRecruitments />}
           />
+
+          <Route path="/admin/settings" element={<PortalSettings />} />
         </Route>
 
 
@@ -224,6 +253,8 @@ function App() {
             path="/moderation/history"
             element={<ModerationHistory />}
           />
+
+          <Route path="/moderation/settings" element={<Profile embedded />} />
         </Route>
 
 
@@ -231,11 +262,12 @@ function App() {
 
         <Route
           path="*"
-          element={<Navigate to="/" replace />}
+          element={<NotFound />}
         />
 
       </Routes>
       </Suspense>
+      </PageBoundary>
     </BrowserRouter>
   );
 }

@@ -1,13 +1,15 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  Plus, Search, X, MoreHorizontal, ChevronLeft, ChevronRight, MessageSquare, Star, Send,
+  Plus, X, MoreHorizontal, ChevronLeft, ChevronRight, MessageSquare, Star, Send,
   Play, Image as ImageIcon, Flag, BadgeCheck
 } from 'lucide-react';
 import PartnerPlaceDetails from './PartnerPlaceDetails';
 import { openStatusOf } from '../utils/openingHours';
 import { getDestPlaceId } from '../utils/place';
 import { getPartnerProfile } from '../api/placeApi';
+import { avatarUrl, cloudinaryFit } from '../utils/cover';
+import LoadError from './LoadError';
 
 // Câu TripDetail hiển thị khi Wikipedia không có bài: ẩn đi nếu đã có thông tin Partner.
 const WIKI_EMPTY_MESSAGES = new Set(['Không tìm thấy thông tin trên Wikipedia.', 'Không thể tải thông tin lúc này.']);
@@ -271,13 +273,14 @@ const ReviewMenu = ({ review, reported, onReport }) => {
 
 const PlaceInfoPanel = ({
   activeDestination, isPanelOpen, coverImage, setIsPanelOpen, setInfoTab, infoTab, placeReviews,
-  placePosts, placeInfo, reviewStats, showReviewForm, setShowReviewForm, setNewReviewRating,
+  placePosts, placePostsError, onRetryPosts, placeInfo, showReviewForm, setShowReviewForm, setNewReviewRating,
   newReviewRating, newReviewText, setNewReviewText, newReviewFiles, setNewReviewFiles,
-  isSubmittingReview, submitReview, uploadLabel, visibleReviewsCount, toggleLikeReview,
-  setVisibleReviewsCount, onReportReview, reportedReviewIds
+  isSubmittingReview, submitReview, uploadLabel,
+  onReportReview, reportedReviewIds
 }) => {
   // Hồ sơ Partner đã xác minh của địa điểm đang mở (null khi địa điểm không có Partner).
   // Chỉ dùng kết quả khớp placeId hiện tại, nên đổi địa điểm không cần reset state đồng bộ trong effect.
+  const reviewStats = placeReviews.stats;
   const placeId = getDestPlaceId(activeDestination);
   const [partner, setPartner] = useState({ placeId: null, data: null });
   useEffect(() => {
@@ -333,7 +336,7 @@ const PlaceInfoPanel = ({
           <div className="flex border-b border-slate-100 flex-shrink-0 bg-white">
             <button onClick={() => setInfoTab('intro')} className={`flex-1 py-3.5 text-sm font-bold border-b-2 transition-colors ${infoTab === 'intro' ? 'border-[#FF5645] text-[#FF5645]' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>Giới thiệu</button>
             <button onClick={() => setInfoTab('reviews')} className={`flex-1 py-3.5 text-sm font-bold border-b-2 transition-colors flex items-center justify-center gap-1.5 ${infoTab === 'reviews' ? 'border-[#FF5645] text-[#FF5645]' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>
-              Đánh giá <span className="bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded-md text-[10px]">{placeReviews.length}</span>
+              Đánh giá <span className="bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded-md text-[10px]">{reviewStats.total}</span>
             </button>
             <button onClick={() => setInfoTab('posts')} className={`flex-1 py-3.5 text-sm font-bold border-b-2 transition-colors flex items-center justify-center gap-1.5 ${infoTab === 'posts' ? 'border-[#FF5645] text-[#FF5645]' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>
               Bài đăng <span className="bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded-md text-[10px]">{placePosts.length}</span>
@@ -374,10 +377,7 @@ const PlaceInfoPanel = ({
                 
                 {/* KHU VỰC 1: TÓM TẮT ĐÁNH GIÁ (Google Maps Style) */}
                 <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-100">
-                  <h4 className="font-bold text-slate-900 mb-4 flex items-center justify-between">
-                    Tóm tắt bài đánh giá
-                    <div className="h-5 w-5 rounded-full border border-slate-300 text-slate-400 flex items-center justify-center text-[10px]">?</div>
-                  </h4>
+                  <h4 className="font-bold text-slate-900 mb-4">Tóm tắt bài đánh giá</h4>
                   
                   <div className="flex gap-6 items-center mb-6">
                     {/* Cột trái: Thanh tiến trình */}
@@ -404,7 +404,7 @@ const PlaceInfoPanel = ({
                           <Star key={s} className={`w-3 h-3 ${s <= Math.round(reviewStats.avg) ? 'fill-amber-400 text-amber-400' : 'fill-slate-100 text-slate-200'}`} />
                         ))}
                       </div>
-                      <span className="text-xs font-medium text-sky-700">{reviewStats.total} bài viết</span>
+                      <span className="text-xs font-medium text-sky-700">{reviewStats.total} đánh giá</span>
                     </div>
                   </div>
 
@@ -450,29 +450,27 @@ const PlaceInfoPanel = ({
 
                 {/* KHU VỰC 3: DANH SÁCH ĐÁNH GIÁ (Có Xem thêm) */}
                 <div className="space-y-0">
-                  <div className="flex items-center justify-between mb-4">
-                    <h4 className="font-bold text-slate-900 text-lg">Tất cả các bài đánh giá</h4>
-                    <button className="h-8 w-8 rounded-full border border-slate-200 flex items-center justify-center text-cyan-600 hover:bg-slate-50">
-                      <Search className="w-4 h-4" />
-                    </button>
-                  </div>
+                  <h4 className="mb-4 font-bold text-slate-900 text-lg">Tất cả các bài đánh giá</h4>
 
-                  {placeReviews.length === 0 ? (
+                  {placeReviews.error && placeReviews.items.length === 0 ? (
+                    <LoadError compact message={placeReviews.error} onRetry={placeReviews.retry} />
+                  ) : placeReviews.loading && placeReviews.items.length === 0 ? (
+                    <p className="text-center text-sm text-slate-500 py-6">Đang tải đánh giá...</p>
+                  ) : placeReviews.items.length === 0 ? (
                     <p className="text-center text-sm text-slate-500 py-6">Chưa có đánh giá nào.</p>
                   ) : (
                     <div className="space-y-4">
-                      {placeReviews.slice(0, visibleReviewsCount).map(review => (
+                      {placeReviews.items.map(review => (
                         <div key={review.id} className="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm">
                           
                           {/* Đã bọc thép hàm lấy chữ cái đầu */}
                           <div className="flex items-start justify-between mb-2">
                             <div className="flex items-center gap-3">
                               <div className="w-10 h-10 rounded-full bg-cyan-100 text-cyan-700 text-sm font-bold flex items-center justify-center">
-                                {review.authorAvatar ? <img src={review.authorAvatar} className="w-full h-full rounded-full object-cover"/> : getInitial(review.authorName)}
+                                {review.authorAvatar ? <img src={avatarUrl(review.authorAvatar)} loading="lazy" className="w-full h-full rounded-full object-cover"/> : getInitial(review.authorName)}
                               </div>
                               <div>
                                 <span className="text-sm font-bold text-slate-900 block leading-none mb-1">{review.authorName}</span>
-                                <span className="text-[11px] text-slate-500 flex items-center gap-1">Hướng dẫn viên địa phương • 1 bài đánh giá</span>
                               </div>
                             </div>
                             {onReportReview && (
@@ -498,7 +496,7 @@ const PlaceInfoPanel = ({
                           
                           {/* Actions (Thích) */}
                           <div className="flex items-center gap-6 pt-1">
-                            <button onClick={() => toggleLikeReview(review.id)} className={`flex items-center gap-1.5 text-xs font-semibold transition-colors ${review.likedByMe ? 'text-cyan-600' : 'text-slate-600 hover:text-slate-900'}`}>
+                            <button onClick={() => placeReviews.toggleLike(review.id)} className={`flex items-center gap-1.5 text-xs font-semibold transition-colors ${review.likedByMe ? 'text-cyan-600' : 'text-slate-600 hover:text-slate-900'}`}>
                               <svg className={`w-4 h-4 ${review.likedByMe ? 'fill-cyan-600' : 'fill-none stroke-current'}`} viewBox="0 0 24 24" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"></path></svg>
                               Thích {review.likesCount > 0 ? `(${review.likesCount})` : ''}
                             </button>
@@ -507,12 +505,14 @@ const PlaceInfoPanel = ({
                       ))}
 
                       {/* Nút Xem thêm */}
-                      {visibleReviewsCount < placeReviews.length && (
+                      {placeReviews.error && <LoadError compact message={placeReviews.error} onRetry={placeReviews.retry} />}
+                      {placeReviews.hasMore && !placeReviews.error && (
                         <button 
-                          onClick={() => setVisibleReviewsCount(prev => prev + 5)}
+                          onClick={placeReviews.loadMore}
+                          disabled={placeReviews.loading}
                           className="w-full py-3 mt-2 rounded-full border border-slate-200 text-sm font-semibold text-cyan-700 hover:bg-slate-50 transition-colors"
                         >
-                          Xem thêm bài đánh giá
+                          {placeReviews.loading ? 'Đang tải...' : 'Xem thêm bài đánh giá'}
                         </button>
                       )}
                     </div>
@@ -524,7 +524,9 @@ const PlaceInfoPanel = ({
             {/* --- 3. BÀI ĐĂNG TỪ MẠNG XÃ HỘI (Lấy từ /api/posts) --- */}
             {infoTab === 'posts' && (
               <div>
-                {placePosts.length === 0 ? (
+                {placePostsError ? (
+                  <LoadError compact message="Không tải được bài đăng của địa điểm này." onRetry={onRetryPosts} />
+                ) : placePosts.length === 0 ? (
                   <div className="text-center py-8 text-slate-400">
                     <ImageIcon className="w-12 h-12 mx-auto mb-3 opacity-50" />
                     <p className="text-sm font-medium">Chưa có bài check-in nào.</p>
@@ -539,7 +541,7 @@ const PlaceInfoPanel = ({
                           <div key={post.id} className="col-span-2 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
                             <div className="flex items-center gap-2.5">
                               {post.authorAvatar
-                                ? <img src={post.authorAvatar} alt="" className="h-8 w-8 rounded-full object-cover" />
+                                ? <img src={avatarUrl(post.authorAvatar)} loading="lazy" alt="" className="h-8 w-8 rounded-full object-cover" />
                                 : <span className="flex h-8 w-8 items-center justify-center rounded-full bg-orange-50 text-sm font-bold text-[#E04B3B]">{String(post.authorName || '?').charAt(0).toUpperCase()}</span>}
                               <div className="min-w-0">
                                 <p className="truncate text-sm font-bold text-slate-800">{post.authorName}</p>
@@ -552,7 +554,7 @@ const PlaceInfoPanel = ({
                       }
                       return (
                         <div key={post.id} className="relative aspect-[4/5] rounded-2xl overflow-hidden group cursor-pointer shadow-sm border border-slate-200">
-                          <img src={post.imageUrls[0]} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" alt="Ảnh check-in" />
+                          <img src={cloudinaryFit(post.imageUrls[0], 500)} loading="lazy" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" alt="Ảnh check-in" />
                           <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex flex-col justify-end p-3 text-white">
                             <span className="text-xs font-bold truncate drop-shadow-md">@{post.authorName}</span>
                           </div>

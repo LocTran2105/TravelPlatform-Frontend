@@ -1,10 +1,11 @@
 import { Users } from 'lucide-react';
+import { avatarUrl } from '../utils/cover';
 
 const MAX_VISIBLE = 3;
 
 const Avatar = ({ member }) =>
   member.avatar ? (
-    <img src={member.avatar} alt="" className="h-full w-full rounded-full object-cover" />
+    <img src={avatarUrl(member.avatar)} loading="lazy" alt="" className="h-full w-full rounded-full object-cover" />
   ) : (
     <span className="flex h-full w-full items-center justify-center rounded-full bg-slate-100 text-sm font-bold text-slate-600">
       {(member.fullName || member.username || 'U').charAt(0).toUpperCase()}

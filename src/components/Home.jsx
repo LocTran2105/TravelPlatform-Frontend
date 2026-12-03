@@ -9,9 +9,11 @@ import { HomeGreeting, HomeHero, JourneySteps, SiteFooter } from './site/HomeSec
 import PendingInvitations from './PendingInvitations';
 import RecruitmentBanner from './RecruitmentBanner';
 import TripCard from './TripCard';
-import HomePlaceMap from './HomePlaceMap';
+import LazyHomeMap from './LazyHomeMap';
+import LoadError from './LoadError';
 import useTripActions from './useTripActions';
 import { API_BASE_URL } from '../config/api';
+import { getApiError } from '../api/axiosClient';
 
 // Trang chủ chỉ hiện tối đa ngần này chuyến đi, còn lại xem ở trang cá nhân
 const MAX_HOME_TRIPS = 4;
@@ -34,6 +36,7 @@ const Home = () => {
   // Danh sách chuyến đi của tôi (chủ chuyến đi + chuyến đi tôi tham gia)
   const [myTrips, setMyTrips] = useState([]);
   const [loadingTrips, setLoadingTrips] = useState(false);
+  const [tripsError, setTripsError] = useState('');
 
   const fetchMyTrips = async () => {
     const token = localStorage.getItem('token');
@@ -47,8 +50,9 @@ const Home = () => {
       // Sắp xếp chuyến đi mới nhất lên đầu
       const sortedTrips = [...response.data].sort((a, b) => b.id - a.id);
       setMyTrips(sortedTrips);
+      setTripsError('');
     } catch (error) {
-      console.error("Lỗi lấy danh sách chuyến đi:", error);
+      setTripsError(getApiError(error, 'Không tải được chuyến đi của bạn.'));
     } finally {
       setLoadingTrips(false);
     }
@@ -75,12 +79,7 @@ const Home = () => {
     if (!user || !trip?.user) return false;
     return user.id != null && user.id === trip.user.id;
   };
-  const myRoleLabel = (trip) => {
-    const mine = (trip.members || []).find(
-      (m) => m.status === 'ACCEPTED' && user?.id != null && m.user?.id === user.id
-    );
-    return mine?.role === 'VIEWER' ? 'Chỉ xem' : 'Bạn đồng hành';
-  };
+  const myRoleLabel = (trip) => (trip.myRole === 'VIEWER' ? 'Chỉ xem' : 'Bạn đồng hành');
 
   const handleLogout = () => {
     localStorage.removeItem('token');
@@ -130,7 +129,7 @@ const Home = () => {
               );
             })()}
 
-            <HomeGreeting user={user} trips={myTrips} loading={loadingTrips} onExplore={scrollToMap} />
+            <HomeGreeting user={user} trips={myTrips} loading={loadingTrips || Boolean(tripsError)} onExplore={scrollToMap} />
 
             <div className="mt-12 mb-6 flex flex-wrap items-end justify-between gap-3">
               <div>
@@ -156,6 +155,8 @@ const Home = () => {
                   </div>
                 ))}
               </div>
+            ) : tripsError && myTrips.length === 0 ? (
+              <LoadError message={tripsError} onRetry={fetchMyTrips} />
             ) : myTrips.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-slate-200 bg-[var(--tp-paper)] py-14 text-center">
                 <Compass className="mx-auto mb-4 h-11 w-11 text-slate-300" />
@@ -197,7 +198,7 @@ const Home = () => {
           </section>
 
           {/* ===================== BẢN ĐỒ TRA CỨU ĐỊA ĐIỂM ===================== */}
-          <HomePlaceMap />
+          <LazyHomeMap />
         </>
       ) : (
         <HomeHero />

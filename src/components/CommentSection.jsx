@@ -5,8 +5,13 @@ import { Send, CornerDownRight } from 'lucide-react';
 import ReportDialog from './ReportDialog';
 import { API_BASE_URL } from '../config/api';
 import { confirmDialog } from '../utils/dialog';
+import { avatarUrl } from '../utils/cover';
+import LoadError from './LoadError';
+import { getApiError } from '../api/axiosClient';
 
 const API = `${API_BASE_URL}/api/posts`;
+const PAGE_SIZE = 10;    // số bình luận gốc mỗi lần tải
+const MAX_PAGE = 100;    // khớp CommentService.MAX_PAGE_SIZE
 const MAX_LENGTH = 1000; // khớp CommentService.MAX_CONTENT_LENGTH ở backend
 
 // Khách chưa đăng nhập thì KHÔNG gửi header (trước đây gửi "Bearer null").
@@ -37,10 +42,6 @@ const timeAgo = (value) => {
   return date.toLocaleDateString('vi-VN');
 };
 
-// Tổng bình luận = bình luận gốc + mọi trả lời (khớp commentCount từ backend).
-const countAll = (comments) =>
-  comments.reduce((sum, c) => sum + 1 + (c.replies?.length || 0), 0);
-
 // ---------------------------------------------------------------------------
 // Một dòng bình luận.
 // Phải khai báo Ở NGOÀI CommentSection: trước đây khai báo bên trong nên mỗi
@@ -53,7 +54,7 @@ const CommentItem = ({ comment, isReply = false, canInteract, reportedIds, onRep
       className="h-8 w-8 shrink-0 overflow-hidden rounded-full bg-slate-300"
     >
       {comment.authorAvatar ? (
-        <img src={comment.authorAvatar} alt="" className="h-full w-full object-cover" />
+        <img src={avatarUrl(comment.authorAvatar)} loading="lazy" alt="" className="h-full w-full object-cover" />
       ) : (
         <div className="flex h-full w-full items-center justify-center bg-sky-500 text-xs font-bold text-white">
           {comment.authorName?.charAt(0).toUpperCase()}
@@ -134,6 +135,10 @@ export default function CommentSection({ postId, currentUser, onCountChange }) {
   const [comments, setComments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
+  const [total, setTotal] = useState(0);              // gồm cả trả lời và phần chưa tải
+  const [nextBefore, setNextBefore] = useState(null); // còn bình luận cũ hơn thì khác null
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const listRef = useRef(null);
 
   const [inputValue, setInputValue] = useState('');
   const [replyingTo, setReplyingTo] = useState(null); // { id: id gốc, name }
@@ -153,18 +158,41 @@ export default function CommentSection({ postId, currentUser, onCountChange }) {
 
   // Tải dữ liệu (không đặt state) và áp dụng kết quả tách riêng để effect bên dưới
   // chỉ gọi setState trong callback bất đồng bộ.
-  const loadComments = useCallback(async () => {
-    const res = await axios.get(`${API}/${postId}/comments`, { headers: authHeaders() });
-    return Array.isArray(res.data) ? res.data : [];
+  const loadComments = useCallback(async (params) => {
+    const res = await axios.get(`${API}/${postId}/comments`, { headers: authHeaders(), params: { limit: PAGE_SIZE, ...params } });
+    return res.data;
   }, [postId]);
 
-  const applyComments = useCallback((data) => {
-    setComments(data);
+  // older: ghép phần cũ hơn vào đầu danh sách, không thì thay toàn bộ
+  const applyComments = useCallback((data, older = false) => {
+    setComments((prev) => (older ? [...data.items, ...prev] : data.items));
+    setNextBefore(data.hasMore ? data.nextBefore : null);
+    setTotal(data.total);
     setLoadError('');
-    onCountChangeRef.current?.(countAll(data));
+    onCountChangeRef.current?.(data.total);
   }, []);
 
-  const refreshComments = async () => applyComments(await loadComments());
+  // Sau khi gửi / sửa / xóa: tải lại đúng số bình luận đang xem (thêm 1 cho bình luận vừa gửi)
+  const refreshComments = async () =>
+    applyComments(await loadComments({ limit: Math.min(MAX_PAGE, Math.max(PAGE_SIZE, comments.length + 1)) }));
+
+  const loadOlder = async () => {
+    setLoadingOlder(true);
+    setActionError('');
+    try {
+      applyComments(await loadComments({ before: nextBefore }), true);
+    } catch (error) {
+      setActionError('Không tải được bình luận cũ hơn: ' + errorMessage(error));
+    } finally {
+      setLoadingOlder(false);
+    }
+  };
+
+  const retry = () => {
+    setLoading(true);
+    setLoadError('');
+    loadComments().then((data) => applyComments(data)).catch((error) => setLoadError(getApiError(error, 'Không tải được bình luận.'))).finally(() => setLoading(false));
+  };
 
   useEffect(() => {
     // Component được tạo riêng cho từng bài (trạng thái "đang tải" ban đầu là true),
@@ -175,7 +203,7 @@ export default function CommentSection({ postId, currentUser, onCountChange }) {
         if (!cancelled) applyComments(data);
       })
       .catch((error) => {
-        if (!cancelled) setLoadError(errorMessage(error));
+        if (!cancelled) setLoadError(getApiError(error, 'Không tải được bình luận.'));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -209,8 +237,11 @@ export default function CommentSection({ postId, currentUser, onCountChange }) {
           { headers: authHeaders() }
         );
       }
+      const isNewRoot = !editingId && !replyingTo;
       resetForm();
       await refreshComments();
+      // Bình luận mới nằm cuối danh sách: cuộn tới để thấy ngay
+      if (isNewRoot) requestAnimationFrame(() => listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' }));
     } catch (error) {
       setActionError(errorMessage(error));
     } finally {
@@ -264,28 +295,34 @@ export default function CommentSection({ postId, currentUser, onCountChange }) {
     setReportedIds((prev) => new Set(prev).add(target.id));
   };
 
-  const total = countAll(comments);
-
   return (
     <div className="mt-4 border-t border-slate-100 pt-4">
-      <div className="mb-4 max-h-80 overflow-y-auto pr-2">
+      <div ref={listRef} className="mb-4 max-h-80 overflow-y-auto pr-2">
         {loading ? (
           <p className="text-center text-sm text-slate-400">Đang tải bình luận...</p>
         ) : loadError ? (
-          <p role="alert" className="text-center text-sm text-red-500">{loadError}</p>
+          <LoadError compact message={loadError} onRetry={retry} />
         ) : total > 0 ? (
-          comments.map((comment) => (
-            <CommentItem
-              key={comment.id}
-              comment={comment}
-              canInteract={loggedIn}
-              reportedIds={reportedIds}
-              onReply={startReply}
-              onEdit={startEdit}
-              onDelete={handleDelete}
-              onReport={startReport}
-            />
-          ))
+          <>
+            {nextBefore != null && (
+              <button type="button" onClick={loadOlder} disabled={loadingOlder}
+                className="block text-sm font-semibold text-slate-500 hover:text-slate-800 disabled:opacity-60">
+                {loadingOlder ? 'Đang tải...' : 'Xem bình luận cũ hơn'}
+              </button>
+            )}
+            {comments.map((comment) => (
+              <CommentItem
+                key={comment.id}
+                comment={comment}
+                canInteract={loggedIn}
+                reportedIds={reportedIds}
+                onReply={startReply}
+                onEdit={startEdit}
+                onDelete={handleDelete}
+                onReport={startReport}
+              />
+            ))}
+          </>
         ) : (
           <p className="text-center text-sm italic text-slate-400">
             Chưa có bình luận nào. Hãy là người đầu tiên!

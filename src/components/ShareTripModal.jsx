@@ -15,6 +15,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { API_BASE_URL } from '../config/api';
+import { avatarUrl } from '../utils/cover';
 
 const API = API_BASE_URL;
 
@@ -71,7 +72,7 @@ const copyToClipboard = async (text) => {
 
 const Avatar = ({ src, name, size = 'h-9 w-9' }) =>
   src ? (
-    <img src={src} alt="" className={`${size} shrink-0 rounded-full object-cover`} />
+    <img src={avatarUrl(src)} loading="lazy" alt="" className={`${size} shrink-0 rounded-full object-cover`} />
   ) : (
     <div
       className={`${size} flex shrink-0 items-center justify-center rounded-full bg-slate-200 text-xs font-bold text-slate-600`}

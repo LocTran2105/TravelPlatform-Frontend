@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Heart } from 'lucide-react';
+import { cloudinaryFit } from '../utils/cover';
 
 const SWIPE_THRESHOLD = 40; // px
 
@@ -44,9 +45,9 @@ export default function MediaGallery({ media, showHeart = false, onDoubleClick }
     >
       {/* key={current}: đổi mục thì video cũ bị gỡ ra và dừng phát */}
       {item.type === 'VIDEO' ? (
-        <video key={current} src={item.url} controls playsInline className="h-full w-full object-contain" />
+        <video key={current} src={item.url} controls playsInline preload="metadata" className="h-full w-full object-contain" />
       ) : (
-        <img key={current} src={item.url} alt={`Ảnh ${current + 1} của bài viết`} className="h-full w-full object-contain" />
+        <img key={current} src={cloudinaryFit(item.url, 1600)} alt={`Ảnh ${current + 1} của bài viết`} className="h-full w-full object-contain" />
       )}
 
       {multiple && (

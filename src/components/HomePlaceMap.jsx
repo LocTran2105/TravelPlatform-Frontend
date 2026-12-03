@@ -141,7 +141,7 @@ export default function HomePlaceMap() {
   const points = useMemo(() => places.map((p) => [p.lat, p.lng]), [places]);
 
   return (
-    <section id="home-map" className="mx-auto max-w-7xl scroll-mt-24 px-4 pb-16 pt-6 sm:px-6 lg:px-8">
+    <section className="mx-auto max-w-7xl px-4 pb-16 pt-6 sm:px-6 lg:px-8">
       <div className="mb-5 flex flex-col gap-1">
         <h2 className="text-2xl font-bold text-slate-900">Tra cứu địa điểm</h2>
         <p className="text-sm text-slate-500">Tìm một địa điểm, quán ăn hay khách sạn để xem vị trí trên bản đồ.</p>

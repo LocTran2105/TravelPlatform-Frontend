@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { User, Settings, LogOut, Store, ShieldCheck, ShieldAlert, Megaphone } from 'lucide-react';
 import { normalizeRole } from '../utils/auth.jsx';
 import NotificationBell from './NotificationBell';
+import { avatarUrl } from '../utils/cover';
 
 const UserMenu = ({ user, onLogout }) => {
   const navigate = useNavigate();
@@ -54,7 +55,7 @@ const UserMenu = ({ user, onLogout }) => {
         className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-emerald-100 text-sm font-bold text-emerald-700 ring-2 ring-transparent transition-all hover:ring-emerald-200 focus:outline-none focus-visible:ring-emerald-300"
       >
         {user?.avatar ? (
-          <img src={user.avatar} alt="" className="h-full w-full object-cover" />
+          <img src={avatarUrl(user.avatar)} loading="lazy" alt="" className="h-full w-full object-cover" />
         ) : (
           initial
         )}

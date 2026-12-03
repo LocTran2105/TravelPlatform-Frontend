@@ -13,6 +13,8 @@ import PortalAccountMenu from '../components/portal/PortalAccountMenu';
 import { PORTAL_COUNTS_EVENT } from '../utils/portalEvents';
 import { getPending, subscribePending } from '../utils/loadingBus';
 import PageLoader from '../components/site/PageLoader';
+import ErrorBoundary from '../components/ErrorBoundary';
+import useStoredUser from '../hooks/useStoredUser';
 
 const PORTALS = {
   partner: {
@@ -46,9 +48,9 @@ const PORTALS = {
   },
 };
 
+const SETTINGS_LABEL = 'Tài khoản của tôi';
 const COLLAPSE_KEY = 'portal-sidebar-collapsed';
 const readCollapsed = () => { try { return localStorage.getItem(COLLAPSE_KEY) === '1'; } catch { return false; } };
-const readUser = () => { try { return JSON.parse(localStorage.getItem('user') || '{}'); } catch { return {}; } };
 
 const timeFormat = new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' });
 const dayFormat = new Intl.DateTimeFormat('vi-VN', { weekday: 'long', day: 'numeric', month: 'numeric', timeZone: 'Asia/Ho_Chi_Minh' });
@@ -148,7 +150,8 @@ export default function PortalLayout({ type }) {
   const now = useNow();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(readCollapsed);
-  const [user] = useState(readUser);
+  const user = useStoredUser() || {};
+  const settingsPath = `/${type}/settings`;
   const shellRef = useRef(null);
   const pending = useSyncExternalStore(subscribePending, getPending);
   usePointerEffects(shellRef);
@@ -220,10 +223,7 @@ export default function PortalLayout({ type }) {
             <NavLink to="/home" end onClick={closeMobile} title={collapsed ? 'Về trang chủ' : undefined} className="portal-nav-link">
               <Home size={18} aria-hidden="true" /><span>Về trang chủ</span>
             </NavLink>
-            <NavLink to="/settings" state={{ from: pathname, fromLabel: config.name }} onClick={closeMobile}
-              title={collapsed ? 'Tài khoản của tôi' : undefined} className="portal-nav-link">
-              <KeyRound size={18} aria-hidden="true" /><span>Tài khoản của tôi</span>
-            </NavLink>
+            {renderLink({ to: settingsPath, label: SETTINGS_LABEL, icon: KeyRound })}
             {(config.shortcuts || []).map(({ to, label, icon: Icon }) => (
               <NavLink key={to} to={to} onClick={closeMobile} title={collapsed ? label : undefined}
                 className={({ isActive }) => `portal-nav-link ${isActive ? 'active' : ''}`}>
@@ -256,7 +256,7 @@ export default function PortalLayout({ type }) {
               <nav className="portal-breadcrumb" aria-label="Vị trí">
                 <span>{config.name}</span>
                 <ChevronRight size={14} aria-hidden="true" />
-                <strong>{current?.label || 'Tổng quan'}</strong>
+                <strong>{pathname === settingsPath ? SETTINGS_LABEL : current?.label || 'Tổng quan'}</strong>
               </nav>
             </div>
             <div className="portal-topbar-right">
@@ -267,7 +267,7 @@ export default function PortalLayout({ type }) {
               </div>
               <ThemeToggle theme={theme} onToggle={toggleTheme} />
               <PortalAccountMenu user={user} displayName={displayName} roleLabel={config.role}
-                portalName={config.name} onLogout={logout} />
+                settingsPath={settingsPath} onLogout={logout} />
             </div>
           </header>
 
@@ -282,7 +282,9 @@ export default function PortalLayout({ type }) {
                 exit={{ opacity: 0, filter: 'blur(6px)', transition: { duration: 0.22 } }}
                 transition={{ duration: 0.4, ease: [0.2, 0.7, 0.2, 1] }}
               >
-                <Suspense fallback={<PageLoader inline />}>{outlet}</Suspense>
+                <ErrorBoundary inline resetKey={pathname}>
+                  <Suspense fallback={<PageLoader inline />}>{outlet}</Suspense>
+                </ErrorBoundary>
               </motion.div>
             </AnimatePresence>
           </div>

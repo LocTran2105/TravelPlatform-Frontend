@@ -32,6 +32,8 @@ import OptimizeItineraryDialog from './OptimizeItineraryDialog';
 import TodayPanel from './TodayPanel';
 import useTripWeather from '../hooks/useTripWeather';
 import ExpenseDialogs from './ExpenseDialogs';
+import LoadError from './LoadError';
+import usePlaceReviews from '../hooks/usePlaceReviews';
 import EditTripDialog from './EditTripDialog';
 import TripReviews from './TripReviews';
 import TripNotesPanel from './TripNotesPanel';
@@ -259,8 +261,9 @@ const TripDetail = () => {
   // ================= STATES CHO PANEL TRƯỢT =================
   const [coverImage, setCoverImage] = useState('');
   const [placeInfo, setPlaceInfo] = useState({ extract: '', loading: false });
-  const [placeReviews, setPlaceReviews] = useState([]); 
+  const placeReviews = usePlaceReviews();
   const [placePosts, setPlacePosts] = useState([]); 
+  const [placePostsError, setPlacePostsError] = useState(false);
   const [infoTab, setInfoTab] = useState('intro');
   // Báo cáo đánh giá địa điểm vi phạm: reportTarget = đánh giá đang mở hộp thoại; reportedReviewIds = các đánh giá đã báo cáo trong phiên này
   const [reportTarget, setReportTarget] = useState(null);
@@ -272,7 +275,6 @@ const TripDetail = () => {
   const [isSubmittingReview, setIsSubmittingReview] = useState(false);
   
   const [showReviewForm, setShowReviewForm] = useState(false);
-  const [visibleReviewsCount, setVisibleReviewsCount] = useState(3);
 
   // ================= STATES CHO KHỐI MỞ RỘNG (OVERVIEW) =================
   const [editTripOpen, setEditTripOpen] = useState(false);
@@ -354,6 +356,8 @@ const TripDetail = () => {
   const uploadLabel = uploadPercent > 0 && uploadPercent < 100 ? `Đang tải lên ${uploadPercent}%` : 'Đang xử lý...';
 
   // Ngân sách & chi tiêu
+  const [expensesError, setExpensesError] = useState('');
+  const [membersError, setMembersError] = useState('');
   const [expenseData, setExpenseData] = useState({ currentUserId: null, members: [], expenses: [] });
   const [expenseSort, setExpenseSort] = useState('newest');
   const [expenseDialog, setExpenseDialog] = useState(null); // null | { step: 'form' | 'item' }
@@ -418,8 +422,14 @@ const TripDetail = () => {
   // Dữ liệu đang chọn trong form "Thêm chi phí"
   const selectedExpenseDest = allDestinations.find(d => d.id === expenseForm.destinationId) || null;
   const selectedExpenseCategory = expenseForm.category ? CATEGORY_MAP[expenseForm.category] : null;
-  const splitCount = expenseForm.splitUserIds.length;
-  const splitShare = splitCount > 0 && Number(expenseForm.amount) > 0 ? Math.floor(Number(expenseForm.amount) / splitCount) : 0;
+  // Phần mỗi người phải trả, chia đúng như server: đồng lẻ dồn cho những người đứng đầu danh sách
+  const splitShareOf = (userId) => {
+    const amount = Math.round(Number(expenseForm.amount)) || 0;
+    const index = expenseForm.splitUserIds.indexOf(userId);
+    const count = expenseForm.splitUserIds.length;
+    if (index < 0 || amount <= 0) return 0;
+    return Math.floor(amount / count) + (index < amount % count ? 1 : 0);
+  };
   const fetchTripDetails = async () => {
     try {
       const token = localStorage.getItem('token');
@@ -449,8 +459,12 @@ const TripDetail = () => {
     let cancelled = false;
     axios.get(`${API_BASE_URL}/api/trips/${tripId}/stays`, { headers: { Authorization: `Bearer ${token}` } })
       .then((res) => { if (!cancelled) setStays(Array.isArray(res.data) ? res.data : []); })
-      // Bảng trip_stays chưa tạo (chưa chạy SQL mới) hoặc không có quyền: coi như chưa có nơi ở.
-      .catch(() => { if (!cancelled) setStays([]); });
+      .catch((err) => {
+        if (cancelled) return;
+        setStays([]);
+        // Người ngoài xem chuyến công khai không có quyền xem nơi ở: coi như chưa có. Lỗi khác thì báo.
+        if (![401, 403, 404].includes(err?.response?.status)) toast.error(getApiError(err, 'Không tải được nơi ở của chuyến đi.'));
+      });
     return () => { cancelled = true; };
   }, [tripId, staysReload]);
 
@@ -465,11 +479,11 @@ const TripDetail = () => {
         if (cancelled) return;
         setMembers(Array.isArray(res.data) ? res.data : []);
         setMembersLoaded(true);
+        setMembersError('');
       })
       .catch((err) => {
         if (cancelled) return;
-        console.error('Lỗi tải thành viên:', err);
-        toast.error(getApiError(err, 'Không tải được danh sách thành viên, một số nút chỉnh sửa có thể bị ẩn.'));
+        setMembersError(getApiError(err, 'Không tải được danh sách thành viên.'));
       });
     return () => { cancelled = true; };
   }, [tripId, membersReload]);
@@ -492,6 +506,8 @@ const TripDetail = () => {
   const tripNotes = useTripNotes(trip, canEdit);
   // Đánh giá chuyến đi: thành viên đã tham gia (không phải người chỉ xem), sau ngày kết thúc
   const todayIso = toLocalIsoDate(new Date());
+  // Khoản chi ghi muộn nhất là hôm nay hoặc ngày kết thúc chuyến đi (tiền cọc trả trước vẫn ghi được)
+  const maxExpenseDate = [todayIso, String(trip?.endDate || '').slice(0, 10)].sort().pop();
   const tripEnded = Boolean(trip?.endDate) && String(trip.endDate).slice(0, 10) <= todayIso;
   const isParticipant = myRole === 'OWNER' || myRole === 'EDITOR' || myRole === 'MEMBER';
   const reviewHint = !isParticipant ? ''
@@ -872,6 +888,29 @@ const TripDetail = () => {
     }
   };
 
+  // Bài đăng của cộng đồng gắn với địa điểm đang xem (kèm ảnh bìa nếu địa điểm chưa có ảnh của đối tác)
+  const loadPlacePosts = async (dest, requestId = activeDestinationRequestRef.current) => {
+    setPlacePostsError(false);
+    try {
+      // Gửi kèm token để thấy cả bài chỉ bạn bè / người theo dõi được xem.
+      const token = localStorage.getItem('token');
+      const lat = Number(dest.latitude ?? dest.lat);
+      const lng = Number(dest.longitude ?? dest.lng);
+      const params = { name: dest.placeName || '', limit: 30 };
+      if (Number.isFinite(lat) && Number.isFinite(lng) && (lat !== 0 || lng !== 0)) Object.assign(params, { lat, lng });
+      const postsRes = await axios.get(`${API_BASE_URL}/api/posts/near`, { params, headers: token ? { Authorization: `Bearer ${token}` } : {} });
+      if (requestId !== activeDestinationRequestRef.current) return; // đã chuyển sang địa điểm khác
+      // Nhận bài theo tên + tọa độ (ô tìm ở Cộng đồng có thể trả tên/tọa độ hơi khác cho cùng một quán).
+      const relatedPosts = (Array.isArray(postsRes.data) ? postsRes.data : []).filter(p => postMatchesPlace(p, dest));
+      setPlacePosts(relatedPosts);
+
+      const firstPostWithImg = relatedPosts.find(p => p.imageUrls && p.imageUrls.length > 0);
+      if (firstPostWithImg && !destCovers[String(getDestPlaceId(dest))]) setCoverImage(firstPostWithImg.imageUrls[0]);
+    } catch {
+      if (requestId === activeDestinationRequestRef.current) setPlacePostsError(true);
+    }
+  };
+
   const handleDestinationClick = async (dest, idx) => {
     const requestId = ++activeDestinationRequestRef.current;
     // Đã mở panel chi tiết thì card xem nhanh không cần nữa (trên màn hình cảm ứng không có mouseleave để tự tắt).
@@ -887,37 +926,23 @@ const TripDetail = () => {
     // Ảnh Partner đã được Admin duyệt (đã tải sẵn cho cả chuyến đi) được ưu tiên hơn ảnh bài đăng.
     const partnerCover = destCovers[String(getDestPlaceId(dest))] || null;
     setCoverImage(partnerCover || fallbackImage);
+    setPlacePosts([]);
+    loadPlacePosts(dest, requestId);
+    placeReviews.load(dest.placeName);
 
     try {
       const wikiUrl = `https://vi.wikipedia.org/w/api.php?action=query&prop=extracts&exintro&explaintext&titles=${encodeURIComponent(dest.placeName)}&format=json&origin=*`;
       const wikiRes = await fetch(wikiUrl);
       const wikiData = await wikiRes.json();
+      if (requestId !== activeDestinationRequestRef.current) return; // đã chuyển sang địa điểm khác
       const pages = wikiData.query.pages;
       const pageId = Object.keys(pages)[0];
       if (pageId !== "-1" && pages[pageId].extract) setPlaceInfo({ extract: pages[pageId].extract, loading: false });
       else setPlaceInfo({ extract: `Không tìm thấy thông tin trên Wikipedia.`, loading: false });
-    } catch { setPlaceInfo({ extract: 'Không thể tải thông tin lúc này.', loading: false }); }
+    } catch {
+      if (requestId === activeDestinationRequestRef.current) setPlaceInfo({ extract: 'Không thể tải thông tin lúc này.', loading: false });
+    }
 
-    try {
-      // Gửi kèm token để thấy cả bài chỉ bạn bè / người theo dõi được xem.
-      const token = localStorage.getItem('token');
-      const lat = Number(dest.latitude ?? dest.lat);
-      const lng = Number(dest.longitude ?? dest.lng);
-      const params = { name: dest.placeName || '', limit: 30 };
-      if (Number.isFinite(lat) && Number.isFinite(lng) && (lat !== 0 || lng !== 0)) Object.assign(params, { lat, lng });
-      const postsRes = await axios.get(`${API_BASE_URL}/api/posts/near`, { params, headers: token ? { Authorization: `Bearer ${token}` } : {} });
-      // Nhận bài theo tên + tọa độ (ô tìm ở Cộng đồng có thể trả tên/tọa độ hơi khác cho cùng một quán).
-      const relatedPosts = (Array.isArray(postsRes.data) ? postsRes.data : []).filter(p => postMatchesPlace(p, dest));
-      if (requestId !== activeDestinationRequestRef.current) return; // đã chuyển sang địa điểm khác
-      setPlacePosts(relatedPosts);
-      
-      const firstPostWithImg = relatedPosts.find(p => p.imageUrls && p.imageUrls.length > 0);
-      if (!partnerCover && firstPostWithImg && requestId === activeDestinationRequestRef.current) {
-        setCoverImage(firstPostWithImg.imageUrls[0]);
-      }
-    } catch (e) { console.error(e); }
-
-    fetchReviews(dest.placeName);
   };
 
   // Quản lý trạng thái cập nhật Địa điểm & Đồng bộ với Server
@@ -966,9 +991,9 @@ const TripDetail = () => {
         headers: { Authorization: `Bearer ${token}` }
       });
       setExpenseData(res.data);
+      setExpensesError('');
     } catch (e) {
-      console.error('Lỗi tải chi phí:', e);
-      toast.error(getApiError(e, 'Không tải được danh sách chi phí.'));
+      setExpensesError(getApiError(e, 'Không tải được danh sách chi phí.'));
     }
   };
   // Tải lại khi đổi chuyến đi hoặc thành viên thay đổi (danh sách người trả / người chia tiền)
@@ -1026,6 +1051,8 @@ const TripDetail = () => {
     if (!expenseForm.destinationId && !expenseForm.category) { setExpenseError('Hãy chọn mục chi phí (địa điểm hoặc danh mục).'); return; }
     if (!expenseForm.payerId) { setExpenseError('Vui lòng chọn người trả tiền.'); return; }
     if (expenseForm.splitMode === 'equal' && expenseForm.splitUserIds.length === 0) { setExpenseError('Hãy chọn ít nhất 1 người để chia tiền.'); return; }
+
+    if (expenseForm.date && expenseForm.date > maxExpenseDate) { setExpenseError('Ngày chi không được sau ngày kết thúc chuyến đi.'); return; }
 
     const payload = {
       title: selectedExpenseDest ? selectedExpenseDest.placeName : (selectedExpenseCategory ? selectedExpenseCategory.label : null),
@@ -1145,7 +1172,7 @@ const TripDetail = () => {
       });
       setVisitDialog(null);
       setVisitFiles([]);
-      await fetchReviews(placeName);
+      await placeReviews.load(placeName);
       // Mở panel ở tab Đánh giá để người dùng thấy đánh giá vừa gửi
       setInfoTab('reviews');
       setIsPanelOpen(true);
@@ -1198,17 +1225,7 @@ const TripDetail = () => {
   };
 
 
-  // LOGIC ĐÁNH GIÁ ĐỊA ĐIỂM
-  const fetchReviews = async (locName) => {
-    try {
-      const token = localStorage.getItem('token');
-      const res = await axios.get(`${API_BASE_URL}/api/place-reviews?locationName=${encodeURIComponent(locName)}`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {}
-      });
-      setPlaceReviews(res.data);
-    } catch (e) { console.error(e); }
-  };
-
+  // ĐÁNH GIÁ ĐỊA ĐIỂM (danh sách + thống kê: hooks/usePlaceReviews)
   const submitReview = async () => {
     if (!newReviewText.trim() && newReviewFiles.length === 0) {
       toast.error('Hãy viết nội dung hoặc đính kèm ảnh/video trước khi đăng.');
@@ -1232,7 +1249,7 @@ const TripDetail = () => {
       setNewReviewRating(5);
       setNewReviewFiles([]);
       setShowReviewForm(false); // chỉ đóng form khi gửi thành công, lỗi thì giữ nguyên nội dung đã nhập
-      fetchReviews(activeDestination.placeName);
+      placeReviews.load(activeDestination.placeName);
     } catch (e) {
       toast.error(getApiError(e, "Lỗi kết nối đến máy chủ. Vui lòng thử lại"));
     } finally {
@@ -1248,16 +1265,6 @@ const TripDetail = () => {
       id: review.id,
       label: `đánh giá của ${review.authorName || 'người dùng'}${place ? ` về ${place}` : ''}`,
     });
-  };
-
-  const toggleLikeReview = async (reviewId) => {
-    try {
-      const token = localStorage.getItem('token');
-      await axios.post(`${API_BASE_URL}/api/place-reviews/${reviewId}/like`, {}, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      fetchReviews(activeDestination.placeName); 
-    } catch { toast.info("Bạn cần đăng nhập để thả tim."); }
   };
 
   // Cuộn khung chính tới một phần tử. Trong lúc cuộn mượt, tạm tắt bộ theo dõi để thanh bên không nhấp nháy qua các mục ở giữa.
@@ -1469,18 +1476,6 @@ const TripDetail = () => {
     setIsPanelOpen(false);
     showHover(dest.id, 'select', 0, true);
   };
-
-  // THỐNG KÊ ĐÁNH GIÁ (Google Maps Style)
-  const reviewStats = useMemo(() => {
-    if (!placeReviews || placeReviews.length === 0) return { avg: 0, total: 0, distribution: {5:0, 4:0, 3:0, 2:0, 1:0} };
-    const stats = { total: placeReviews.length, sum: 0, distribution: {5:0, 4:0, 3:0, 2:0, 1:0} };
-    placeReviews.forEach(r => {
-      stats.sum += r.rating;
-      stats.distribution[r.rating] = (stats.distribution[r.rating] || 0) + 1;
-    });
-    stats.avg = (stats.sum / stats.total).toFixed(1);
-    return stats;
-  }, [placeReviews]);
 
   // Tính tuyến đường: mỗi ngày 1 request, chỉ chạy lại khi toạ độ/thứ tự thật sự đổi (routeKey) hoặc đổi ngày đang xem.
   // Ngày đang xem được tính trước; request cũ bị huỷ nên kết quả cũ không thể ghi đè kết quả mới.
@@ -1751,6 +1746,12 @@ const TripDetail = () => {
       <div ref={scrollRef} className="flex-1 flex flex-col h-full bg-slate-50 relative overflow-y-auto scroll-smooth max-lg:min-h-0 max-lg:pb-20">
         
         {/* --- PHẦN 1: TỔNG QUAN --- */}
+        {membersError && (
+          <div role="alert" className="m-4 flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800">
+            {membersError} Một số nút chỉnh sửa có thể bị ẩn.
+            <button type="button" onClick={() => setMembersReload((n) => n + 1)} className="tp-btn-ghost px-4 py-1.5 text-sm">Thử lại</button>
+          </div>
+        )}
         <section id="section-overview" ref={(el) => { sectionRefs.current.overview = el; }} className="shrink-0 pb-12">
           <div>
             <div className="tp-kenburns h-[300px] w-full relative overflow-hidden bg-slate-800">
@@ -1950,7 +1951,8 @@ const TripDetail = () => {
               </label>
             </div>
 
-            {sortedExpenses.length === 0 ? (
+            {expensesError && <LoadError message={expensesError} onRetry={fetchExpenses} />}
+            {expensesError && sortedExpenses.length === 0 ? null : sortedExpenses.length === 0 ? (
               <div className="py-14 text-center text-slate-400">
                 <Receipt className="w-12 h-12 mx-auto mb-3 text-slate-300" />
                 <p className="font-semibold">Chưa có khoản chi nào</p>
@@ -2035,7 +2037,6 @@ const TripDetail = () => {
           placeReviews={placeReviews}
           placePosts={placePosts}
           placeInfo={placeInfo}
-          reviewStats={reviewStats}
           showReviewForm={showReviewForm}
           setShowReviewForm={setShowReviewForm}
           setNewReviewRating={setNewReviewRating}
@@ -2047,9 +2048,8 @@ const TripDetail = () => {
           isSubmittingReview={isSubmittingReview}
           submitReview={submitReview}
           uploadLabel={uploadLabel}
-          visibleReviewsCount={visibleReviewsCount}
-          toggleLikeReview={toggleLikeReview}
-          setVisibleReviewsCount={setVisibleReviewsCount}
+          placePostsError={placePostsError}
+          onRetryPosts={() => loadPlacePosts(activeDestination)}
           onReportReview={openReviewReport}
           reportedReviewIds={reportedReviewIds}
         />
@@ -2113,7 +2113,8 @@ const TripDetail = () => {
         selectedExpenseCategory={selectedExpenseCategory}
         expenseData={expenseData}
         toggleSplitUser={toggleSplitUser}
-        splitShare={splitShare}
+        splitShareOf={splitShareOf}
+        maxExpenseDate={maxExpenseDate}
         expenseError={expenseError}
         submitExpense={submitExpense}
         isSavingExpense={isSavingExpense}

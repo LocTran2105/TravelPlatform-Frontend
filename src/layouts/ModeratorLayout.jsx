@@ -1,12 +1,14 @@
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { History, Home, KeyRound, LayoutDashboard, ListChecks, LogOut, ShieldCheck, ShieldAlert } from 'lucide-react';
 import { motion } from 'motion/react';
 import axiosClient from '../api/axiosClient';
 import useAsyncData from '../utils/useAsyncData';
-import { readStoredUser, roleLabel } from '../utils/moderation';
+import { roleLabel } from '../utils/moderation';
 import SiteThemeToggle from '../components/site/SiteThemeToggle';
 import PageLoader from '../components/site/PageLoader';
+import ErrorBoundary from '../components/ErrorBoundary';
+import useStoredUser from '../hooks/useStoredUser';
 
 const STATS_REFRESH_MS = 60 * 1000;
 
@@ -22,7 +24,7 @@ const SidePill = ({ show }) => (show ? <motion.span layoutId="mod-side-pill" cla
 export default function ModeratorLayout() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const [user] = useState(readStoredUser);
+  const user = useStoredUser();
   const { data: stats, reload } = useAsyncData(() => axiosClient.get('/api/moderation/stats').then((r) => r.data), 'stats');
 
   // Làm mới thống kê định kỳ để số "chờ xử lý" không bị cũ khi để trang mở lâu
@@ -75,9 +77,9 @@ export default function ModeratorLayout() {
         <div className="space-y-1 border-t border-slate-100 p-3">
           <Link to="/home" className={navClass(false)}><Home className="h-[18px] w-[18px] shrink-0" /> Về trang chủ</Link>
           {isAdmin && <Link to="/admin" className={navClass(false)}><ShieldAlert className="h-[18px] w-[18px] shrink-0" /> Khu quản trị</Link>}
-          <Link to="/settings" state={{ from: pathname, fromLabel: 'Khu kiểm duyệt' }} className={navClass(false)}>
-            <KeyRound className="h-[18px] w-[18px] shrink-0" /> Tài khoản của tôi
-          </Link>
+          <NavLink to="/moderation/settings" className={({ isActive }) => navClass(isActive)}>
+            {({ isActive }) => (<><SidePill show={isActive} /><KeyRound className="h-[18px] w-[18px] shrink-0" /> Tài khoản của tôi</>)}
+          </NavLink>
           <button type="button" onClick={logout} className={navClass(false)}><LogOut className="h-[18px] w-[18px] shrink-0" /> Đăng xuất</button>
           {user && (
             <div className="mt-2 rounded-xl bg-slate-50 px-3 py-2.5">
@@ -90,9 +92,11 @@ export default function ModeratorLayout() {
 
       <main className="h-full flex-1 overflow-y-auto">
         <div className="mx-auto max-w-5xl px-6 py-8 sm:px-10">
-          <Suspense fallback={<PageLoader inline />}>
-            <Outlet context={{ stats, refreshStats: reload }} />
-          </Suspense>
+          <ErrorBoundary inline resetKey={pathname}>
+            <Suspense fallback={<PageLoader inline />}>
+              <Outlet context={{ stats, refreshStats: reload }} />
+            </Suspense>
+          </ErrorBoundary>
         </div>
       </main>
     </div>

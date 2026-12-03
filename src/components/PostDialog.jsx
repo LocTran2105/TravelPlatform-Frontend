@@ -9,6 +9,7 @@ import MediaGallery from './MediaGallery';
 import CommentSection from './CommentSection';
 import ReportDialog from './ReportDialog';
 import PostTripCard from './PostTripCard';
+import { avatarUrl } from '../utils/cover';
 
 const FOCUSABLE = 'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), video[controls], [tabindex]:not([tabindex="-1"])';
 
@@ -123,7 +124,7 @@ export default function PostDialog({ post, currentUser, showVisibility = false, 
               className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-sky-500 text-sm font-bold text-white"
               aria-label={`Trang cá nhân của ${post.authorName || post.authorUsername}`}
             >
-              {post.authorAvatar ? <img src={post.authorAvatar} alt="" className="h-full w-full object-cover" /> : initial}
+              {post.authorAvatar ? <img src={avatarUrl(post.authorAvatar)} loading="lazy" alt="" className="h-full w-full object-cover" /> : initial}
             </Link>
             <div className="min-w-0">
               <Link to={`/profile/${post.authorUsername}`} className="block truncate font-bold leading-none text-slate-900 hover:underline">

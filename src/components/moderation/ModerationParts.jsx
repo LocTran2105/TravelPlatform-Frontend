@@ -1,5 +1,6 @@
 import { AlertTriangle, ChevronLeft, ChevronRight, EyeOff, Loader2, Play, Trash2 } from 'lucide-react';
 import { typeLabel, reasonLabel, roleLabel } from '../../utils/moderation';
+import { avatarUrl } from '../../utils/cover';
 
 // Các phần giao diện nhỏ dùng chung trong khu kiểm duyệt.
 
@@ -50,7 +51,7 @@ export const Avatar = ({ author, size = 'h-9 w-9' }) => {
   const initial = (author?.fullName || author?.username || 'U').trim().charAt(0).toUpperCase() || 'U';
   return (
     <div className={`${size} shrink-0 overflow-hidden rounded-full bg-slate-200 text-sm font-bold text-slate-600 flex items-center justify-center`}>
-      {author?.avatar ? <img src={author.avatar} alt="" className="h-full w-full object-cover" /> : initial}
+      {author?.avatar ? <img src={avatarUrl(author.avatar)} loading="lazy" alt="" className="h-full w-full object-cover" /> : initial}
     </div>
   );
 };

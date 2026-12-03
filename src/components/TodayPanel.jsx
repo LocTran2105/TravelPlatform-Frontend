@@ -96,11 +96,21 @@ export default function TodayPanel({ tripId, trip, canEdit, transport, onArrived
     return () => { cancelled = true; };
   }, [requestKey]); // eslint-disable-line react-hooks/exhaustive-deps -- requestKey đã gồm tripId + body + tick
 
-  // Giờ thật: tự cập nhật mỗi 5 phút (giờ giả lập thì đứng yên)
+  // Giờ thật: tự cập nhật mỗi 5 phút (giờ giả lập thì đứng yên). Tab đang ẩn thì nghỉ, quay lại mà đã cũ thì tính ngay.
   useEffect(() => {
     if (preview?.time) return undefined;
-    const timer = setInterval(() => setTick((n) => n + 1), REFRESH_MS);
-    return () => clearInterval(timer);
+    let last = Date.now();
+    const refreshIfDue = () => {
+      if (document.hidden || Date.now() - last < REFRESH_MS) return;
+      last = Date.now();
+      setTick((n) => n + 1);
+    };
+    const timer = setInterval(refreshIfDue, 30 * 1000);
+    document.addEventListener('visibilitychange', refreshIfDue);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', refreshIfDue);
+    };
   }, [preview?.time]);
 
   const locate = () => {
@@ -139,8 +149,13 @@ export default function TodayPanel({ tripId, trip, canEdit, transport, onArrived
       setShowReplan(false);
       onApplied?.({ filledTimes: times });
     } catch (err) {
-      toast.error(getApiError(err, 'Không áp dụng được thứ tự mới.'));
-      if (err?.response?.status === 409) setTick((n) => n + 1);
+      if (err?.response?.status === 409) {
+        toast.info('Lịch trình vừa được thay đổi nên đề xuất cũ không còn đúng. Đã tính lại, hãy xem rồi áp dụng.');
+        onApplied?.({ filledTimes: {} });
+        setTick((n) => n + 1);
+      } else {
+        toast.error(getApiError(err, 'Không áp dụng được thứ tự mới.'));
+      }
     } finally {
       setApplying(false);
     }
@@ -155,7 +170,10 @@ export default function TodayPanel({ tripId, trip, canEdit, transport, onArrived
 
   if (!data) {
     return loading && !result.error ? null : result.error ? (
-      <div className="mb-6 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-500">{result.error}</div>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600">
+        {result.error}
+        <button type="button" onClick={() => setTick((n) => n + 1)} className="tp-btn-ghost px-3 py-1.5 text-xs">Thử lại</button>
+      </div>
     ) : null;
   }
 

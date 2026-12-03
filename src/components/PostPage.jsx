@@ -17,6 +17,7 @@ export default function PostPage() {
   const [state, setState] = useState({ id: null, status: 'loading', message: '' });
   const postActions = usePostActions(setPosts);
   const currentUser = getStoredUser();
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -32,13 +33,14 @@ export default function PostPage() {
         setState({
           id: postId,
           status: 'error',
+          canRetry: status !== 404 && status !== 400,
           message: status === 404 || status === 400
             ? 'Bài viết không tồn tại, đã bị xóa hoặc bạn không có quyền xem.'
             : 'Không tải được bài viết. Vui lòng thử lại.',
         });
       });
     return () => { cancelled = true; };
-  }, [postId]);
+  }, [postId, attempt]);
 
   const post = state.id === postId ? posts[0] : null;
   const close = () => {
@@ -56,7 +58,15 @@ export default function PostPage() {
         <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-sm">
           <p className="text-lg font-bold text-slate-800">Không mở được bài viết</p>
           <p className="mt-2 text-sm text-slate-500">{state.message}</p>
-          <Link to="/community" className="tp-btn-primary mt-6 inline-flex rounded-full px-5 py-2 text-sm">Về trang Cộng đồng</Link>
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+            {state.canRetry && (
+              <button type="button" className="tp-btn-primary px-5 py-2 text-sm"
+                onClick={() => { setState({ id: null, status: 'loading', message: '' }); setAttempt((n) => n + 1); }}>
+                Thử lại
+              </button>
+            )}
+            <Link to="/community" className={`${state.canRetry ? 'tp-btn-ghost' : 'tp-btn-primary'} px-5 py-2 text-sm`}>Về trang Cộng đồng</Link>
+          </div>
         </div>
       </div>
     );

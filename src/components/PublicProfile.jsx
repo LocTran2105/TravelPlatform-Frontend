@@ -11,11 +11,32 @@ import useTripActions from './useTripActions';
 import PostCard from './PostCard';
 import PostDialog from './PostDialog';
 import usePostActions from './usePostActions';
+import { toast } from '../utils/toast';
+import LoadError from './LoadError';
+import PageLoader from './site/PageLoader';
 import { API_BASE_URL } from '../config/api';
+
+const POSTS_PAGE_SIZE = 12;
+const FOLLOW_PAGE_SIZE = 20; // khớp FollowController
+const authHeaders = () => {
+  const token = localStorage.getItem('token');
+  return token ? { Authorization: `Bearer ${token}` } : {};
+};
+/** Một trang bài viết của người dùng: { items, hasMore, nextCursor }. */
+const fetchUserPosts = (username, before) =>
+  axios.get(`${API_BASE_URL}/api/posts/user/${encodeURIComponent(username)}`, {
+    headers: authHeaders(),
+    params: { size: POSTS_PAGE_SIZE, ...(before ? { before } : {}) },
+  }).then((res) => res.data);
 
 const PublicProfile = () => {
   const [posts, setPosts] = useState([]);
   const [postsError, setPostsError] = useState(false);
+  const [postsCursor, setPostsCursor] = useState(null); // khác null: còn bài cũ hơn
+  const [loadingMorePosts, setLoadingMorePosts] = useState(false);
+  const [tripsError, setTripsError] = useState(false);
+  const [profileError, setProfileError] = useState(false); // lỗi mạng / máy chủ, khác với "không tồn tại"
+  const [attempt, setAttempt] = useState(0);
   // Bài viết đang mở trong hộp thoại: nhớ cả hồ sơ đang xem để tự đóng khi chuyển sang hồ sơ khác
   const [openPost, setOpenPost] = useState(null); // { id, owner }
   const { username } = useParams(); // URL có thể là /profile hoặc /profile/loctran
@@ -49,6 +70,7 @@ const PublicProfile = () => {
 
     const loadData = async () => {
       setLoading(true);
+      setProfileError(false);
       try {
         let loggedInUser = null;
 
@@ -59,8 +81,9 @@ const PublicProfile = () => {
             loggedInUser = resCurrentUser.data;
             setCurrentUser(loggedInUser);
           } catch (err) {
-            console.error("Lỗi xác thực, token có thể đã hết hạn", err);
-            localStorage.removeItem('token'); // Clear token nếu lỗi
+            // 401 đã được interceptor xử lý; lỗi mạng thì vẫn xem tiếp như khách, KHÔNG xóa phiên đăng nhập
+            console.error('Không tải được tài khoản đang đăng nhập', err);
+            if (!username && !err.response) { setProfileError(true); return; }
           }
         }
 
@@ -87,6 +110,7 @@ const PublicProfile = () => {
         } catch (error) {
           console.error('Không tải được hồ sơ người dùng', error);
           setProfileUser(null);
+          setProfileError(error.response?.status !== 404);
           return;
         }
         setProfileUser(profile);
@@ -97,25 +121,24 @@ const PublicProfile = () => {
         // (/my-trips gồm cả chuyến đi mình chỉ là bạn đồng hành nên không dùng ở đây.)
         const tripsUrl = `${API_BASE_URL}/api/trips/user/${encodeURIComponent(targetUsername)}`;
 
-        const postsUrl = `${API_BASE_URL}/api/posts/user/${encodeURIComponent(targetUsername)}`; // URL BÀI ĐĂNG
-
-        const [followerRes, followingRes, tripsRes, infoRes, postsRes] = await Promise.allSettled([ // THÊM postsRes
+        const [followerRes, followingRes, tripsRes, infoRes, postsRes] = await Promise.allSettled([
           axios.get(`${API_BASE_URL}/api/social/users/${encodeURIComponent(targetUsername)}/followers`, { headers }),
           axios.get(`${API_BASE_URL}/api/social/users/${encodeURIComponent(targetUsername)}/following`, { headers }),
           axios.get(tripsUrl, { headers }),
           axios.get(`${API_BASE_URL}/api/social/users/${encodeURIComponent(targetUsername)}/follow-info`, { headers }),
-          axios.get(postsUrl, { headers }) // GỌI API BÀI ĐĂNG
+          fetchUserPosts(targetUsername)
         ]);
 
         
         // XỬ LÝ BÀI ĐĂNG (tách riêng, không nằm trong readPage nữa)
         if (postsRes.status === 'fulfilled') {
-          const postsData = postsRes.value.data;
-          setPosts(Array.isArray(postsData) ? postsData : postsData?.items ?? postsData?.content ?? []);
+          setPosts(postsRes.value.items);
+          setPostsCursor(postsRes.value.hasMore ? postsRes.value.nextCursor : null);
           setPostsError(false);
         } else {
           console.error('Không tải được bài đăng', postsRes.reason);
           setPosts([]);
+          setPostsCursor(null);
           setPostsError(true);
         }
 
@@ -150,9 +173,11 @@ const PublicProfile = () => {
           const tripsData = tripsRes.value.data;
           const tripList = Array.isArray(tripsData) ? tripsData : tripsData?.content ?? [];
           setTrips([...tripList].sort((a, b) => b.id - a.id));
+          setTripsError(false);
         } else {
           console.error('Không tải được danh sách chuyến đi', tripsRes.reason);
           setTrips([]);
+          setTripsError(true);
         }
 
       } catch (error) {
@@ -163,7 +188,7 @@ const PublicProfile = () => {
     };
 
     loadData();
-  }, [username, navigate]);
+  }, [username, navigate, attempt]);
 
   const openFollowModal = (type) => {
     setModalType(type);
@@ -188,19 +213,67 @@ const PublicProfile = () => {
 
   const reloadPosts = () => {
     if (!profileUser) return;
-    const token = localStorage.getItem('token');
-    const headers = token ? { Authorization: `Bearer ${token}` } : {};
-    axios.get(`${API_BASE_URL}/api/posts/user/${encodeURIComponent(profileUser.username)}`, { headers })
-      .then((res) => {
-        const data = res.data;
-        setPosts(Array.isArray(data) ? data : data?.items ?? data?.content ?? []);
+    fetchUserPosts(profileUser.username)
+      .then((page) => {
+        setPosts(page.items);
+        setPostsCursor(page.hasMore ? page.nextCursor : null);
         setPostsError(false);
       })
       .catch(() => setPostsError(true));
   };
 
-  if (loading) return <div className="min-h-screen flex items-center justify-center"><div className="h-8 w-8 animate-spin rounded-full border-4 border-slate-200 border-t-[#FF5645]"></div></div>;
-  if (!profileUser) return <div className="text-center mt-20 font-bold text-xl">Không tìm thấy người dùng.</div>;
+  const loadMorePosts = async () => {
+    setLoadingMorePosts(true);
+    try {
+      const page = await fetchUserPosts(profileUser.username, postsCursor);
+      setPosts((prev) => {
+        const seen = new Set(prev.map((p) => p.id));
+        return [...prev, ...page.items.filter((p) => !seen.has(p.id))];
+      });
+      setPostsCursor(page.hasMore ? page.nextCursor : null);
+    } catch {
+      toast.error('Không tải thêm được bài viết. Vui lòng thử lại.');
+    } finally {
+      setLoadingMorePosts(false);
+    }
+  };
+
+  // Danh sách theo dõi: server trả từng trang 20 người
+  const loadMoreFollow = async (type) => {
+    const list = type === 'followers' ? followers : following;
+    const setList = type === 'followers' ? setFollowers : setFollowing;
+    try {
+      const { data } = await axios.get(`${API_BASE_URL}/api/social/users/${encodeURIComponent(profileUser.username)}/${type}`, {
+        headers: authHeaders(), params: { page: Math.floor(list.length / FOLLOW_PAGE_SIZE), size: FOLLOW_PAGE_SIZE },
+      });
+      setList((prev) => {
+        const seen = new Set(prev.map((f) => f.id));
+        return [...prev, ...(data.content || []).filter((f) => !seen.has(f.id))];
+      });
+    } catch {
+      toast.error('Không tải thêm được danh sách. Vui lòng thử lại.');
+    }
+  };
+
+  if (loading) return <PageLoader />;
+  if (!profileUser) {
+    return (
+      <div className="tp-site min-h-screen">
+        <SiteHeader />
+        <main className="mx-auto max-w-xl px-6 py-20 text-center">
+          {profileError ? (
+            <LoadError message="Không tải được trang cá nhân này." onRetry={() => setAttempt((n) => n + 1)} />
+          ) : (
+            <>
+              <h1 className="text-2xl font-bold text-slate-900">Không tìm thấy người dùng</h1>
+              <p className="mt-2 text-sm text-slate-600">Tài khoản @{username} không tồn tại hoặc đã đổi username.</p>
+              <Link to="/community" className="tp-btn-primary mt-6 px-5 py-2.5 text-sm">Về trang Cộng đồng</Link>
+            </>
+          )}
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="tp-site min-h-screen !bg-slate-50 text-slate-900">
@@ -290,7 +363,9 @@ const PublicProfile = () => {
 
           {activeTab === 'trips' ? (
              <div className="tp-card-grid grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
-                {trips.length === 0 ? (
+                {tripsError ? (
+                    <LoadError className="col-span-full" message="Không tải được danh sách chuyến đi." onRetry={() => setAttempt((n) => n + 1)} />
+                ) : trips.length === 0 ? (
                     <div className="col-span-full py-20 text-center">
                         <p className="text-slate-500 font-medium">Chưa có chuyến đi nào.</p>
                     </div>
@@ -313,17 +388,7 @@ const PublicProfile = () => {
           ) : (
              <div className="tp-card-grid grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
                 {postsError ? (
-                    <div className="col-span-full py-20 text-center">
-                        <FileText className="w-12 h-12 text-slate-300 mx-auto mb-4" />
-                        <p className="text-slate-500 font-medium">Không tải được bài viết.</p>
-                        <button
-                          type="button"
-                          onClick={reloadPosts}
-                          className="tp-btn-primary mt-4 px-5 py-2 text-sm"
-                        >
-                          Thử lại
-                        </button>
-                    </div>
+                    <LoadError className="col-span-full" message="Không tải được bài viết." onRetry={reloadPosts} />
                 ) : posts.length === 0 ? (
                     <div className="col-span-full py-20 text-center">
                         <FileText className="w-12 h-12 text-slate-300 mx-auto mb-4" />
@@ -339,6 +404,13 @@ const PublicProfile = () => {
                         />
                     ))
                 )}
+                {postsCursor && (
+                    <div className="col-span-full flex justify-center">
+                        <button type="button" onClick={loadMorePosts} disabled={loadingMorePosts} className="tp-btn-ghost px-6 py-2.5 text-sm disabled:opacity-60">
+                          {loadingMorePosts ? 'Đang tải...' : 'Xem thêm bài viết'}
+                        </button>
+                    </div>
+                )}
              </div>
           )}
         </section>
@@ -350,6 +422,8 @@ const PublicProfile = () => {
         title={modalType === 'followers' ? 'Người theo dõi' : 'Đang theo dõi'}
         type={modalType}           // BỔ SUNG DÒNG NÀY
         list={modalType === 'followers' ? followers : following}
+        total={modalType === 'followers' ? followerCount : followingCount}
+        onLoadMore={() => loadMoreFollow(modalType)}
         currentUser={currentUser}  // BỔ SUNG DÒNG NÀY
         
         // Bổ sung thêm hàm callback để khi Xóa/Unfollow trong Modal thì bộ đếm ở ngoài cũng giảm

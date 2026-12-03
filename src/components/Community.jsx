@@ -19,6 +19,9 @@ import { API_BASE_URL } from '../config/api';
 import { toast } from '../utils/toast';
 import { searchPlaces } from '../utils/placeSearch';
 import { confirmDialog } from '../utils/dialog';
+import { avatarUrl, cloudinaryFit } from '../utils/cover';
+import LoadError from './LoadError';
+import { getApiError } from '../api/axiosClient';
 
 const API = `${API_BASE_URL}/api`;
 
@@ -234,9 +237,9 @@ const MediaGallery = ({ media, showHeart, onDoubleClick }) => {
     >
       {/* key={current}: đổi mục thì video cũ bị gỡ ra và dừng phát */}
       {item.type === 'VIDEO' ? (
-        <video key={current} src={item.url} controls className="h-full w-full object-contain" />
+        <video key={current} src={item.url} controls preload="metadata" className="h-full w-full object-contain" />
       ) : (
-        <img key={current} src={item.url} alt={`Ảnh ${current + 1}`} className="h-full w-full object-cover" />
+        <img key={current} src={cloudinaryFit(item.url, 1200)} loading="lazy" alt={`Ảnh ${current + 1}`} className="h-full w-full object-cover" />
       )}
 
       {multiple && (
@@ -563,6 +566,7 @@ const Community = () => {
   const [nextCursor, setNextCursor] = useState(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [loadMoreError, setLoadMoreError] = useState(false);
+  const [feedError, setFeedError] = useState('');
   const feedVersion = useRef(0);   // tăng mỗi lần tải lại từ đầu -> bỏ kết quả "trang thêm" của lần cũ
   const sentinelRef = useRef(null);
   const loadMoreRef = useRef(() => {});
@@ -640,11 +644,12 @@ const Community = () => {
       const page = await requestPage(sort, null);
       if (version !== feedVersion.current) return; // đã có lần tải mới hơn
       setPosts(page.items);
+      setFeedError('');
       setHasMore(page.hasMore);
       setNextCursor(page.nextCursor);
       setLoadMoreError(false);
     } catch (error) {
-      console.error('Lỗi lấy bài viết:', error);
+      if (version === feedVersion.current) setFeedError(getApiError(error, 'Không tải được bảng tin.'));
     } finally {
       if (version === feedVersion.current) setLoading(false);
     }
@@ -1102,7 +1107,7 @@ const Community = () => {
               <div className="flex gap-4">
                 <span className="tp-ring-avatar h-fit flex-shrink-0">
                   <span className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-white text-sm font-bold text-slate-800">
-                    {user.avatar ? <img src={user.avatar} alt="" className="h-full w-full object-cover" /> : user.fullName?.charAt(0).toUpperCase()}
+                    {user.avatar ? <img src={avatarUrl(user.avatar)} loading="lazy" alt="" className="h-full w-full object-cover" /> : user.fullName?.charAt(0).toUpperCase()}
                   </span>
                 </span>
                 <textarea
@@ -1311,6 +1316,8 @@ const Community = () => {
               </div>
             ))}
           </div>
+        ) : feedError && posts.length === 0 ? (
+          <LoadError message={feedError} onRetry={() => { setLoading(true); fetchPosts(); }} className="bg-white" />
         ) : posts.length === 0 ? (
           <div className="rounded-3xl border border-dashed border-slate-200 bg-white py-16 text-center">
             <span className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-orange-50 text-[#E04B3B]"><Camera className="h-7 w-7" /></span>
@@ -1336,7 +1343,7 @@ const Community = () => {
                         className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-slate-200 bg-slate-100 text-sm font-bold text-slate-700"
                       >
                         {post.authorAvatar ? (
-                          <img src={post.authorAvatar} alt="" className="h-full w-full object-cover" />
+                          <img src={avatarUrl(post.authorAvatar)} loading="lazy" alt="" className="h-full w-full object-cover" />
                         ) : (
                           post.authorName?.charAt(0).toUpperCase()
                         )}

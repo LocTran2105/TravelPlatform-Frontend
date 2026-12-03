@@ -4,11 +4,15 @@ import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import FollowButton from './FollowButton'; // Bắt buộc phải import FollowButton
 import { API_BASE_URL } from '../config/api';
+import { getApiError } from '../api/axiosClient';
+import { toast } from '../utils/toast';
+import { avatarUrl } from '../utils/cover';
 
-const FollowListModal = ({ isOpen, onClose, title, type, list, currentUser, profileUsername, onListUpdate }) => {
+const FollowListModal = ({ isOpen, onClose, title, type, list, total = 0, onLoadMore, currentUser, profileUsername, onListUpdate }) => {
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState('');
   const [loadingIds, setLoadingIds] = useState([]); 
+  const [loadingMore, setLoadingMore] = useState(false);
   const isMyProfileView = !!currentUser && currentUser.username === profileUsername;
   const filteredList = useMemo(() => {
     if (!searchQuery) return list;
@@ -33,7 +37,7 @@ const FollowListModal = ({ isOpen, onClose, title, type, list, currentUser, prof
       );
       if (onListUpdate) onListUpdate('remove_follower', followerId);
     } catch (error) {
-      console.error("Lỗi xóa người theo dõi:", error);
+      toast.error(getApiError(error, 'Không xóa được người theo dõi.'));
     } finally {
       setLoadingIds(prev => prev.filter(id => id !== followerId));
     }
@@ -52,7 +56,7 @@ const FollowListModal = ({ isOpen, onClose, title, type, list, currentUser, prof
       );
       if (onListUpdate) onListUpdate('toggle_following', targetId);
     } catch (error) {
-      console.error("Lỗi thay đổi trạng thái theo dõi:", error);
+      toast.error(getApiError(error, 'Không hủy theo dõi được.'));
     } finally {
       setLoadingIds(prev => prev.filter(id => id !== targetId));
     }
@@ -110,7 +114,7 @@ const FollowListModal = ({ isOpen, onClose, title, type, list, currentUser, prof
                   }}
                 >
                   <div className="h-11 w-11 shrink-0 overflow-hidden rounded-full bg-slate-200 flex items-center justify-center font-bold text-slate-500 border border-slate-100">
-                     {u.avatar ? <img src={u.avatar} alt={u.fullName} className="h-full w-full object-cover"/> : <User className="h-5 w-5"/>}
+                     {u.avatar ? <img src={avatarUrl(u.avatar)} loading="lazy" alt={u.fullName} className="h-full w-full object-cover"/> : <User className="h-5 w-5"/>}
                   </div>
                   <div className="flex flex-col truncate pr-2">
                     <h4 className="text-sm font-bold text-slate-900 truncate">{u.fullName}</h4>
@@ -152,6 +156,16 @@ const FollowListModal = ({ isOpen, onClose, title, type, list, currentUser, prof
                 )}
               </div>
             ))
+          )}
+          {onLoadMore && list.length < total && list.length > 0 && (
+            <button
+              type="button"
+              disabled={loadingMore}
+              onClick={async () => { setLoadingMore(true); await onLoadMore(); setLoadingMore(false); }}
+              className="w-full rounded-xl py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-60"
+            >
+              {loadingMore ? 'Đang tải...' : 'Xem thêm'}
+            </button>
           )}
         </div>
       </div>

@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { Search } from 'lucide-react';
 import { API_BASE_URL } from '../config/api';
+import { avatarUrl } from '../utils/cover';
 
 const API_BASE = API_BASE_URL;
 
@@ -172,7 +173,7 @@ const UserSearchBox = () => {
                   >
                     <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center overflow-hidden rounded-full bg-emerald-100 text-sm font-bold text-emerald-700">
                       {u.avatar ? (
-                        <img src={u.avatar} alt="" className="h-full w-full object-cover" />
+                        <img src={avatarUrl(u.avatar)} loading="lazy" alt="" className="h-full w-full object-cover" />
                       ) : (
                         (u.fullName || u.username).charAt(0).toUpperCase()
                       )}

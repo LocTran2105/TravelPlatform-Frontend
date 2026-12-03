@@ -11,6 +11,20 @@ export function resolveCoverUrl(trip) {
  * URL không phải Cloudinary hoặc đã có sẵn biến đổi thì giữ nguyên.
  */
 export function cloudinaryResize(url, width, height) {
+  return transformCloudinary(url, `w_${width},h_${height},c_fill,q_auto,f_auto`);
+}
+
+/** Ảnh giữ nguyên tỉ lệ, rộng tối đa `width` px (bảng tin, thư viện ảnh). */
+export function cloudinaryFit(url, width) {
+  return transformCloudinary(url, `w_${width},c_limit,q_auto,f_auto`);
+}
+
+/** Ảnh đại diện nhỏ trong danh sách. */
+export function avatarUrl(url) {
+  return cloudinaryResize(url, 96, 96);
+}
+
+function transformCloudinary(url, transformation) {
   if (!url || typeof url !== 'string') return url;
   const marker = '/image/upload/';
   const at = url.indexOf(marker);
@@ -19,7 +33,7 @@ export function cloudinaryResize(url, width, height) {
   const tail = url.slice(at + marker.length);
   // Đã có biến đổi (đoạn đầu dạng "w_400,h_300,...") thì không chèn thêm
   if (/^[a-z]{1,3}_[^/]+\//.test(tail) && !/^v\d+\//.test(tail)) return url;
-  return `${head}w_${width},h_${height},c_fill,q_auto/${tail}`;
+  return `${head}${transformation}/${tail}`;
 }
 
 const GRADIENTS = [

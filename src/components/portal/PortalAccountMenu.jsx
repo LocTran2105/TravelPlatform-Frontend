@@ -1,17 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { ChevronDown, Home, KeyRound, LogOut, UserRound } from 'lucide-react';
 
 /**
  * Menu tài khoản trên thanh trên cùng của Admin / Partner Portal.
- * Mở trang hồ sơ / đổi thông tin – mật khẩu ngay từ portal (trước đây phải về trang chủ mới có),
- * kèm state `from` để trang đó hiện nút "Quay lại".
+ * Trang đổi thông tin – mật khẩu nằm ngay trong portal (settingsPath) nên vẫn còn thanh bên.
  */
-export default function PortalAccountMenu({ user, displayName, roleLabel, portalName, onLogout }) {
+export default function PortalAccountMenu({ user, displayName, roleLabel, settingsPath, onLogout }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef(null);
-  const { pathname } = useLocation();
-  const backState = { from: pathname, fromLabel: portalName };
 
   useEffect(() => {
     if (!open) return undefined;
@@ -37,7 +34,7 @@ export default function PortalAccountMenu({ user, displayName, roleLabel, portal
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
       >
-        <div className="portal-avatar" aria-hidden="true">{initial}</div>
+        <div className="portal-avatar" aria-hidden="true">{user.avatar ? <img src={user.avatar} alt="" /> : initial}</div>
         <div className="portal-account-info">
           <strong>{displayName}</strong>
           <span>{user.email || roleLabel}</span>
@@ -51,10 +48,10 @@ export default function PortalAccountMenu({ user, displayName, roleLabel, portal
             <strong>{displayName}</strong>
             <span>{roleLabel}</span>
           </div>
-          <Link to="/settings" state={backState} role="menuitem" onClick={close} className="portal-account-item">
+          <Link to={settingsPath} role="menuitem" onClick={close} className="portal-account-item">
             <KeyRound size={16} aria-hidden="true" /> Thông tin & mật khẩu
           </Link>
-          <Link to="/profile" state={backState} role="menuitem" onClick={close} className="portal-account-item">
+          <Link to="/profile" role="menuitem" onClick={close} className="portal-account-item">
             <UserRound size={16} aria-hidden="true" /> Hồ sơ công khai
           </Link>
           <Link to="/home" role="menuitem" onClick={close} className="portal-account-item">
