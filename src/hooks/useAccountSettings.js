@@ -4,6 +4,7 @@ import axios from 'axios';
 import { API_BASE_URL } from '../config/api';
 import useCountdown from './useCountdown';
 import { passwordError } from '../utils/password';
+import { waitForCodeDelivery } from '../utils/codeDelivery';
 import { getStoredUser, storeUser } from '../utils/auth';
 
 const USERNAME_REGEX = /^[a-z0-9][a-z0-9._-]{1,8}[a-z0-9]$/;
@@ -116,6 +117,26 @@ export default function useAccountSettings() {
 
   // Đổi mật khẩu 2 bước: (1) nhập mật khẩu cũ + mới -> gửi mã về email, (2) nhập đúng mã mới đổi
 
+  // Email mã được gửi ở nền. Gửi lỗi thì yêu cầu đổi mật khẩu đã bị hủy: quay lại form (còn giữ mật khẩu đã nhập)
+  const [deliveryId, setDeliveryId] = useState(null);
+  useEffect(() => {
+    if (!deliveryId) return undefined;
+    const controller = new AbortController();
+    waitForCodeDelivery(deliveryId, controller.signal).then((result) => {
+      if (!result || controller.signal.aborted) return;
+      if (result.status !== 'FAILED') {
+        // chỉ thay dòng "Đang gửi mã...", không đè thông báo khác hiện ra sau đó
+        setMessage((current) => (current.text.startsWith('Đang gửi mã') ? { type: 'success', text: result.message } : current));
+        return;
+      }
+      setPasswordStep('form');
+      setPasswordCode('');
+      setMessage({ type: 'error', text: result.message });
+      startResendCountdown(0);
+    });
+    return () => controller.abort();
+  }, [deliveryId, startResendCountdown]);
+
   const handleChangePassword = async (e) => {
     e.preventDefault();
     const pwError = passwordError(passwordData.newPassword);
@@ -140,6 +161,7 @@ export default function useAccountSettings() {
       setPasswordCode('');
       setCodeEmail(data?.email || user.email);
       startResendCountdown(data?.resendAfterSeconds || 60);
+      setDeliveryId(data?.deliveryId || null);
     } catch (error) {
       setMessage({ type: 'error', text: errorText(error, 'Không gửi được mã xác nhận.') });
       startResendCountdown(Number(errorText(error, '').match(/(\d+)\s*giây/)?.[1] || 0));
@@ -225,8 +247,9 @@ export default function useAccountSettings() {
     try {
       const { data } = await axios.post(`${API_BASE_URL}/api/users/change-password/resend`, {}, { headers: authHeaders() });
       setPasswordCode('');
-      setMessage({ type: 'success', text: data?.message || 'Đã gửi mã xác nhận mới.' });
+      setMessage({ type: 'success', text: data?.message || 'Đang gửi mã xác nhận mới.' });
       startResendCountdown(data?.resendAfterSeconds || 60);
+      setDeliveryId(data?.deliveryId || null);
     } catch (error) {
       const text = errorText(error, 'Không gửi lại được mã.');
       setMessage({ type: 'error', text });
@@ -237,6 +260,7 @@ export default function useAccountSettings() {
   };
 
   const cancelPasswordChange = () => {
+    setDeliveryId(null);
     setPasswordStep('form');
     setPasswordCode('');
     setMessage({ type: '', text: '' });

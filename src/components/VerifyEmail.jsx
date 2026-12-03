@@ -5,6 +5,7 @@ import { AlertCircle, ArrowRight, CheckCircle2, Compass, Mail, MailCheck, Rotate
 import { API_BASE_URL } from '../config/api';
 import { getSafeRedirect, withRedirect } from '../utils/redirect';
 import { toast } from '../utils/toast';
+import { waitForCodeDelivery } from '../utils/codeDelivery';
 import useCountdown from '../hooks/useCountdown';
 import OtpInput from './OtpInput';
 import SiteThemeToggle from './site/SiteThemeToggle';
@@ -40,9 +41,27 @@ const VerifyEmail = () => {
   const [resending, setResending] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState(
-    sentInfo.justRegistered ? `Đã gửi mã xác nhận tới ${searchParams.get('email')}.` : '',
+    sentInfo.justRegistered ? `Đang gửi mã xác nhận tới ${searchParams.get('email')}.` : '',
   );
   const [resendIn, startResendCountdown] = useCountdown(sentInfo.justRegistered ? sentInfo.resendAfterSeconds || 60 : 0);
+
+  // Email được gửi ở nền: theo dõi kết quả để báo khi gửi xong hoặc gửi lỗi
+  const [deliveryId, setDeliveryId] = useState(sentInfo.deliveryId || null);
+  useEffect(() => {
+    if (!deliveryId) return undefined;
+    const controller = new AbortController();
+    waitForCodeDelivery(deliveryId, controller.signal).then((result) => {
+      if (!result || controller.signal.aborted) return;
+      if (result.status === 'FAILED') {
+        setNotice('');
+        setError(result.message);
+        startResendCountdown(0); // mã lỗi đã bị hủy: cho gửi lại ngay
+      } else {
+        setNotice((current) => (current ? result.message : current));
+      }
+    });
+    return () => controller.abort();
+  }, [deliveryId, startResendCountdown]);
 
   const resend = async () => {
     if (resending || resendIn > 0) return;
@@ -55,10 +74,11 @@ const VerifyEmail = () => {
     setError('');
     try {
       const { data } = await axios.post(`${API_BASE_URL}/api/auth/resend-verification`, { email: target });
-      setNotice(data?.message || `Đã gửi mã xác nhận mới tới ${target}.`);
+      setNotice(data?.message || `Đang gửi mã xác nhận mới tới ${target}.`);
       setCode('');
       setEditingEmail(false);
       startResendCountdown(data?.resendAfterSeconds || 60);
+      setDeliveryId(data?.deliveryId || null);
     } catch (err) {
       const message = serverMessage(err, 'Không gửi được mã xác nhận. Vui lòng thử lại.');
       setNotice('');

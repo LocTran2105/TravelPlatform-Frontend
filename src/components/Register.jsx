@@ -84,7 +84,7 @@ const Register = () => {
 
       // Sang bước nhập mã xác minh email
       navigate(verifyEmailPath(data?.email || email, redirect), {
-        state: { justRegistered: true, resendAfterSeconds: data?.resendAfterSeconds },
+        state: { justRegistered: true, resendAfterSeconds: data?.resendAfterSeconds, deliveryId: data?.deliveryId },
       });
     } catch (error) {
       if (error.response) {
