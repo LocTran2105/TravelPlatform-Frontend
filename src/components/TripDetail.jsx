@@ -44,6 +44,7 @@ import { API_BASE_URL } from '../config/api';
 import { toast } from '../utils/toast';
 import SiteThemeToggle from './site/SiteThemeToggle';
 import { confirmDialog } from '../utils/dialog';
+import { confirmIfFarFromTrip } from '../utils/tripDistance';
 import { toLocalIsoDate } from '../utils/date';
 
 // Thẻ địa điểm AI (AiAssistantChat) gửi payload JSON với MIME này khi kéo.
@@ -601,11 +602,14 @@ const TripDetail = () => {
   const handleAddDestination = async (place, dayId) => {
     if (place.source === 'db') {
       try {
-        await addRecommendedPlaceToDay({ placeId: place.placeId, name: place.name }, dayId);
+        const added = await addRecommendedPlaceToDay(
+          { placeId: place.placeId, name: place.name, latitude: place.lat, longitude: place.lon }, dayId);
+        if (!added) return; // người dùng chọn lại vì địa điểm ở xa điểm đến: giữ ô tìm kiếm
         setAddingDayId(null); setSearchQuery(''); setSuggestions([]); setSearchNotice(null);
       } catch (err) { toast.error(getApiError(err, err?.message || 'Không thêm được địa điểm.')); }
       return;
     }
+    if (!(await confirmIfFarFromTrip(trip, place))) return;
     try {
       const token = localStorage.getItem('token');
       const res = await axios.post(`${API_BASE_URL}/api/trips/days/${dayId}/destinations`, {
@@ -618,6 +622,7 @@ const TripDetail = () => {
 
   // Thêm địa điểm đề xuất (đã có Place ID) vào một ngày. Dùng chung cho nút "Thêm" trong AI chat và kéo-thả.
   // Backend lấy tên/tọa độ/loại/chi phí tham khảo từ bảng places khi có placeId, nên chỉ cần gửi ID.
+  // Trả về ngày đã thêm; null nếu người dùng không thêm nữa (địa điểm ở xa điểm đến, bấm "Chọn lại").
   const addRecommendedPlaceToDay = async (place, dayId) => {
     if (!canEdit) throw new Error('Bạn chỉ có quyền xem chuyến đi này.');
     if (place?.trustLevel === 'AI_REFERENCE') {
@@ -636,6 +641,7 @@ const TripDetail = () => {
 
     const token = localStorage.getItem('token');
     if (!token) throw new Error('Bạn cần đăng nhập để thêm địa điểm.');
+    if (!(await confirmIfFarFromTrip(trip, { ...place, name: placeName }))) return null;
     const res = await axios.post(`${API_BASE_URL}/api/trips/days/${day.id}/destinations`, {
       placeId,
       placeName,
@@ -821,7 +827,8 @@ const TripDetail = () => {
       if (droppingDayId != null) return;
       setDroppingDayId(day.id);
       try {
-        await addRecommendedPlaceToDay(place, day.id);
+        const added = await addRecommendedPlaceToDay(place, day.id);
+        if (!added) return;
         // AiAssistantChat lắng nghe sự kiện này để đánh dấu thẻ "Đã thêm vào Ngày N" (không thêm tin nhắn).
         window.dispatchEvent(new CustomEvent('travel-ai-place-added', {
           detail: { tripId: trip?.id, placeId: place?.placeId ?? null, placeName: place?.name, dayNumber: day.dayNumber },

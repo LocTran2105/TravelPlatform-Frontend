@@ -23,6 +23,7 @@ import {
   Minimize2,
   GripHorizontal,
   CheckCircle2,
+  ExternalLink,
 } from 'lucide-react';
 import { API_BASE_URL } from '../config/api';
 import { toast } from '../utils/toast';
@@ -431,7 +432,8 @@ export default function AiAssistantChat({ tripId, trip, onTripUpdated, onAddPlac
     setAddingPlaceId(String(placeKey));
     try {
       if (typeof onAddPlaceToDay === 'function') {
-        await onAddPlaceToDay(place, selectedDayId);
+        // null: người dùng không thêm nữa (vd. địa điểm ở xa điểm đến của chuyến)
+        if ((await onAddPlaceToDay(place, selectedDayId)) === null) return;
       } else {
         const token = localStorage.getItem('token');
         if (!token) throw new Error('Bạn cần đăng nhập để thêm địa điểm.');
@@ -758,6 +760,17 @@ export default function AiAssistantChat({ tripId, trip, onTripUpdated, onAddPlac
                                   >
                                     <Search className="h-3.5 w-3.5" /> Tìm địa chỉ cho ngày đã chọn
                                   </button>
+                                  {/* Link tìm kiếm thường của Google Maps (không dùng API, không tốn phí) để tự kiểm tra địa điểm */}
+                                  <a
+                                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                                      [placeName, place?.address, place?.destination].filter(Boolean).join(', '),
+                                    )}`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="mt-1.5 inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold text-slate-500 transition hover:bg-slate-50 hover:text-slate-700"
+                                  >
+                                    <ExternalLink className="h-3.5 w-3.5" /> Xem trên Google Maps
+                                  </a>
                                 </>
                               ) : (
                                 <button
@@ -786,6 +799,11 @@ export default function AiAssistantChat({ tripId, trip, onTripUpdated, onAddPlac
                     {message.recommendations.some((place) => String(place?.provider || '').toUpperCase() === 'OSM') && (
                       <p className="px-1 text-[10px] text-slate-400">
                         Một phần dữ liệu địa điểm từ <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="underline">© OpenStreetMap contributors · ODbL</a>
+                      </p>
+                    )}
+                    {message.recommendations.some((place) => String(place?.provider || '').toUpperCase() === 'OVERTURE') && (
+                      <p className="px-1 text-[10px] text-slate-400">
+                        Một phần dữ liệu địa điểm từ <a href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noreferrer" className="underline">© Overture Maps Foundation · CDLA-Permissive-2.0</a>
                       </p>
                     )}
                   </div>

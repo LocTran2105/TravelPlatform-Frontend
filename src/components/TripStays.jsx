@@ -5,6 +5,7 @@ import { API_BASE_URL } from '../config/api';
 import { searchPlaces } from '../utils/placeSearch';
 import { toast } from '../utils/toast';
 import { confirmDialog } from '../utils/dialog';
+import { confirmIfFarFromTrip } from '../utils/tripDistance';
 
 // Mục "Nơi ở" của chuyến đi: khách sạn/homestay theo từng khoảng đêm, tách khỏi các điểm đi chơi trong ngày.
 // Nơi ở là điểm xuất phát/kết thúc mỗi ngày khi tối ưu lộ trình, và là mốc khi AI gợi ý ngày hôm sau.
@@ -97,6 +98,9 @@ const TripStays = ({ trip, stays, canEdit, onChanged, legacyAccommodations = [] 
       toast.error('Ngày trả phòng phải sau ngày nhận phòng.');
       return;
     }
+    const original = form.id ? stays.find((s) => s.id === form.id) : null;
+    const placeChanged = !original || Number(original.latitude) !== form.place.lat || Number(original.longitude) !== form.place.lon;
+    if (placeChanged && !(await confirmIfFarFromTrip(trip, form.place))) return;
     const body = {
       placeId: form.place.placeId ?? null, // chỉ kết quả từ DB mới có placeId
       name: form.name.trim() || form.place.name,

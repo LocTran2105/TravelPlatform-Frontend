@@ -528,7 +528,7 @@ export default function AdminSubmissions() {
                 <div>
                   <h3 style={{ marginBottom: 5 }}>Kiểm tra bản đồ và xác nhận Place</h3>
                   <p style={{ color: 'var(--p-muted)', fontSize: 13, margin: 0 }}>
-                    Admin chọn POI OSM đúng với Business; nếu OSM không có địa điểm, xác nhận tọa độ Partner để tạo Place PARTNER.
+                    Admin chọn địa điểm có sẵn trên bản đồ (OSM hoặc Overture) đúng với Business; nếu chưa có, xác nhận tọa độ Partner để tạo Place PARTNER.
                   </p>
                 </div>
                 <button type="button" className="portal-secondary-button" onClick={() => loadOsmCandidates(selected.id)} disabled={osmLoading}>
@@ -539,7 +539,7 @@ export default function AdminSubmissions() {
               <div style={{ display: 'flex', gap: 9, flexWrap: 'wrap', margin: '14px 0' }}>
                 <button type="button" className={placeMode === 'OSM' ? 'portal-primary-button' : 'portal-secondary-button'}
                   onClick={() => setPlaceMode('OSM')}>
-                  <MapPin size={15} /> Liên kết OSM
+                  <MapPin size={15} /> Liên kết điểm có sẵn
                 </button>
                 <button type="button" className={placeMode === 'PARTNER' ? 'portal-primary-button' : 'portal-secondary-button'}
                   onClick={() => { setPlaceMode('PARTNER'); setSelectedOsmPlaceId(''); }}>
@@ -550,7 +550,7 @@ export default function AdminSubmissions() {
               {osmError && <div className="portal-alert warning" style={{ marginBottom: 12 }}>{osmError}</div>}
               {placeMode === 'OSM' && (
                 <div style={{ marginBottom: 12, padding: 12, borderRadius: 10, background: 'var(--p-osm-bg)', color: 'var(--p-osm)', fontSize: 13 }}>
-                  Chọn đúng địa điểm OSM bên dưới hoặc bấm marker màu tím trên bản đồ. Chỉ POI được Admin chọn mới được liên kết.
+                  Chọn đúng địa điểm (OSM/Overture) bên dưới hoặc bấm marker màu tím trên bản đồ. Chỉ địa điểm được Admin chọn mới được liên kết.
                 </div>
               )}
               {placeMode === 'PARTNER' && (
@@ -563,7 +563,7 @@ export default function AdminSubmissions() {
                 <div style={{ minWidth: 0 }}>
                   {placeMode === 'OSM' ? (
                     <>
-                      <strong style={{ display: 'block', marginBottom: 8, fontSize: 13 }}>POI OSM tìm được ({osmCandidates.length})</strong>
+                      <strong style={{ display: 'block', marginBottom: 8, fontSize: 13 }}>Địa điểm có sẵn tìm được ({osmCandidates.length})</strong>
                       {osmLoading ? <div className="portal-empty" style={{ minHeight: 100 }}>Đang truy vấn Overpass...</div>
                         : osmCandidates.length === 0 ? (
                           <div className="portal-alert warning">
@@ -582,9 +582,9 @@ export default function AdminSubmissions() {
                                 <button key={candidate.id} type="button" onClick={() => { setSelectedOsmPlaceId(String(candidate.id)); setPlaceMode('OSM'); }}
                                   style={{ textAlign: 'left', padding: 11, borderRadius: 11, border: active ? '2px solid var(--p-osm)' : '1px solid var(--p-line)', background: active ? 'var(--p-osm-bg)' : 'var(--p-raised)', cursor: 'pointer' }}>
                                   <strong style={{ display: 'block', color: 'var(--p-ink)', fontSize: 13 }}>{candidate.name}</strong>
-                                  <span style={{ display: 'block', color: 'var(--p-muted)', fontSize: 11, marginTop: 3 }}>{candidate.address || 'Không có địa chỉ trong OSM'}</span>
+                                  <span style={{ display: 'block', color: 'var(--p-muted)', fontSize: 11, marginTop: 3 }}>{candidate.address || 'Chưa có địa chỉ'}</span>
                                   <span style={{ display: 'block', color: 'var(--p-osm)', fontSize: 11, marginTop: 5 }}>
-                                    {candidate.providerPlaceId} · {candidate.distanceMeters == null ? 'Không rõ khoảng cách' : `${Math.round(candidate.distanceMeters)} m`}
+                                    {candidate.provider === 'OVERTURE' ? 'Overture' : `OSM ${candidate.providerPlaceId}`} · {candidate.distanceMeters == null ? 'Không rõ khoảng cách' : `${Math.round(candidate.distanceMeters)} m`}
                                   </span>
                                   {active && <span style={{ display: 'block', marginTop: 5, color: 'var(--p-osm)', fontWeight: 800, fontSize: 11 }}>Đang chọn</span>}
                                 </button>

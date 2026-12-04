@@ -115,6 +115,7 @@ const getSourceLabel = (dest) => {
   const provider = String(dest?.place?.provider || '').toUpperCase();
   if (provider === 'PARTNER') return 'Đối tác đã xác minh';
   if (provider === 'OSM') return 'OpenStreetMap';
+  if (provider === 'OVERTURE') return 'Overture Maps';
   return null;
 };
 

@@ -36,6 +36,9 @@ const LinkedPlace = ({ row }) => {
     const url = osmUrl(row.providerPlaceId);
     return <span>OSM #{row.placeId}<small>{url ? <a href={url} target="_blank" rel="noopener noreferrer">{row.providerPlaceId}</a> : row.providerPlaceId}</small></span>;
   }
+  if (row.placeProvider === 'OVERTURE') {
+    return <span>Overture #{row.placeId}<small>Dữ liệu Overture Maps</small></span>;
+  }
   return <span>PARTNER #{row.placeId}<small>Tọa độ do Admin xác nhận</small></span>;
 };
 
@@ -249,8 +252,8 @@ export default function AdminBusinesses() {
                 <div className="portal-eyebrow">Sửa vị trí</div>
                 <h2>{editing.row.name}</h2>
                 <p>
-                  {editing.row.placeProvider === 'OSM'
-                    ? 'Địa điểm đang liên kết với một POI OSM: chỉ thông tin địa điểm thay đổi, tọa độ của POI OSM giữ nguyên.'
+                  {editing.row.placeProvider === 'OSM' || editing.row.placeProvider === 'OVERTURE'
+                    ? 'Địa điểm đang liên kết với một điểm có sẵn trên bản đồ (OSM/Overture): chỉ thông tin địa điểm thay đổi, tọa độ giữ nguyên.'
                     : 'Place PARTNER trên bản đồ và trong tìm kiếm sẽ được cập nhật theo tọa độ mới.'}
                 </p>
               </div>
