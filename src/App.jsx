@@ -16,6 +16,7 @@ import PageLoader from './components/site/PageLoader';
 import ErrorBoundary from './components/ErrorBoundary';
 import useStoredUser from './hooks/useStoredUser';
 import { getHomePathForRole, normalizeRole } from './utils/auth';
+import { useI18n } from './i18n';
 
 // Trang chủ tải ngay; các trang còn lại tải khi mở tới (bundle đầu nhẹ hơn nhiều trên 4G).
 
@@ -95,6 +96,9 @@ function PageBoundary({ children }) {
 function App() {
   // Kiểm tra JWT và đồng bộ vai trò (cấp/thu hồi quyền) khi mở ứng dụng
   useRoleSync();
+  // Đổi ngôn ngữ: App vẽ lại nên cả cây giao diện vẽ lại theo (giữ nguyên trạng thái đang nhập),
+  // kể cả chữ lấy từ hàm tiện ích ngoài React (utils/*) gọi t() lúc vẽ.
+  useI18n();
 
   return (
     <BrowserRouter>

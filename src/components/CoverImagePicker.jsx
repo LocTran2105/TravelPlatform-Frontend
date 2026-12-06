@@ -3,6 +3,7 @@ import axios from 'axios';
 import { X, Search, Check, Upload, Image as ImageIcon, Loader2 } from 'lucide-react';
 import { cloudinaryResize, normalizeText } from '../utils/cover';
 import { API_BASE_URL } from '../config/api';
+import { t } from '../i18n';
 
 const API = API_BASE_URL;
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -12,7 +13,7 @@ function apiError(e, fallback) {
   const data = e?.response?.data;
   if (typeof data === 'string' && data.trim()) return data;
   if (data && typeof data.message === 'string' && data.message.trim()) return data.message;
-  if (e?.response?.status === 413) return 'Ảnh quá lớn. Tối đa 5MB.';
+  if (e?.response?.status === 413) return t('tripDialogs.cover.tooLarge');
   return fallback;
 }
 
@@ -48,7 +49,7 @@ export default function CoverImagePicker({ tripId, currentUrl, onChanged, onClos
     axios
       .get(`${API}/api/cover-images`, { headers: { Authorization: `Bearer ${token}` } })
       .then((res) => { if (alive) setImages(Array.isArray(res.data) ? res.data : []); })
-      .catch((e) => { if (alive) setLoadError(apiError(e, 'Không tải được thư viện ảnh.')); })
+      .catch((e) => { if (alive) setLoadError(apiError(e, t('tripDialogs.cover.libraryFailed'))); })
       .finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
   }, []);
@@ -79,8 +80,8 @@ export default function CoverImagePicker({ tripId, currentUrl, onChanged, onClos
   const pickFile = (f) => {
     setError('');
     if (!f) return;
-    if (!ALLOWED.includes(f.type)) { setError('Chỉ hỗ trợ ảnh JPG, PNG hoặc WEBP.'); return; }
-    if (f.size > MAX_BYTES) { setError('Ảnh quá lớn. Tối đa 5MB.'); return; }
+    if (!ALLOWED.includes(f.type)) { setError(t('tripDialogs.cover.badType')); return; }
+    if (f.size > MAX_BYTES) { setError(t('tripDialogs.cover.tooLarge')); return; }
     if (previewRef.current) URL.revokeObjectURL(previewRef.current);
     const url = URL.createObjectURL(f);
     previewRef.current = url;
@@ -103,7 +104,7 @@ export default function CoverImagePicker({ tripId, currentUrl, onChanged, onClos
         { headers: { Authorization: `Bearer ${token}` } });
       finish(res.data);
     } catch (e) {
-      setError(apiError(e, 'Không đổi được ảnh bìa. Vui lòng thử lại'));
+      setError(apiError(e, t('tripDialogs.cover.changeFailed')));
       setBusy(false);
     }
   };
@@ -121,7 +122,7 @@ export default function CoverImagePicker({ tripId, currentUrl, onChanged, onClos
       });
       finish(res.data);
     } catch (e) {
-      setError(apiError(e, 'Không tải được ảnh lên. Vui lòng thử lại'));
+      setError(apiError(e, t('tripDialogs.cover.uploadFailed')));
       setBusy(false);
     }
   };
@@ -134,7 +135,7 @@ export default function CoverImagePicker({ tripId, currentUrl, onChanged, onClos
       const res = await axios.delete(`${API}/api/trips/${tripId}/cover`, { headers: { Authorization: `Bearer ${token}` } });
       finish(res.data);
     } catch (e) {
-      setError(apiError(e, 'Không gỡ được ảnh bìa. Vui lòng thử lại'));
+      setError(apiError(e, t('tripDialogs.cover.removeFailed')));
       setBusy(false);
     }
   };
@@ -159,16 +160,16 @@ export default function CoverImagePicker({ tripId, currentUrl, onChanged, onClos
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Đổi ảnh bìa"
+        aria-label={t('tripDialogs.cover.title')}
         className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
       >
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
-          <h2 className="text-lg font-extrabold text-slate-900">Đổi ảnh bìa</h2>
+          <h2 className="text-lg font-extrabold text-slate-900">{t('tripDialogs.cover.title')}</h2>
           <button
             type="button"
             onClick={onClose}
             disabled={busy}
-            aria-label="Đóng"
+            aria-label={t('tripDialogs.cover.close')}
             className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-50"
           >
             <X className="h-5 w-5" />
@@ -176,8 +177,8 @@ export default function CoverImagePicker({ tripId, currentUrl, onChanged, onClos
         </div>
 
         <div className="flex border-b border-slate-100 px-3">
-          {tabBtn('library', 'Thư viện ảnh', ImageIcon)}
-          {tabBtn('upload', 'Tải ảnh của bạn', Upload)}
+          {tabBtn('library', t('tripDialogs.cover.library'), ImageIcon)}
+          {tabBtn('upload', t('tripDialogs.cover.upload'), Upload)}
         </div>
 
         <div className="min-h-[22rem] flex-1 overflow-y-auto p-5">
@@ -189,24 +190,24 @@ export default function CoverImagePicker({ tripId, currentUrl, onChanged, onClos
                   type="text"
                   value={query}
                   onChange={(ev) => setQuery(ev.target.value)}
-                  placeholder="Tìm theo điểm đến, ví dụ: Đà Lạt"
+                  placeholder={t('tripDialogs.cover.searchPlaceholder')}
                   className="w-full rounded-xl border border-slate-200 py-2.5 pl-9 pr-3 text-sm outline-none focus:border-[#FF5645] focus:ring-2 focus:ring-[#FF5645]/20"
                 />
               </div>
 
               {loading && (
                 <div className="flex items-center justify-center py-16 text-sm font-medium text-slate-400">
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Đang tải thư viện ảnh...
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" /> {t('tripDialogs.cover.loadingLibrary')}
                 </div>
               )}
               {!loading && loadError && (
                 <p className="rounded-xl bg-rose-50 px-4 py-3 text-sm font-medium text-rose-600">{loadError}</p>
               )}
               {!loading && !loadError && images.length === 0 && (
-                <p className="py-16 text-center text-sm font-medium text-slate-400">Thư viện chưa có ảnh nào. Bạn vẫn có thể tải ảnh của mình lên.</p>
+                <p className="py-16 text-center text-sm font-medium text-slate-400">{t('tripDialogs.cover.emptyLibrary')}</p>
               )}
               {!loading && !loadError && images.length > 0 && visibleImages.length === 0 && (
-                <p className="py-16 text-center text-sm font-medium text-slate-400">Không có ảnh nào khớp “{query}”.</p>
+                <p className="py-16 text-center text-sm font-medium text-slate-400">{t('tripDialogs.cover.noMatch', { q: query })}</p>
               )}
 
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
@@ -234,7 +235,7 @@ export default function CoverImagePicker({ tripId, currentUrl, onChanged, onClos
                         {img.title}
                       </span>
                       {inUse && (
-                        <span className="absolute left-1.5 top-1.5 rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-bold text-slate-700">Đang dùng</span>
+                        <span className="absolute left-1.5 top-1.5 rounded-full bg-white/90 px-2 py-0.5 text-[10px] font-bold text-slate-700">{t('tripDialogs.cover.inUse')}</span>
                       )}
                       {selected && (
                         <span className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-[#FF5645] text-white shadow">
@@ -269,13 +270,13 @@ export default function CoverImagePicker({ tripId, currentUrl, onChanged, onClos
                   }`}
                 >
                   <Upload className="h-8 w-8" />
-                  <span className="text-sm font-bold text-slate-700">Bấm để chọn ảnh hoặc kéo thả vào đây</span>
-                  <span className="text-xs font-medium text-slate-400">JPG, PNG hoặc WEBP · tối đa 5MB</span>
+                  <span className="text-sm font-bold text-slate-700">{t('tripDialogs.cover.dropHere')}</span>
+                  <span className="text-xs font-medium text-slate-400">{t('tripDialogs.cover.formats')}</span>
                 </button>
               ) : (
                 <div>
                   <div className="aspect-[16/6] w-full overflow-hidden rounded-2xl bg-slate-100">
-                    <img src={preview} alt="Xem trước ảnh bìa" className="h-full w-full object-cover" />
+                    <img src={preview} alt={t('tripDialogs.cover.previewAlt')} className="h-full w-full object-cover" />
                   </div>
                   <div className="mt-3 flex items-center justify-between gap-3 text-sm">
                     <span className="truncate font-medium text-slate-600">{file?.name}</span>
@@ -285,10 +286,10 @@ export default function CoverImagePicker({ tripId, currentUrl, onChanged, onClos
                       onClick={() => fileInputRef.current?.click()}
                       className="shrink-0 font-bold text-[#FF5645] hover:underline disabled:opacity-50"
                     >
-                      Chọn ảnh khác
+                      {t('tripDialogs.cover.pickAnother')}
                     </button>
                   </div>
-                  <p className="mt-2 text-xs font-medium text-slate-400">Ảnh sẽ được cắt giữa để vừa khung bìa.</p>
+                  <p className="mt-2 text-xs font-medium text-slate-400">{t('tripDialogs.cover.cropNote')}</p>
                   {busy && percent > 0 && (
                     <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-200">
                       <div className="h-full rounded-full bg-[#FF5645] transition-all" style={{ width: `${percent}%` }} />
@@ -309,9 +310,9 @@ export default function CoverImagePicker({ tripId, currentUrl, onChanged, onClos
               onClick={removeCover}
               disabled={busy}
               className="text-sm font-bold text-slate-500 hover:text-slate-800 disabled:opacity-50"
-              title="Bỏ ảnh đã chọn, dùng ảnh gợi ý theo điểm đến"
+              title={t('tripDialogs.cover.autoHint')}
             >
-              Dùng ảnh gợi ý tự động
+              {t('tripDialogs.cover.auto')}
             </button>
           ) : <span />}
           <div className="flex items-center gap-2">
@@ -321,7 +322,7 @@ export default function CoverImagePicker({ tripId, currentUrl, onChanged, onClos
               disabled={busy}
               className="rounded-full px-4 py-2 text-sm font-bold text-slate-600 hover:bg-slate-200 disabled:opacity-50"
             >
-              Hủy
+              {t('tripDialogs.cover.cancel')}
             </button>
             {tab === 'library' ? (
               <button
@@ -330,7 +331,7 @@ export default function CoverImagePicker({ tripId, currentUrl, onChanged, onClos
                 disabled={!selectedId || busy}
                 className="tp-btn-primary flex items-center gap-1.5 rounded-full px-5 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {busy && <Loader2 className="h-4 w-4 animate-spin" />} Dùng ảnh này
+                {busy && <Loader2 className="h-4 w-4 animate-spin" />} {t('tripDialogs.cover.useThis')}
               </button>
             ) : (
               <button
@@ -340,7 +341,7 @@ export default function CoverImagePicker({ tripId, currentUrl, onChanged, onClos
                 className="tp-btn-primary flex items-center gap-1.5 rounded-full px-5 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {busy && <Loader2 className="h-4 w-4 animate-spin" />}
-                {busy ? (percent > 0 && percent < 100 ? `Đang tải ${percent}%` : 'Đang xử lý...') : 'Tải lên và dùng làm bìa'}
+                {busy ? (percent > 0 && percent < 100 ? t('tripDialogs.cover.uploading', { n: percent }) : t('tripDialogs.cover.processing')) : t('tripDialogs.cover.uploadUse')}
               </button>
             )}
           </div>

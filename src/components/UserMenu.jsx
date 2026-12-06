@@ -4,9 +4,11 @@ import { User, Settings, LogOut, Store, ShieldCheck, ShieldAlert, Megaphone } fr
 import { normalizeRole } from '../utils/auth.jsx';
 import NotificationBell from './NotificationBell';
 import { avatarUrl } from '../utils/cover';
+import { useI18n } from '../i18n';
 
 const UserMenu = ({ user, onLogout }) => {
   const navigate = useNavigate();
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const wrapperRef = useRef(null);
 
@@ -51,7 +53,7 @@ const UserMenu = ({ user, onLogout }) => {
         onClick={() => setOpen((v) => !v)}
         aria-haspopup="menu"
         aria-expanded={open}
-        title={user?.fullName || 'Tài khoản'}
+        title={user?.fullName || t('common.userMenu.account')}
         className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-emerald-100 text-sm font-bold text-emerald-700 ring-2 ring-transparent transition-all hover:ring-emerald-200 focus:outline-none focus-visible:ring-emerald-300"
       >
         {user?.avatar ? (
@@ -68,25 +70,25 @@ const UserMenu = ({ user, onLogout }) => {
         >
           <Link to="/profile" role="menuitem" onClick={() => setOpen(false)} className={itemClass}>
             <User className="h-4 w-4 text-slate-500" />
-            Hồ sơ của bạn
+            {t('common.userMenu.profile')}
           </Link>
           <Link to="/settings" role="menuitem" onClick={() => setOpen(false)} className={itemClass}>
             <Settings className="h-4 w-4 text-slate-500" />
-            Chỉnh sửa thông tin
+            {t('common.userMenu.settings')}
           </Link>
           {/* Lối vào khu vực đối tác / quản trị / kiểm duyệt theo vai trò */}
           {(() => {
             const role = normalizeRole(user?.role);
-            const moderationEntry = { to: '/moderation', label: 'Khu kiểm duyệt', Icon: ShieldAlert };
+            const moderationEntry = { to: '/moderation', label: t('common.userMenu.moderation'), Icon: ShieldAlert };
             const entries = role === 'ROLE_PARTNER'
-              ? [{ to: '/partner', label: 'Partner Portal', Icon: Store }]
+              ? [{ to: '/partner', label: t('common.userMenu.partnerPortal'), Icon: Store }]
               : role === 'ROLE_ADMIN'
-                ? [{ to: '/admin', label: 'Trang quản trị', Icon: ShieldCheck }, moderationEntry]
+                ? [{ to: '/admin', label: t('common.userMenu.admin'), Icon: ShieldCheck }, moderationEntry]
                 : role === 'ROLE_MODERATOR'
                   ? [moderationEntry]
                   : [
-                    { to: '/tro-thanh-doi-tac', label: 'Đăng ký làm đối tác', Icon: Store },
-                    { to: '/tuyen-kiem-duyet-vien', label: 'Tuyển kiểm duyệt viên', Icon: Megaphone },
+                    { to: '/tro-thanh-doi-tac', label: t('common.userMenu.becomePartner'), Icon: Store },
+                    { to: '/tuyen-kiem-duyet-vien', label: t('common.userMenu.recruitment'), Icon: Megaphone },
                   ];
             return entries.map((entry) => (
               <Link key={entry.to} to={entry.to} role="menuitem" onClick={() => setOpen(false)} className={itemClass}>
@@ -103,7 +105,7 @@ const UserMenu = ({ user, onLogout }) => {
             className="flex w-full items-center gap-3 px-4 py-2.5 text-sm font-medium text-red-600 transition-colors hover:bg-red-50"
           >
             <LogOut className="h-4 w-4" />
-            Đăng xuất
+            {t('common.action.logout')}
           </button>
         </div>
       )}

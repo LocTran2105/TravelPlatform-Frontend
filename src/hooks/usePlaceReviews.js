@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import axiosClient, { getApiError } from '../api/axiosClient';
 import { toast } from '../utils/toast';
+import { t } from '../i18n';
 
 const PAGE_SIZE = 5;
 const EMPTY_STATS = { avg: 0, total: 0, distribution: { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 } };
@@ -32,7 +33,7 @@ export default function usePlaceReviews() {
       });
     } catch (err) {
       if (requestId !== requestRef.current) return;
-      setState((prev) => ({ ...prev, loading: false, error: getApiError(err, 'Không tải được đánh giá.') }));
+      setState((prev) => ({ ...prev, loading: false, error: getApiError(err, t('place.reviews.loadFailed')) }));
     }
   }, []);
 
@@ -42,7 +43,7 @@ export default function usePlaceReviews() {
   const retry = () => fetchPage(state.name, state.items.length === 0 ? 0 : state.page + 1);
 
   const toggleLike = async (reviewId) => {
-    if (!localStorage.getItem('token')) { toast.info('Bạn cần đăng nhập để thả tim.'); return; }
+    if (!localStorage.getItem('token')) { toast.info(t('place.reviews.loginToLike')); return; }
     try {
       const { data } = await axiosClient.post(`/api/place-reviews/${reviewId}/like`, {});
       const liked = data === 'LIKED';
@@ -52,7 +53,7 @@ export default function usePlaceReviews() {
           ? { ...r, likedByMe: liked, likesCount: Math.max(0, r.likesCount + (liked ? 1 : -1)) } : r)),
       }));
     } catch (err) {
-      toast.error(getApiError(err, 'Không thả tim được lúc này.'));
+      toast.error(getApiError(err, t('place.reviews.likeFailed')));
     }
   };
 

@@ -6,12 +6,9 @@ import useAsyncData from '../../utils/useAsyncData';
 import { actionLabel, formatDateTime, formatRelative, readStoredUser, reasonLabel, typeLabel, REPORT_STATUS_LABELS } from '../../utils/moderation';
 import { AuthorCell, ErrorBox, MediaGrid, Spinner, StatusBadges, TypeBadge } from '../../components/moderation/ModerationParts';
 import ActionDialog from '../../components/moderation/ActionDialog';
+import { lazyLabels, t } from '../../i18n';
 
-const SUCCESS_MESSAGES = {
-  HIDE: 'Đã ẩn nội dung và đóng các báo cáo đang chờ.',
-  RESTORE: 'Đã khôi phục nội dung.',
-  DISMISS: 'Đã bỏ qua các báo cáo, nội dung được giữ nguyên.',
-};
+const SUCCESS_MESSAGES = lazyLabels('moderation.detail.success', ['HIDE', 'RESTORE', 'DISMISS']);
 
 const REPORT_STATUS_STYLES = {
   PENDING: 'bg-amber-50 text-amber-700',
@@ -20,7 +17,7 @@ const REPORT_STATUS_STYLES = {
 };
 
 const reportStatusText = (r) => {
-  if (r.status === 'RESOLVED' && r.resolution === 'HIDDEN') return 'Đã ẩn nội dung';
+  if (r.status === 'RESOLVED' && r.resolution === 'HIDDEN') return t('moderation.detail.hiddenResolution');
   return REPORT_STATUS_LABELS[r.status] || r.status;
 };
 
@@ -67,13 +64,13 @@ function DetailBody({ type, id }) {
 
   const header = (
     <Link to={backTo} className="mb-5 inline-flex items-center gap-1.5 text-sm font-bold text-slate-500 hover:text-slate-900">
-      <ArrowLeft className="h-4 w-4" /> Quay lại
+      <ArrowLeft className="h-4 w-4" /> {t('moderation.detail.back')}
     </Link>
   );
 
   if (loading) return <div>{header}<Spinner /></div>;
   if (error && !data) return <div>{header}<ErrorBox message={error} onRetry={reload} /></div>;
-  if (!data) return <div>{header}<ErrorBox message="Không tìm thấy nội dung." /></div>;
+  if (!data) return <div>{header}<ErrorBox message={t('moderation.detail.notFound')} /></div>;
 
   const reports = data.reports || [];
   const history = data.history || [];
@@ -104,11 +101,11 @@ function DetailBody({ type, id }) {
             <div className="flex flex-wrap items-start justify-between gap-3">
               <AuthorCell author={data.author} />
               <div className="flex flex-col items-end gap-1.5">
-                {data.createdAt && <span className="text-xs font-medium text-slate-400">Đăng lúc {formatDateTime(data.createdAt)}</span>}
+                {data.createdAt && <span className="text-xs font-medium text-slate-400">{t('moderation.detail.postedAt', { date: formatDateTime(data.createdAt) })}</span>}
                 {/* Admin: mở thẳng hồ sơ người viết trong Quản lý người dùng (xem lịch sử vi phạm, khóa tài khoản) */}
                 {readStoredUser()?.role === 'ROLE_ADMIN' && data.author?.id != null && (
                   <Link to={`/admin/users?open=${data.author.id}`} className="inline-flex items-center gap-1 text-xs font-bold text-slate-500 hover:text-slate-900">
-                    <UserCog className="h-3.5 w-3.5" /> Quản lý tài khoản
+                    <UserCog className="h-3.5 w-3.5" /> {t('moderation.detail.manageAccount')}
                   </Link>
                 )}
               </div>
@@ -117,42 +114,42 @@ function DetailBody({ type, id }) {
             {data.locationName && (
               <p className="mt-4 flex items-center gap-1.5 text-sm font-semibold text-slate-600"><MapPin className="h-4 w-4 text-slate-400" /> {data.locationName}</p>
             )}
-            {data.postId != null && <p className="mt-4 text-sm font-semibold text-slate-600">Bình luận thuộc bài viết #{data.postId}</p>}
+            {data.postId != null && <p className="mt-4 text-sm font-semibold text-slate-600">{t('moderation.detail.commentOf', { id: data.postId })}</p>}
             {data.rating != null && (
-              <div className="mt-3 flex gap-0.5" aria-label={`${data.rating} trên 5 sao`}>
+              <div className="mt-3 flex gap-0.5" aria-label={t('moderation.detail.rating', { rating: data.rating })}>
                 {[1, 2, 3, 4, 5].map((s) => <Star key={s} className={`h-4 w-4 ${s <= data.rating ? 'fill-amber-400 text-amber-400' : 'fill-slate-100 text-slate-200'}`} />)}
               </div>
             )}
 
             {data.unavailable ? (
-              <p className="mt-4 rounded-xl bg-slate-50 px-4 py-3 text-sm italic text-slate-500">Nội dung này đã bị xóa nên không còn để xem. Bạn vẫn có thể bỏ qua các báo cáo còn chờ.</p>
+              <p className="mt-4 rounded-xl bg-slate-50 px-4 py-3 text-sm italic text-slate-500">{t('moderation.detail.deleted')}</p>
             ) : (
               <>
                 {data.text
                   ? <p className="mt-4 whitespace-pre-wrap break-words text-[15px] leading-relaxed text-slate-800">{data.text}</p>
-                  : <p className="mt-4 text-sm italic text-slate-400">(Không có nội dung văn bản)</p>}
+                  : <p className="mt-4 text-sm italic text-slate-400">{t('moderation.detail.noText')}</p>}
                 <MediaGrid media={data.media} />
               </>
             )}
 
             {data.hidden && !data.unavailable && (
               <div className="mt-5 rounded-xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
-                <p className="font-bold">Nội dung đang bị ẩn</p>
-                {data.moderationNote && <p className="mt-1 break-words">Lý do: {data.moderationNote}</p>}
-                {data.moderatedAt && <p className="mt-1 text-xs text-rose-500">Lúc {formatDateTime(data.moderatedAt)}</p>}
+                <p className="font-bold">{t('moderation.detail.hiddenTitle')}</p>
+                {data.moderationNote && <p className="mt-1 break-words">{t('moderation.detail.reason', { reason: data.moderationNote })}</p>}
+                {data.moderatedAt && <p className="mt-1 text-xs text-rose-500">{t('moderation.detail.at', { date: formatDateTime(data.moderatedAt) })}</p>}
               </div>
             )}
           </Card>
 
-          <Card title={`Báo cáo (${pending} đang chờ / ${reports.length} tổng)`}>
+          <Card title={t('moderation.detail.reports', { pending, total: reports.length })}>
             {reports.length === 0 ? (
-              <p className="text-sm text-slate-400">Chưa có báo cáo nào.</p>
+              <p className="text-sm text-slate-400">{t('moderation.detail.noReports')}</p>
             ) : (
               <ul className="divide-y divide-slate-100">
                 {reports.map((r) => (
                   <li key={r.id} className="py-3 first:pt-0 last:pb-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-bold text-slate-800">{r.reporterName || r.reporterUsername || 'Người dùng'}</span>
+                      <span className="text-sm font-bold text-slate-800">{r.reporterName || r.reporterUsername || t('moderation.detail.user')}</span>
                       {r.reporterUsername && <span className="text-xs text-slate-400">@{r.reporterUsername}</span>}
                       <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">{reasonLabel(r.reasonCode)}</span>
                       <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${REPORT_STATUS_STYLES[r.status] || 'bg-slate-100 text-slate-600'}`}>{reportStatusText(r)}</span>
@@ -167,7 +164,7 @@ function DetailBody({ type, id }) {
         </div>
 
         <div className="space-y-5">
-          <Card title="Xử lý">
+          <Card title={t('moderation.detail.actions')}>
             {!data.unavailable && !data.canModerate && data.cannotModerateReason && (
               <div role="note" className="mb-4 flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2.5 text-sm font-medium text-amber-800">
                 <ShieldOff className="mt-0.5 h-4 w-4 shrink-0" /> {data.cannotModerateReason}
@@ -176,34 +173,34 @@ function DetailBody({ type, id }) {
             <div className="flex flex-col gap-2.5">
               {canHide && (
                 <button type="button" onClick={() => setDialog('HIDE')} className="flex items-center justify-center gap-2 rounded-full bg-rose-600 px-5 py-3 text-sm font-bold text-white hover:bg-rose-700">
-                  <EyeOff className="h-4 w-4" /> Ẩn nội dung
+                  <EyeOff className="h-4 w-4" /> {t('moderation.detail.hide')}
                 </button>
               )}
               {canRestore && (
                 <button type="button" onClick={() => setDialog('RESTORE')} className="flex items-center justify-center gap-2 rounded-full bg-emerald-600 px-5 py-3 text-sm font-bold text-white hover:bg-emerald-700">
-                  <Eye className="h-4 w-4" /> Khôi phục nội dung
+                  <Eye className="h-4 w-4" /> {t('moderation.detail.restore')}
                 </button>
               )}
               {canDismiss && (
                 <button type="button" onClick={() => setDialog('DISMISS')} className="flex items-center justify-center gap-2 rounded-full border border-slate-300 bg-white px-5 py-3 text-sm font-bold text-slate-700 hover:bg-slate-50">
-                  <CheckCircle2 className="h-4 w-4" /> Bỏ qua báo cáo
+                  <CheckCircle2 className="h-4 w-4" /> {t('moderation.detail.dismiss')}
                 </button>
               )}
               {!canHide && !canRestore && !canDismiss && (
-                <p className="flex items-start gap-2 text-sm text-slate-400"><Info className="mt-0.5 h-4 w-4 shrink-0" /> Hiện không có thao tác nào khả dụng cho nội dung này.</p>
+                <p className="flex items-start gap-2 text-sm text-slate-400"><Info className="mt-0.5 h-4 w-4 shrink-0" /> {t('moderation.detail.noActions')}</p>
               )}
             </div>
           </Card>
 
-          <Card title="Lịch sử xử lý">
+          <Card title={t('moderation.detail.history')}>
             {history.length === 0 ? (
-              <p className="text-sm text-slate-400">Chưa có thao tác nào.</p>
+              <p className="text-sm text-slate-400">{t('moderation.detail.noHistory')}</p>
             ) : (
               <ul className="space-y-3">
                 {history.map((a) => (
                   <li key={a.id} className="text-sm">
                     <p className="font-bold text-slate-800">{actionLabel(a.action)}</p>
-                    <p className="text-xs text-slate-500">{a.actorName || a.actorUsername || 'Không rõ'} · {formatDateTime(a.createdAt)}{a.reportCount > 0 ? ` · đóng ${a.reportCount} báo cáo` : ''}</p>
+                    <p className="text-xs text-slate-500">{a.actorName || a.actorUsername || t('moderation.detail.unknown')} · {formatDateTime(a.createdAt)}{a.reportCount > 0 ? t('moderation.detail.closedReports', { count: a.reportCount }) : ''}</p>
                     {a.reason && <p className="mt-1 break-words text-slate-600">{a.reason}</p>}
                   </li>
                 ))}

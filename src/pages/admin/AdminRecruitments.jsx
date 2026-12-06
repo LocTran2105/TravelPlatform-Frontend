@@ -11,39 +11,29 @@ import Modal from '../../components/portal/Modal';
 import '../../styles/admin-moderators.css';
 import '../../styles/admin-recruitments.css';
 import { confirmDialog } from '../../utils/dialog';
+import { getLocale, t } from '../../i18n';
+import { roleLabel } from '../../utils/moderation';
 
 // Giới hạn khớp ModeratorRecruitmentService ở backend
 const MAX_TITLE = 255;
 const MAX_SUMMARY = 500;
 const MAX_CONTENT = 20000;
 
-const STATUS = {
-  DRAFT: { label: 'Nháp', tone: 'neutral' },
-  PUBLISHED: { label: 'Đang đăng', tone: 'success' },
-  HIDDEN: { label: 'Tạm ẩn', tone: 'warning' },
-  CLOSED: { label: 'Đã đóng', tone: 'info' },
-};
+// Nhãn đọc lại mỗi lần render để đổi theo ngôn ngữ
+const labelled = (prefix, tones) => Object.fromEntries(Object.entries(tones).map(([key, tone]) => [key, {
+  tone,
+  get label() { return t(`${prefix}.${key}`); },
+}]));
 
-const APP_STATUS = {
-  PENDING: { label: 'Chờ xét', tone: 'warning' },
-  APPROVED: { label: 'Đã duyệt', tone: 'success' },
-  REJECTED: { label: 'Từ chối', tone: 'danger' },
-  WITHDRAWN: { label: 'Đã rút', tone: 'neutral' },
-};
-
-const APP_TABS = [
-  { value: 'PENDING', label: 'Chờ xét' },
-  { value: 'APPROVED', label: 'Đã duyệt' },
-  { value: 'REJECTED', label: 'Từ chối' },
-  { value: 'WITHDRAWN', label: 'Đã rút' },
-  { value: '', label: 'Tất cả' },
-];
+const STATUS = labelled('admin.rc.status', { DRAFT: 'neutral', PUBLISHED: 'success', HIDDEN: 'warning', CLOSED: 'info' });
+const APP_STATUS = labelled('admin.rc.appStatus', { PENDING: 'warning', APPROVED: 'success', REJECTED: 'danger', WITHDRAWN: 'neutral' });
+const APP_TABS = ['PENDING', 'APPROVED', 'REJECTED', 'WITHDRAWN', ''];
 
 const formatDateTime = (value) => {
   if (!value) return '—';
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return '—';
-  return `${d.toLocaleDateString('vi-VN')} ${d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', hour12: false })}`;
+  return `${d.toLocaleDateString(getLocale())} ${d.toLocaleTimeString(getLocale(), { hour: '2-digit', minute: '2-digit', hour12: false })}`;
 };
 
 /** "2026-12-20T23:59:00" -> "2026-12-20T23:59" cho ô datetime-local */
@@ -56,7 +46,7 @@ function Identity({ user }) {
     <div className="adm-mod-identity">
       {user.avatar ? <img className="adm-mod-avatar" src={user.avatar} alt="" /> : <span className="adm-mod-avatar">{initialOf(user)}</span>}
       <div>
-        <strong>{user.fullName || user.username || `Người dùng #${user.id}`}</strong>
+        <strong>{user.fullName || user.username || t('admin.common.userId', { id: user.id })}</strong>
         <small>{user.username ? `@${user.username}` : '—'} · {user.email}</small>
       </div>
     </div>
@@ -65,7 +55,7 @@ function Identity({ user }) {
 
 function StatusBadge({ item }) {
   const expired = item.status === 'PUBLISHED' && !item.accepting;
-  const info = expired ? { label: 'Hết hạn nộp', tone: 'warning' } : STATUS[item.status] || STATUS.DRAFT;
+  const info = expired ? { label: t('admin.rc.status.expired'), tone: 'warning' } : STATUS[item.status] || STATUS.DRAFT;
   return <span className={`portal-status ${info.tone}`}>{info.label}</span>;
 }
 
@@ -95,14 +85,14 @@ function EditorModal({ editing, onClose, onSaved }) {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    if (!file.type.startsWith('image/')) { setError('Ảnh bìa phải là tệp ảnh.'); return; }
+    if (!file.type.startsWith('image/')) { setError(t('admin.rc.coverNotImage')); return; }
     setUploading(true); setError('');
     try {
       const url = await adminApi.uploadImage(file);
       if (!/^https:\/\//i.test(url)) throw new Error('URL ảnh không hợp lệ.');
       setForm((f) => ({ ...f, coverImageUrl: url }));
     } catch (err) {
-      setError(getApiError(err, 'Không tải được ảnh bìa.'));
+      setError(getApiError(err, t('admin.rc.coverFailed')));
     } finally {
       setUploading(false);
     }
@@ -110,12 +100,12 @@ function EditorModal({ editing, onClose, onSaved }) {
 
   const submit = async (mode) => {
     if (busy) return;
-    if (!form.title.trim()) { setError('Vui lòng nhập tiêu đề.'); return; }
-    if (!form.content.trim()) { setError('Vui lòng nhập nội dung bài tuyển.'); return; }
+    if (!form.title.trim()) { setError(t('admin.rc.needTitle')); return; }
+    if (!form.content.trim()) { setError(t('admin.rc.needContent')); return; }
     if (mode === 'publish' && !(await confirmDialog({
-      title: 'Đăng bài tuyển?',
-      message: 'Mọi người dùng sẽ nhận được thông báo (chỉ gửi một lần).',
-      icon: 'send', confirmText: 'Đăng bài',
+      title: t('admin.rc.publishTitle'),
+      message: t('admin.rc.publishText'),
+      icon: 'send', confirmText: t('admin.rc.publish'),
     }))) return;
 
     const body = {
@@ -132,7 +122,7 @@ function EditorModal({ editing, onClose, onSaved }) {
       const saved = isNew ? await adminApi.createRecruitment(body) : await adminApi.updateRecruitment(editing.id, body);
       onSaved(saved, mode);
     } catch (err) {
-      setError(getApiError(err, 'Không lưu được bài tuyển.'));
+      setError(getApiError(err, t('admin.rc.saveFailed')));
     } finally {
       setBusy('');
     }
@@ -140,19 +130,19 @@ function EditorModal({ editing, onClose, onSaved }) {
 
   const footer = isNew ? (
     <>
-      <button type="button" className="portal-secondary-button" onClick={onClose} disabled={Boolean(busy)}>Hủy</button>
+      <button type="button" className="portal-secondary-button" onClick={onClose} disabled={Boolean(busy)}>{t('admin.common.cancel')}</button>
       <button type="button" className="portal-secondary-button" onClick={() => submit('draft')} disabled={Boolean(busy) || uploading}>
-        {busy === 'draft' ? <LoaderCircle className="portal-spin" size={16} /> : <Pencil size={16} />} Lưu nháp
+        {busy === 'draft' ? <LoaderCircle className="portal-spin" size={16} /> : <Pencil size={16} />} {t('admin.rc.saveDraft')}
       </button>
       <button type="button" className="portal-primary-button" onClick={() => submit('publish')} disabled={Boolean(busy) || uploading}>
-        {busy === 'publish' ? <LoaderCircle className="portal-spin" size={16} /> : <Send size={16} />} Đăng và thông báo
+        {busy === 'publish' ? <LoaderCircle className="portal-spin" size={16} /> : <Send size={16} />} {t('admin.rc.publishNotify')}
       </button>
     </>
   ) : (
     <>
-      <button type="button" className="portal-secondary-button" onClick={onClose} disabled={Boolean(busy)}>Hủy</button>
+      <button type="button" className="portal-secondary-button" onClick={onClose} disabled={Boolean(busy)}>{t('admin.common.cancel')}</button>
       <button type="button" className="portal-primary-button" onClick={() => submit('save')} disabled={Boolean(busy) || uploading}>
-        {busy === 'save' ? <LoaderCircle className="portal-spin" size={16} /> : <Check size={16} />} Lưu thay đổi
+        {busy === 'save' ? <LoaderCircle className="portal-spin" size={16} /> : <Check size={16} />} {t('admin.rc.saveChanges')}
       </button>
     </>
   );
@@ -163,51 +153,51 @@ function EditorModal({ editing, onClose, onSaved }) {
       onClose={onClose}
       busy={Boolean(busy)}
       width={760}
-      title={isNew ? 'Tạo bài tuyển kiểm duyệt viên' : 'Sửa bài tuyển'}
-      description="Nội dung hiển thị dạng văn bản thuần, giữ nguyên xuống dòng."
+      title={isNew ? t('admin.rc.createTitle') : t('admin.rc.editTitle')}
+      description={t('admin.rc.plainText')}
       footer={footer}
     >
       {error && <div className="portal-alert error" role="alert">{error}</div>}
       <div className="portal-form-grid">
         <label className="portal-field full">
-          <span>Tiêu đề *</span>
-          <input value={form.title} onChange={set('title')} maxLength={MAX_TITLE} placeholder="VD: Tuyển kiểm duyệt viên cộng đồng đợt 1" />
+          <span>{t('admin.rc.title')}</span>
+          <input value={form.title} onChange={set('title')} maxLength={MAX_TITLE} placeholder={t('admin.rc.titlePh')} />
         </label>
         <label className="portal-field full">
-          <span>Mô tả ngắn (hiện trên banner và thông báo)</span>
-          <input value={form.summary} onChange={set('summary')} maxLength={MAX_SUMMARY} placeholder="VD: Cùng giữ cộng đồng du lịch sạch và an toàn" />
+          <span>{t('admin.rc.summary')}</span>
+          <input value={form.summary} onChange={set('summary')} maxLength={MAX_SUMMARY} placeholder={t('admin.rc.summaryPh')} />
         </label>
         <label className="portal-field full">
-          <span>Nội dung *</span>
+          <span>{t('admin.rc.content')}</span>
           <textarea
             value={form.content}
             onChange={set('content')}
             maxLength={MAX_CONTENT}
             rows={9}
-            placeholder={'Công việc, yêu cầu, quyền lợi, thời gian làm việc...'}
+            placeholder={t('admin.rc.contentPh')}
           />
-          <small className="adm-rc-counter">{form.content.length.toLocaleString('vi-VN')}/{MAX_CONTENT.toLocaleString('vi-VN')}</small>
+          <small className="adm-rc-counter">{form.content.length.toLocaleString(getLocale())}/{MAX_CONTENT.toLocaleString(getLocale())}</small>
         </label>
         <label className="portal-field">
-          <span>Số lượng cần tuyển (để trống = không giới hạn)</span>
+          <span>{t('admin.rc.slots')}</span>
           <input type="number" min={1} max={1000} value={form.slots} onChange={set('slots')} />
         </label>
         <label className="portal-field">
-          <span>Hạn nộp đơn (để trống = không có hạn)</span>
+          <span>{t('admin.rc.deadline')}</span>
           <input type="datetime-local" value={form.deadline} onChange={set('deadline')} />
         </label>
         <div className="portal-field full">
-          <span>Ảnh bìa</span>
+          <span>{t('admin.rc.cover')}</span>
           <div className="adm-rc-cover">
-            {form.coverImageUrl && <img src={form.coverImageUrl} alt="Ảnh bìa" />}
+            {form.coverImageUrl && <img src={form.coverImageUrl} alt={t('admin.rc.cover')} />}
             <label className="portal-secondary-button" style={{ cursor: uploading ? 'wait' : 'pointer' }}>
               {uploading ? <LoaderCircle className="portal-spin" size={16} /> : <ImagePlus size={16} />}
-              {form.coverImageUrl ? 'Đổi ảnh' : 'Tải ảnh lên'}
+              {form.coverImageUrl ? t('admin.rc.changeImage') : t('admin.rc.uploadImage')}
               <input type="file" accept="image/*" hidden onChange={uploadCover} disabled={uploading} />
             </label>
             {form.coverImageUrl && (
               <button type="button" className="portal-ghost-button" onClick={() => setForm((f) => ({ ...f, coverImageUrl: '' }))}>
-                <X size={16} /> Bỏ ảnh
+                <X size={16} /> {t('admin.rc.removeImage')}
               </button>
             )}
           </div>
@@ -215,7 +205,7 @@ function EditorModal({ editing, onClose, onSaved }) {
       </div>
       {isNew && (
         <p className="portal-form-hint">
-          "Đăng và thông báo" sẽ gửi thông báo tới mọi người dùng thường đang hoạt động. Thông báo chỉ gửi ở lần đăng đầu tiên.
+          {t('admin.rc.notifyHint')}
         </p>
       )}
     </Modal>
@@ -236,7 +226,7 @@ function ApplicationCard({ app, onReviewed }) {
 
   const submit = async () => {
     if (busy) return;
-    if (mode === 'reject' && !note.trim()) { setError('Vui lòng nhập lý do từ chối.'); return; }
+    if (mode === 'reject' && !note.trim()) { setError(t('admin.rc.needReason')); return; }
     setBusy(true); setError('');
     try {
       const updated = mode === 'approve'
@@ -245,7 +235,7 @@ function ApplicationCard({ app, onReviewed }) {
       setMode(''); setNote('');
       onReviewed(updated, mode);
     } catch (err) {
-      setError(getApiError(err, mode === 'approve' ? 'Không duyệt được đơn.' : 'Không từ chối được đơn.'));
+      setError(getApiError(err, mode === 'approve' ? t('admin.rc.approveFailed') : t('admin.rc.rejectFailed')));
     } finally {
       setBusy(false);
     }
@@ -258,18 +248,18 @@ function ApplicationCard({ app, onReviewed }) {
         <span className={`portal-status ${status.tone}`}>{status.label}</span>
       </div>
       <div className="adm-rc-app-meta">
-        <span>Nộp lúc {formatDateTime(app.submittedAt)}</span>
-        {app.weeklyHours && <span>{app.weeklyHours} giờ/tuần</span>}
-        {app.contactPhone && <span>SĐT: {app.contactPhone}</span>}
-        <span>Tham gia từ {formatDateTime(app.applicant.joinedAt)}</span>
-        {app.applicant.role !== 'ROLE_TRAVELLER' && <span className="adm-rc-pending">Hiện là {app.applicant.role}</span>}
+        <span>{t('admin.rc.submittedAt', { date: formatDateTime(app.submittedAt) })}</span>
+        {app.weeklyHours && <span>{t('admin.rc.weeklyHours', { n: app.weeklyHours })}</span>}
+        {app.contactPhone && <span>{t('admin.rc.phone', { phone: app.contactPhone })}</span>}
+        <span>{t('admin.rc.joinedSince', { date: formatDateTime(app.applicant.joinedAt) })}</span>
+        {app.applicant.role !== 'ROLE_TRAVELLER' && <span className="adm-rc-pending">{t('admin.rc.currentRole', { role: roleLabel(app.applicant.role) })}</span>}
       </div>
-      <h4>Lý do ứng tuyển</h4>
+      <h4>{t('admin.rc.motivation')}</h4>
       <p>{app.motivation}</p>
-      {app.experience && (<><h4>Kinh nghiệm</h4><p>{app.experience}</p></>)}
+      {app.experience && (<><h4>{t('admin.rc.experience')}</h4><p>{app.experience}</p></>)}
       {app.adminNote && !pending && (
         <div className="adm-rc-app-note">
-          {app.status === 'REJECTED' ? 'Lý do từ chối' : 'Ghi chú'}: {app.adminNote}
+          {app.status === 'REJECTED' ? t('admin.rc.rejectReason') : t('admin.rc.note')}: {app.adminNote}
           {app.reviewedByName && ` · ${app.reviewedByName}`}{app.reviewedAt && ` · ${formatDateTime(app.reviewedAt)}`}
         </div>
       )}
@@ -281,7 +271,7 @@ function ApplicationCard({ app, onReviewed }) {
               value={note}
               onChange={(e) => setNote(e.target.value)}
               maxLength={1000}
-              placeholder={mode === 'reject' ? 'Lý do từ chối (người ứng tuyển sẽ thấy) *' : 'Ghi chú (không bắt buộc)'}
+              placeholder={mode === 'reject' ? t('admin.rc.rejectPh') : t('admin.rc.notePh')}
               autoFocus
             />
           )}
@@ -289,19 +279,19 @@ function ApplicationCard({ app, onReviewed }) {
           <div className="adm-rc-review-actions">
             {mode ? (
               <>
-                <button type="button" className="portal-secondary-button" onClick={() => { setMode(''); setNote(''); setError(''); }} disabled={busy}>Hủy</button>
+                <button type="button" className="portal-secondary-button" onClick={() => { setMode(''); setNote(''); setError(''); }} disabled={busy}>{t('admin.common.cancel')}</button>
                 <button type="button" className={mode === 'approve' ? 'portal-primary-button' : 'portal-primary-button adm-mod-danger'} onClick={submit} disabled={busy}>
                   {busy ? <LoaderCircle className="portal-spin" size={16} /> : mode === 'approve' ? <UserCheck size={16} /> : <X size={16} />}
-                  {mode === 'approve' ? 'Xác nhận duyệt và cấp quyền' : 'Xác nhận từ chối'}
+                  {mode === 'approve' ? t('admin.rc.confirmApprove') : t('admin.rc.confirmReject')}
                 </button>
               </>
             ) : (
               <>
                 <button type="button" className="portal-small-button danger adm-mod-wide" onClick={() => setMode('reject')}>
-                  <X size={15} /> Từ chối
+                  <X size={15} /> {t('admin.rc.reject')}
                 </button>
                 <button type="button" className="portal-small-button accent adm-mod-wide" onClick={() => setMode('approve')}>
-                  <UserCheck size={15} /> Duyệt
+                  <UserCheck size={15} /> {t('admin.rc.approve')}
                 </button>
               </>
             )}
@@ -321,8 +311,8 @@ function ApplicationsModal({ recruitment, onClose, onChanged }) {
   const handleReviewed = (updated, mode) => {
     const name = updated.applicant.fullName || updated.applicant.username || updated.applicant.email;
     setNotice(mode === 'approve'
-      ? `Đã duyệt và cấp quyền kiểm duyệt cho ${name}. Hệ thống đã gửi thông báo và email cho người này.`
-      : `Đã từ chối đơn của ${name}. Hệ thống đã gửi thông báo và email kèm lý do cho người này.`);
+      ? t('admin.rc.approved', { name })
+      : t('admin.rc.rejected', { name }));
     apps.reload();
     onChanged();
     refreshPortalCounts();
@@ -333,27 +323,27 @@ function ApplicationsModal({ recruitment, onClose, onChanged }) {
       open
       onClose={onClose}
       width={820}
-      title={`Đơn ứng tuyển: ${recruitment.title}`}
+      title={t('admin.rc.appsTitle', { title: recruitment.title })}
       description={recruitment.slots
-        ? `Đã nhận ${recruitment.approvedCount}/${recruitment.slots} kiểm duyệt viên.`
-        : `Đã nhận ${recruitment.approvedCount} kiểm duyệt viên.`}
+        ? t('admin.rc.acceptedOf', { count: recruitment.approvedCount, slots: recruitment.slots })
+        : t('admin.rc.accepted', { count: recruitment.approvedCount })}
     >
-      <div className="adm-rc-tabs" role="group" aria-label="Lọc theo trạng thái">
-        {APP_TABS.map((t) => (
-          <button key={t.value || 'all'} type="button" className="adm-rc-tab" aria-pressed={tab === t.value} onClick={() => setTab(t.value)}>
-            {t.label}
+      <div className="adm-rc-tabs" role="group" aria-label={t('admin.rc.filterLabel')}>
+        {APP_TABS.map((value) => (
+          <button key={value || 'all'} type="button" className="adm-rc-tab" aria-pressed={tab === value} onClick={() => setTab(value)}>
+            {t(`admin.rc.appStatus.${value || 'all'}`)}
           </button>
         ))}
       </div>
       {notice && <div className="portal-alert success" role="status"><Check size={16} />{notice}</div>}
       {apps.loading && !apps.data ? (
-        <div className="portal-empty"><LoaderCircle className="portal-spin" size={22} />Đang tải đơn...</div>
+        <div className="portal-empty"><LoaderCircle className="portal-spin" size={22} />{t('admin.rc.loadingApps')}</div>
       ) : apps.error && !apps.data ? (
-        <div className="portal-empty"><strong>Không tải được đơn</strong><span>{apps.error}</span>
-          <button type="button" className="portal-secondary-button" onClick={apps.reload}>Thử lại</button>
+        <div className="portal-empty"><strong>{t('admin.rc.appsFailed')}</strong><span>{apps.error}</span>
+          <button type="button" className="portal-secondary-button" onClick={apps.reload}>{t('admin.common.retry')}</button>
         </div>
       ) : rows.length === 0 ? (
-        <div className="portal-empty"><div className="portal-empty-icon"><Inbox size={22} /></div><strong>Không có đơn nào</strong></div>
+        <div className="portal-empty"><div className="portal-empty-icon"><Inbox size={22} /></div><strong>{t('admin.rc.noApps')}</strong></div>
       ) : (
         <div className="adm-rc-apps">
           {rows.map((app) => <ApplicationCard key={`${app.id}-${app.status}`} app={app} onReviewed={handleReviewed} />)}
@@ -386,17 +376,17 @@ export default function AdminRecruitments() {
     if (busyId) return;
     const question = {
       publish: item.publishedAt
-        ? { title: 'Hiển thị lại bài tuyển?', message: 'Không gửi lại thông báo cho người dùng.', icon: 'refresh', confirmText: 'Hiển thị lại' }
-        : { title: 'Đăng bài tuyển?', message: 'Mọi người dùng sẽ nhận được thông báo (chỉ gửi một lần).', icon: 'send', confirmText: 'Đăng bài' },
+        ? { title: t('admin.rc.showAgainTitle'), message: t('admin.rc.showAgainText'), icon: 'refresh', confirmText: t('admin.rc.showAgain') }
+        : { title: t('admin.rc.publishTitle'), message: t('admin.rc.publishText'), icon: 'send', confirmText: t('admin.rc.publish') },
       hide: {
-        title: 'Tạm ẩn bài tuyển?', message: 'Người dùng sẽ không xem được và không nộp đơn được. Các đơn đã nộp vẫn được giữ.',
-        tone: 'warning', icon: 'hide', confirmText: 'Tạm ẩn',
+        title: t('admin.rc.hideTitle'), message: t('admin.rc.hideText'),
+        tone: 'warning', icon: 'hide', confirmText: t('admin.rc.hide'),
       },
       close: {
-        title: 'Đóng nhận đơn?', message: 'Bài vẫn hiển thị nhưng người dùng không nộp đơn mới được.',
-        tone: 'warning', icon: 'lock', confirmText: 'Đóng nhận đơn',
+        title: t('admin.rc.closeTitle'), message: t('admin.rc.closeText'),
+        tone: 'warning', icon: 'lock', confirmText: t('admin.rc.close'),
       },
-      delete: { title: 'Xóa bài nháp này?', message: 'Bài nháp sẽ bị xóa.', tone: 'danger', icon: 'trash', confirmText: 'Xóa' },
+      delete: { title: t('admin.rc.deleteTitle'), message: t('admin.rc.deleteText'), tone: 'danger', icon: 'trash', confirmText: t('admin.rc.delete') },
     }[action];
     if (question && !(await confirmDialog(question))) return;
 
@@ -405,24 +395,24 @@ export default function AdminRecruitments() {
       if (action === 'delete') {
         await adminApi.deleteRecruitment(item.id);
         list.setData((list.data || []).filter((r) => r.id !== item.id));
-        setNotice('Đã xóa bài nháp.');
+        setNotice(t('admin.rc.deleted'));
       } else if (action === 'feature' || action === 'unfeature') {
         replaceRow(await adminApi.setRecruitmentFeatured(item.id, action === 'feature'));
         setNotice(action === 'feature'
-          ? 'Đã bật ưu tiên: bài sẽ hiện thành banner ở trang chủ và Cộng đồng (banner lấy bài ưu tiên mới nhất).'
-          : 'Đã tắt ưu tiên.');
+          ? t('admin.rc.featuredOn')
+          : t('admin.rc.featuredOff'));
       } else {
         const status = { publish: 'PUBLISHED', hide: 'HIDDEN', close: 'CLOSED' }[action];
         const updated = await adminApi.setRecruitmentStatus(item.id, status);
         replaceRow(updated);
         setNotice({
-          publish: item.publishedAt ? 'Đã hiển thị lại bài tuyển.' : 'Đã đăng bài tuyển và gửi thông báo tới người dùng.',
-          hide: 'Đã tạm ẩn bài tuyển.',
-          close: 'Đã đóng nhận đơn.',
+          publish: item.publishedAt ? t('admin.rc.shownAgain') : t('admin.rc.published'),
+          hide: t('admin.rc.hidden'),
+          close: t('admin.rc.closed'),
         }[action]);
       }
     } catch (err) {
-      setError(getApiError(err, 'Thao tác không thành công.'));
+      setError(getApiError(err, t('admin.rc.actionFailed')));
     } finally {
       setBusyId(null);
     }
@@ -432,24 +422,24 @@ export default function AdminRecruitments() {
     replaceRow(saved);
     setEditing(null);
     setNotice(mode === 'publish'
-      ? 'Đã đăng bài tuyển và gửi thông báo tới người dùng.'
-      : mode === 'draft' ? 'Đã lưu nháp.' : 'Đã lưu thay đổi.');
+      ? t('admin.rc.published')
+      : mode === 'draft' ? t('admin.rc.draftSaved') : t('admin.rc.changesSaved'));
   };
 
   return (
     <div className="portal-page">
       <div className="portal-page-heading">
         <div>
-          <div className="portal-eyebrow">PHÂN QUYỀN</div>
-          <h1>Tuyển kiểm duyệt viên</h1>
-          <p>Đăng bài tuyển để người dùng ứng tuyển. Duyệt đơn sẽ cấp quyền kiểm duyệt ngay cho người nộp. Bài ưu tiên hiện thành banner ở trang chủ và Cộng đồng.</p>
+          <div className="portal-eyebrow">{t('admin.common.eyebrowAccess')}</div>
+          <h1>{t('admin.rc.pageTitle')}</h1>
+          <p>{t('admin.rc.pageText')}</p>
         </div>
         <div className="adm-rc-actions">
           <button type="button" className="portal-secondary-button" onClick={list.reload} disabled={list.loading}>
-            <RefreshCw size={16} /> Làm mới
+            <RefreshCw size={16} /> {t('admin.common.refresh')}
           </button>
           <button type="button" className="portal-primary-button" onClick={() => setEditing({})}>
-            <Plus size={16} /> Tạo bài tuyển
+            <Plus size={16} /> {t('admin.rc.create')}
           </button>
         </div>
       </div>
@@ -460,26 +450,26 @@ export default function AdminRecruitments() {
       <section className="portal-panel portal-table-panel">
         <div className="portal-table-heading">
           <div>
-            <h2>Bài tuyển</h2>
-            <p>{list.data ? `${rows.length} bài` : 'Đang tải…'}</p>
+            <h2>{t('admin.rc.posts')}</h2>
+            <p>{list.data ? t('admin.rc.postCount', { count: rows.length }) : t('admin.rc.loading')}</p>
           </div>
         </div>
         {list.loading && !list.data ? (
-          <div className="portal-empty"><LoaderCircle className="portal-spin" size={24} />Đang tải danh sách...</div>
+          <div className="portal-empty"><LoaderCircle className="portal-spin" size={24} />{t('admin.common.loadingList')}</div>
         ) : list.error && !list.data ? (
-          <div className="portal-empty"><strong>Không tải được danh sách</strong><span>{list.error}</span>
-            <button type="button" className="portal-secondary-button" onClick={list.reload}>Thử lại</button>
+          <div className="portal-empty"><strong>{t('admin.common.listFailed')}</strong><span>{list.error}</span>
+            <button type="button" className="portal-secondary-button" onClick={list.reload}>{t('admin.common.retry')}</button>
           </div>
         ) : rows.length === 0 ? (
           <div className="portal-empty">
             <div className="portal-empty-icon"><Megaphone size={24} /></div>
-            <strong>Chưa có bài tuyển nào</strong>
-            <span>Tạo bài tuyển đầu tiên để người dùng ứng tuyển làm kiểm duyệt viên.</span>
+            <strong>{t('admin.rc.none')}</strong>
+            <span>{t('admin.rc.noneText')}</span>
           </div>
         ) : (
           <div className="portal-table-wrap">
             <table className="portal-table">
-              <thead><tr><th>Bài tuyển</th><th>Hạn nộp</th><th>Đơn ứng tuyển</th><th>Thao tác</th></tr></thead>
+              <thead><tr><th>{t('admin.rc.colPost')}</th><th>{t('admin.rc.colDeadline')}</th><th>{t('admin.rc.colApps')}</th><th>{t('admin.common.actions')}</th></tr></thead>
               <tbody>
                 {rows.map((item) => {
                   const busy = busyId === item.id;
@@ -493,53 +483,53 @@ export default function AdminRecruitments() {
                             {item.summary && <small>{item.summary}</small>}
                             <div className="adm-rc-badges">
                               <StatusBadge item={item} />
-                              {item.featured && <span className="adm-rc-featured"><Star size={11} /> Ưu tiên</span>}
+                              {item.featured && <span className="adm-rc-featured"><Star size={11} /> {t('admin.rc.featured')}</span>}
                             </div>
-                            <small>{item.publishedAt ? `Đăng lần đầu ${formatDateTime(item.publishedAt)}` : `Tạo ${formatDateTime(item.createdAt)}`}{item.createdByName ? ` · ${item.createdByName}` : ''}</small>
+                            <small>{item.publishedAt ? t('admin.rc.firstPublished', { date: formatDateTime(item.publishedAt) }) : t('admin.rc.created', { date: formatDateTime(item.createdAt) })}{item.createdByName ? ` · ${item.createdByName}` : ''}</small>
                           </div>
                         </div>
                       </td>
-                      <td>{item.deadline ? formatDateTime(item.deadline) : 'Không có hạn'}</td>
+                      <td>{item.deadline ? formatDateTime(item.deadline) : t('admin.rc.noDeadline')}</td>
                       <td>
                         <div className="adm-rc-count">
-                          <span>Đã nhận <b>{item.approvedCount}{item.slots ? `/${item.slots}` : ''}</b></span>
-                          {item.pendingCount > 0 && <span className="adm-rc-pending">{item.pendingCount} đơn chờ xét</span>}
-                          <small>{item.totalCount} đơn</small>
+                          <span>{t('admin.rc.acceptedShort')} <b>{item.approvedCount}{item.slots ? `/${item.slots}` : ''}</b></span>
+                          {item.pendingCount > 0 && <span className="adm-rc-pending">{t('admin.rc.pendingCount', { count: item.pendingCount })}</span>}
+                          <small>{t('admin.rc.totalCount', { count: item.totalCount })}</small>
                         </div>
                       </td>
                       <td>
                         <div className="adm-rc-actions">
                           {item.status !== 'DRAFT' && (
                             <button type="button" className="portal-small-button adm-mod-wide" onClick={() => setViewing(item)}>
-                              <Inbox size={15} /> Đơn{item.pendingCount > 0 ? ` (${item.pendingCount})` : ''}
+                              <Inbox size={15} /> {t('admin.rc.apps')}{item.pendingCount > 0 ? ` (${item.pendingCount})` : ''}
                             </button>
                           )}
                           <button type="button" className="portal-small-button adm-mod-wide" onClick={() => setEditing(item)} disabled={busy}>
-                            <Pencil size={15} /> Sửa
+                            <Pencil size={15} /> {t('admin.rc.edit')}
                           </button>
                           {item.status !== 'PUBLISHED' && (
                             <button type="button" className="portal-small-button accent adm-mod-wide" onClick={() => act(item, 'publish')} disabled={busy}>
-                              {item.status === 'DRAFT' ? <><Send size={15} /> Đăng</> : <><Eye size={15} /> {item.status === 'CLOSED' ? 'Mở lại' : 'Hiện lại'}</>}
+                              {item.status === 'DRAFT' ? <><Send size={15} /> {t('admin.rc.post')}</> : <><Eye size={15} /> {item.status === 'CLOSED' ? t('admin.rc.reopen') : t('admin.rc.showShort')}</>}
                             </button>
                           )}
                           {item.status === 'PUBLISHED' && (
                             <button type="button" className="portal-small-button adm-mod-wide" onClick={() => act(item, item.featured ? 'unfeature' : 'feature')} disabled={busy}>
-                              {item.featured ? <><StarOff size={15} /> Bỏ ưu tiên</> : <><Star size={15} /> Ưu tiên</>}
+                              {item.featured ? <><StarOff size={15} /> {t('admin.rc.unfeature')}</> : <><Star size={15} /> {t('admin.rc.featured')}</>}
                             </button>
                           )}
                           {item.status === 'PUBLISHED' && (
                             <button type="button" className="portal-small-button adm-mod-wide" onClick={() => act(item, 'hide')} disabled={busy}>
-                              <EyeOff size={15} /> Tạm ẩn
+                              <EyeOff size={15} /> {t('admin.rc.hide')}
                             </button>
                           )}
                           {(item.status === 'PUBLISHED' || item.status === 'HIDDEN') && (
                             <button type="button" className="portal-small-button adm-mod-wide" onClick={() => act(item, 'close')} disabled={busy}>
-                              <Lock size={15} /> Đóng nhận đơn
+                              <Lock size={15} /> {t('admin.rc.close')}
                             </button>
                           )}
                           {item.status === 'DRAFT' && (
                             <button type="button" className="portal-small-button danger adm-mod-wide" onClick={() => act(item, 'delete')} disabled={busy}>
-                              <Trash2 size={15} /> Xóa
+                              <Trash2 size={15} /> {t('admin.rc.delete')}
                             </button>
                           )}
                         </div>

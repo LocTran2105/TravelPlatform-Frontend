@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import { API_BASE_URL } from '../config/api';
 import { toast } from '../utils/toast';
+import { t } from '../i18n';
 
 /**
  * Hoàn tác (Ctrl+Z) và đặt lại các thao tác trên lịch trình trong phiên làm việc.
@@ -84,7 +85,7 @@ async function revert(entry, trip) {
       return {};
     }
     case 'delete': {
-      if (!dayIds.has(String(entry.dayId))) throw new Error('Ngày chứa địa điểm này đã bị xóa.');
+      if (!dayIds.has(String(entry.dayId))) throw new Error(t('trip.undo.dayDeleted'));
       const d = entry.dest || {};
       const res = await axios.post(`${API_BASE_URL}/api/trips/days/${entry.dayId}/destinations`, {
         placeId: d.placeId ?? null,
@@ -159,9 +160,9 @@ export default function useItineraryUndo({ tripId, canEdit, onReload }) {
         done += 1;
         setStack((prev) => prev.filter((e) => e.uid !== original.uid).map((e) => remapEntry(e, changed)));
       }
-      toast.success(all ? `Đã đặt lại lịch trình (${done} thao tác).` : `Đã hoàn tác: ${targets[0].label}.`);
+      toast.success(all ? t('trip.undo.resetDone', { n: done, count: done }) : t('trip.undo.undone', { label: targets[0].label }));
     } catch (e) {
-      toast.error(`${done > 0 ? `Đã hoàn tác ${done} thao tác. ` : ''}Không hoàn tác tiếp được: ${apiError(e, 'lỗi máy chủ')}`);
+      toast.error(`${done > 0 ? t('trip.undo.partial', { n: done, count: done }) : ''}${t('trip.undo.failed', { error: apiError(e, t('trip.undo.serverError')) })}`);
     } finally {
       setBusy(false);
       onReload?.();

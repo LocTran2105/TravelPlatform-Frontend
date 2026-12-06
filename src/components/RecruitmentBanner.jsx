@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, CalendarClock, Megaphone, X } from 'lucide-react';
 import { recruitmentApi } from '../api/recruitmentApi';
 import { getStoredUser, normalizeRole } from '../utils/auth.jsx';
+import { getLocale, t } from '../i18n';
 
 const DISMISS_PREFIX = 'recruitmentBannerDismissed:';
 
@@ -12,7 +13,7 @@ const isDismissed = (id) => {
 
 const formatDate = (value) => {
   const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('vi-VN');
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString(getLocale());
 };
 
 /**
@@ -47,7 +48,7 @@ export default function RecruitmentBanner({ className = '' }) {
       <button
         type="button"
         onClick={dismiss}
-        aria-label="Ẩn thông báo tuyển dụng này"
+        aria-label={t('home.recruit.hide')}
         className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full text-slate-400 hover:bg-white hover:text-slate-600"
       >
         <X className="h-4 w-4" />
@@ -57,17 +58,17 @@ export default function RecruitmentBanner({ className = '' }) {
           <Megaphone className="h-6 w-6" />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-xs font-medium text-[#E04B3B]">Đang tuyển kiểm duyệt viên</p>
+          <p className="text-xs font-medium text-[#E04B3B]">{t('home.recruit.hiring')}</p>
           <p className="truncate text-lg font-bold text-slate-900" title={item.title}>{item.title}</p>
           {item.summary && <p className="line-clamp-2 text-sm text-slate-600">{item.summary}</p>}
           {item.deadline && (
             <p className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-slate-500">
-              <CalendarClock className="h-3.5 w-3.5" /> Hạn nộp {formatDate(item.deadline)}
+              <CalendarClock className="h-3.5 w-3.5" /> {t('home.recruit.deadline', { date: formatDate(item.deadline) })}
             </p>
           )}
         </div>
         <Link to={`/tuyen-kiem-duyet-vien/${item.id}`} className="tp-btn-primary shrink-0 px-5 py-2 text-sm">
-          Xem và ứng tuyển <ArrowRight className="h-4 w-4" />
+          {t('home.recruit.apply')} <ArrowRight className="h-4 w-4" />
         </Link>
       </div>
     </div>

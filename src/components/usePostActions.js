@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import axios from 'axios';
 import { API_BASE_URL } from '../config/api';
+import { t } from '../i18n';
 
 const API = `${API_BASE_URL}/api`;
 
@@ -17,7 +18,7 @@ export default function usePostActions(setPosts) {
 
   const toggleLike = async (post) => {
     const token = localStorage.getItem('token');
-    if (!token) { setNotice('Vui lòng đăng nhập để thích bài viết.'); return; }
+    if (!token) { setNotice(t('community.likeActions.loginToLike')); return; }
     if (inFlight.current.has(post.id)) return;
 
     const wasLiked = Boolean(post.isLikedByMe);
@@ -37,9 +38,9 @@ export default function usePostActions(setPosts) {
     } catch (error) {
       patchPost(post.id, previous);
       const status = error.response?.status;
-      if (status === 401) setNotice('Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.');
-      else if (status === 404) setNotice('Bài viết không còn khả dụng.');
-      else setNotice('Không thể cập nhật lượt thích lúc này. Vui lòng thử lại.');
+      if (status === 401) setNotice(t('community.sessionExpired'));
+      else if (status === 404) setNotice(t('community.postUnavailable'));
+      else setNotice(t('community.likeActions.failed'));
     } finally {
       inFlight.current.delete(post.id);
     }

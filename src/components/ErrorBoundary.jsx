@@ -1,5 +1,6 @@
 import { Component } from 'react';
 import { RefreshCw, TriangleAlert } from 'lucide-react';
+import { t } from '../i18n';
 
 const RELOAD_KEY = 'chunk-reload-at';
 const RELOAD_GAP_MS = 60 * 1000;
@@ -55,17 +56,15 @@ export default class ErrorBoundary extends Component {
       <div role="alert" className={`tp-fallback ${this.props.inline ? 'is-inline' : ''}`}>
         <div className="tp-fallback-card">
           <TriangleAlert size={36} aria-hidden="true" />
-          <h1>{chunk ? 'Chưa tải được trang này' : 'Trang này gặp lỗi'}</h1>
+          <h1>{chunk ? t('common.boundary.chunkTitle') : t('common.boundary.errorTitle')}</h1>
           <p>
-            {chunk
-              ? 'Có thể kết nối mạng bị gián đoạn hoặc trang web vừa được cập nhật. Hãy tải lại trang.'
-              : 'Dữ liệu bạn đã lưu vẫn còn. Hãy tải lại trang; nếu vẫn lỗi, quay về trang chủ rồi thử lại sau.'}
+            {chunk ? t('common.boundary.chunkBody') : t('common.boundary.errorBody')}
           </p>
           <div className="tp-fallback-actions">
             <button type="button" className="tp-btn-primary px-5 py-2.5 text-sm" onClick={() => window.location.reload()}>
-              <RefreshCw className="h-4 w-4" aria-hidden="true" /> Tải lại trang
+              <RefreshCw className="h-4 w-4" aria-hidden="true" /> {t('common.action.reload')}
             </button>
-            <a href="/" className="tp-btn-ghost px-5 py-2.5 text-sm">Về trang chủ</a>
+            <a href="/" className="tp-btn-ghost px-5 py-2.5 text-sm">{t('common.nav.backHome')}</a>
           </div>
         </div>
       </div>

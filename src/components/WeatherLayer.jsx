@@ -3,6 +3,7 @@ import { Marker } from 'react-leaflet';
 import L from 'leaflet';
 import { weatherWhen } from '../utils/weather';
 import '../styles/weather-fx.css';
+import { t } from '../i18n';
 
 /**
  * Hiệu ứng thời tiết tại từng điểm trên bản đồ.
@@ -57,7 +58,7 @@ const chipHtml = (w, pinned) => {
   const temp = w.temperature != null ? `<strong>${Math.round(w.temperature)}°</strong>` : '';
   const rain = w.precipitationProbability != null && (pinned || w.precipitationProbability >= 30)
     ? `<em>${w.precipitationProbability}%</em>` : '';
-  const extra = pinned ? `<span class="wx-chip-label">${escapeHtml(w.label)} · dự báo ${escapeHtml(weatherWhen(w))}</span>` : '';
+  const extra = pinned ? `<span class="wx-chip-label">${escapeHtml(w.label)} · ${escapeHtml(t('shared.weather.forecastLower', { when: weatherWhen(w) }))}</span>` : '';
   return `<div class="wx-chip ${pinned ? 'wx-chip-pinned' : ''}">${ico}${temp}${rain}${extra}</div>`;
 };
 

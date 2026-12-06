@@ -14,6 +14,7 @@ import LoadError from './LoadError';
 import useTripActions from './useTripActions';
 import { API_BASE_URL } from '../config/api';
 import { getApiError } from '../api/axiosClient';
+import { t } from '../i18n';
 
 // Trang chủ chỉ hiện tối đa ngần này chuyến đi, còn lại xem ở trang cá nhân
 const MAX_HOME_TRIPS = 4;
@@ -52,7 +53,7 @@ const Home = () => {
       setMyTrips(sortedTrips);
       setTripsError('');
     } catch (error) {
-      setTripsError(getApiError(error, 'Không tải được chuyến đi của bạn.'));
+      setTripsError(getApiError(error, t('home.tripsLoadFailed')));
     } finally {
       setLoadingTrips(false);
     }
@@ -79,7 +80,7 @@ const Home = () => {
     if (!user || !trip?.user) return false;
     return user.id != null && user.id === trip.user.id;
   };
-  const myRoleLabel = (trip) => (trip.myRole === 'VIEWER' ? 'Chỉ xem' : 'Bạn đồng hành');
+  const myRoleLabel = (trip) => (trip.myRole === 'VIEWER' ? t('home.roleViewer') : t('home.roleCompanion'));
 
   const handleLogout = () => {
     localStorage.removeItem('token');
@@ -121,8 +122,8 @@ const Home = () => {
                   className="mb-6 flex items-center gap-3 rounded-2xl border border-[#FF5645]/25 bg-white px-4 py-3 shadow-sm transition hover:border-[#FF5645]/50">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#FF5645] text-white"><Navigation className="h-5 w-5" /></span>
                   <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-extrabold text-slate-900">Hôm nay là Ngày {dayNumberOf(ongoing, iso)} của “{ongoing.title}”</span>
-                    <span className="block text-xs font-semibold text-slate-500">Mở chế độ Đang đi: điểm kế tiếp, giờ đến dự kiến, chỉ đường</span>
+                    <span className="block text-sm font-extrabold text-slate-900">{t('home.todayIsDay', { n: dayNumberOf(ongoing, iso), title: ongoing.title })}</span>
+                    <span className="block text-xs font-semibold text-slate-500">{t('home.openOnTrip')}</span>
                   </span>
                   <ChevronRight className="h-5 w-5 text-slate-400" />
                 </Link>
@@ -133,21 +134,21 @@ const Home = () => {
 
             <div className="mt-12 mb-6 flex flex-wrap items-end justify-between gap-3">
               <div>
-                <h2 className="text-2xl font-bold text-slate-900">Chuyến đi của bạn</h2>
-                <p className="mt-1 text-sm text-slate-500">Gần đây và sắp tới, gồm cả chuyến bạn được mời tham gia.</p>
+                <h2 className="text-2xl font-bold text-slate-900">{t('home.yourTrips')}</h2>
+                <p className="mt-1 text-sm text-slate-500">{t('home.yourTripsSub')}</p>
               </div>
               {hasMoreTrips && (
                 <Link
                   to="/profile"
                   className="tp-btn-ghost px-4 py-2 text-sm"
                 >
-                  Xem tất cả {myTrips.length} chuyến <ChevronRight className="h-4 w-4" />
+                  {t('home.seeAll', { n: myTrips.length })} <ChevronRight className="h-4 w-4" />
                 </Link>
               )}
             </div>
 
             {loadingTrips ? (
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4" aria-label="Đang tải chuyến đi">
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4" aria-label={t('home.loadingTrips')}>
                 {[0, 1, 2, 3].map((i) => (
                   <div key={i} className="overflow-hidden rounded-2xl border border-slate-100">
                     <div className="tp-skeleton h-40 rounded-none" />
@@ -160,10 +161,10 @@ const Home = () => {
             ) : myTrips.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-slate-200 bg-[var(--tp-paper)] py-14 text-center">
                 <Compass className="mx-auto mb-4 h-11 w-11 text-slate-300" />
-                <h3 className="text-lg font-bold text-slate-800">Bạn chưa có chuyến đi nào</h3>
-                <p className="mt-1 mb-5 text-sm text-slate-500">Chọn điểm đến và ngày đi, phần còn lại sắp xếp sau.</p>
+                <h3 className="text-lg font-bold text-slate-800">{t('home.noTrips')}</h3>
+                <p className="mt-1 mb-5 text-sm text-slate-500">{t('home.noTripsSub')}</p>
                 <Link to="/plan" className="tp-btn-primary px-6 py-2.5 text-sm">
-                  <Plus className="h-4 w-4" /> Lên kế hoạch chuyến đầu tiên
+                  <Plus className="h-4 w-4" /> {t('home.planFirst')}
                 </Link>
               </div>
             ) : (

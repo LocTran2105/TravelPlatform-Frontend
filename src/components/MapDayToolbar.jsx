@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from 'lucide-react';
+import { t } from '../i18n';
 
 /**
  * Thanh công cụ nổi trên bản đồ chuyến đi (chọn ngày, thời tiết, chỉ đường...).
@@ -72,7 +73,7 @@ export default function MapDayToolbar({ children, summary, expandSignal }) {
         <button
           type="button"
           onClick={() => { setCollapsed(false); remember(false); }}
-          title="Mở thanh chọn ngày, thời tiết, chỉ đường"
+          title={t('place.toolbar.open')}
           className="flex items-center gap-1.5 rounded-full bg-white/95 py-1.5 pl-3 pr-2 text-xs font-bold text-slate-700 shadow-lg ring-1 ring-black/5 backdrop-blur transition hover:bg-white"
         >
           {summary}
@@ -86,7 +87,7 @@ export default function MapDayToolbar({ children, summary, expandSignal }) {
     <div className="absolute left-3 top-3 z-[950] flex max-w-[calc(100%-190px)] items-center rounded-2xl bg-white/95 p-1.5 shadow-lg ring-1 ring-black/5 backdrop-blur">
       <div className="relative min-w-0 flex-1">
         {edges.left && (
-          <button type="button" onClick={() => scrollBy(-SCROLL_STEP)} aria-label="Cuộn sang trái"
+          <button type="button" onClick={() => scrollBy(-SCROLL_STEP)} aria-label={t('place.toolbar.scrollLeft')}
             className="absolute inset-y-0 left-0 z-10 flex w-8 items-center justify-start bg-gradient-to-r from-white via-white/90 to-transparent pl-0.5 text-slate-600 hover:text-slate-900">
             <ChevronLeft className="h-4 w-4" />
           </button>
@@ -95,7 +96,7 @@ export default function MapDayToolbar({ children, summary, expandSignal }) {
           <div ref={innerRef} className="flex w-max items-center gap-1.5">{children}</div>
         </div>
         {edges.right && (
-          <button type="button" onClick={() => scrollBy(SCROLL_STEP)} aria-label="Cuộn sang phải"
+          <button type="button" onClick={() => scrollBy(SCROLL_STEP)} aria-label={t('place.toolbar.scrollRight')}
             className="absolute inset-y-0 right-0 z-10 flex w-8 items-center justify-end bg-gradient-to-l from-white via-white/90 to-transparent pr-0.5 text-slate-600 hover:text-slate-900">
             <ChevronRight className="h-4 w-4" />
           </button>
@@ -103,7 +104,7 @@ export default function MapDayToolbar({ children, summary, expandSignal }) {
       </div>
       <span className="mx-1 h-5 w-px shrink-0 bg-slate-200" />
       <button type="button" onClick={() => { setCollapsed(true); remember(true); }}
-        title="Cất thanh công cụ (bấm vào địa điểm của chuyến đi sẽ tự mở lại)" aria-label="Cất thanh công cụ"
+        title={t('place.toolbar.hideHint')} aria-label={t('place.toolbar.hide')}
         className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100 hover:text-slate-900">
         <ChevronUp className="h-4 w-4" />
       </button>

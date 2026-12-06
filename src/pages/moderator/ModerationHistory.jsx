@@ -4,6 +4,7 @@ import axiosClient from '../../api/axiosClient';
 import useAsyncData from '../../utils/useAsyncData';
 import { PAGE_SIZE, actionLabel, detailPath, formatDateTime, typeLabel } from '../../utils/moderation';
 import { EmptyState, ErrorBox, Pagination, Spinner } from '../../components/moderation/ModerationParts';
+import { t } from '../../i18n';
 
 const ACTION_STYLES = {
   HIDE: 'bg-rose-50 text-rose-600',
@@ -25,8 +26,8 @@ export default function ModerationHistory() {
 
   return (
     <div>
-      <h1 className="text-3xl font-extrabold text-slate-900">Lịch sử xử lý</h1>
-      <p className="mt-1 text-sm text-slate-500">Nhật ký mọi thao tác ẩn, khôi phục và bỏ qua báo cáo. Bấm “Xem nội dung” để mở lại, ví dụ khi cần khôi phục nội dung đã ẩn.</p>
+      <h1 className="text-3xl font-extrabold text-slate-900">{t('moderation.history.title')}</h1>
+      <p className="mt-1 text-sm text-slate-500">{t('moderation.history.subtitle')}</p>
 
       <div className="mt-6">
         {loading ? (
@@ -34,7 +35,7 @@ export default function ModerationHistory() {
         ) : error ? (
           <ErrorBox message={error} onRetry={reload} />
         ) : data.items.length === 0 ? (
-          <EmptyState icon={History} title="Chưa có thao tác kiểm duyệt nào" />
+          <EmptyState icon={History} title={t('moderation.history.empty')} />
         ) : (
           <>
             <ul className="space-y-3">
@@ -46,13 +47,13 @@ export default function ModerationHistory() {
                     <span className="ml-auto text-xs font-medium text-slate-400">{formatDateTime(a.createdAt)}</span>
                   </div>
                   <p className="mt-2 text-sm text-slate-600">
-                    <span className="font-bold text-slate-800">{a.actorName || a.actorUsername || 'Không rõ'}</span> thực hiện
-                    {a.targetAuthorName && <> trên nội dung của <span className="font-bold text-slate-800">{a.targetAuthorName}</span></>}
-                    {a.reportCount > 0 && <> · đóng {a.reportCount} báo cáo</>}
+                    <span className="font-bold text-slate-800">{a.actorName || a.actorUsername || t('moderation.history.unknown')}</span> {t('moderation.history.acted')}
+                    {a.targetAuthorName && <> {t('moderation.history.onContentOf')} <span className="font-bold text-slate-800">{a.targetAuthorName}</span></>}
+                    {a.reportCount > 0 && <> {t('moderation.history.closedReports', { count: a.reportCount })}</>}
                   </p>
-                  {a.reason && <p className="mt-2 break-words rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-700">Lý do: {a.reason}</p>}
+                  {a.reason && <p className="mt-2 break-words rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-700">{t('moderation.history.reason', { reason: a.reason })}</p>}
                   <Link to={detailPath(a.targetType, a.targetId)} state={{ from }} className="mt-3 inline-block text-sm font-bold text-[#FF5645] hover:underline">
-                    Xem nội dung
+                    {t('moderation.history.view')}
                   </Link>
                 </li>
               ))}

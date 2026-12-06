@@ -7,6 +7,7 @@ import notificationsApi from '../api/notificationsApi';
 import { safeInternalLink } from '../utils/notificationText';
 import { notifyNotificationsChanged } from '../utils/useNotifications';
 import SiteHeader from '../components/site/SiteHeader';
+import { t } from '../i18n';
 
 const PAGE_SIZE = 20;
 
@@ -56,7 +57,7 @@ export default function Notifications() {
       setHasMore(Boolean(data.hasMore));
       setUnread(Number(data.unreadCount) || 0);
     } catch {
-      if (requestRef.current === requestId) setError('Không tải được thông báo. Vui lòng thử lại.');
+      if (requestRef.current === requestId) setError(t('misc.notif.loadFailedRetry'));
     } finally {
       if (requestRef.current === requestId) setLoading(false);
     }
@@ -82,7 +83,7 @@ export default function Notifications() {
       setHasMore(Boolean(data.hasMore));
       setUnread(Number(data.unreadCount) || 0);
     } catch {
-      setError('Không tải thêm được thông báo.');
+      setError(t('misc.notif.moreFailed'));
     } finally {
       setLoadingMore(false);
     }
@@ -109,7 +110,7 @@ export default function Notifications() {
     } catch {
       setItems(previous);
       if (wasUnread) setUnread((u) => u + 1);
-      setError('Không xóa được thông báo. Vui lòng thử lại.');
+      setError(t('misc.notif.deleteFailed'));
     }
   };
 
@@ -124,7 +125,7 @@ export default function Notifications() {
     } catch {
       setItems(previous);
       setUnread(previousUnread);
-      setError('Không thể đánh dấu đã đọc. Vui lòng thử lại.');
+      setError(t('misc.notif.markFailed'));
     }
   };
 
@@ -143,7 +144,7 @@ export default function Notifications() {
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-900">
             <span className="tp-bell-badge"><Bell className="h-5 w-5" /></span>
-            Thông báo
+            {t('misc.notif.title')}
           </h1>
           <button
             type="button"
@@ -152,36 +153,36 @@ export default function Notifications() {
             className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold text-[#E04B3B] transition hover:bg-orange-50 disabled:cursor-not-allowed disabled:text-slate-300 disabled:hover:bg-transparent"
           >
             <CheckCheck className="h-4 w-4" />
-            Đánh dấu đã đọc tất cả
+            {t('misc.notif.markAll')}
           </button>
         </div>
 
-        <div className="tp-feed-tabs mb-4" role="tablist" aria-label="Lọc thông báo">
+        <div className="tp-feed-tabs mb-4" role="tablist" aria-label={t('misc.notif.filter')}>
           <button type="button" role="tab" aria-selected={filter === 'all'} onClick={() => setFilter('all')} className="tp-feed-tab">
-            {tabPill(filter === 'all')}Tất cả
+            {tabPill(filter === 'all')}{t('misc.notif.all')}
           </button>
           <button type="button" role="tab" aria-selected={filter === 'unread'} onClick={() => setFilter('unread')} className="tp-feed-tab">
-            {tabPill(filter === 'unread')}Chưa đọc{unread > 0 ? ` (${unread})` : ''}
+            {tabPill(filter === 'unread')}{t('misc.notif.unread')}{unread > 0 ? ` (${unread})` : ''}
           </button>
         </div>
 
         {error && (
           <p role="alert" className="mb-3 rounded-xl bg-red-50 px-4 py-2.5 text-sm text-red-600">
             {error}{' '}
-            <button type="button" onClick={() => loadFirst(filter)} className="font-semibold underline">Thử lại</button>
+            <button type="button" onClick={() => loadFirst(filter)} className="font-semibold underline">{t('misc.notif.retry')}</button>
           </p>
         )}
 
         <div className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
           {loading ? (
-            <div className="flex items-center justify-center py-16" role="status" aria-label="Đang tải">
+            <div className="flex items-center justify-center py-16" role="status" aria-label={t('misc.notif.loading')}>
               <div className="h-7 w-7 animate-spin rounded-full border-2 border-orange-200 border-t-[#FF5645]" />
             </div>
           ) : items.length === 0 ? (
             <div className="px-4 py-16 text-center">
               <Bell className="tp-bell-ring mx-auto h-10 w-10 text-slate-300" />
               <p className="mt-3 text-sm text-slate-500">
-                {filter === 'unread' ? 'Bạn đã đọc hết thông báo.' : 'Bạn chưa có thông báo nào.'}
+                {filter === 'unread' ? t('misc.notif.allRead') : t('misc.notif.none')}
               </p>
             </div>
           ) : (
@@ -201,7 +202,7 @@ export default function Notifications() {
               disabled={loadingMore}
               className="rounded-full bg-white px-5 py-2 text-sm font-semibold text-[#E04B3B] ring-1 ring-orange-200 transition hover:bg-orange-50 disabled:opacity-60"
             >
-              {loadingMore ? 'Đang tải…' : 'Tải thêm'}
+              {loadingMore ? t('misc.notif.loadingMore') : t('misc.notif.loadMore')}
             </button>
           </div>
         )}

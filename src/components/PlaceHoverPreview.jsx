@@ -5,6 +5,7 @@ import L from 'leaflet';
 import { MapPin, Utensils, Coffee, Bed, Landmark, Car, Ticket, ImageOff, Newspaper, Star, MousePointerClick, Navigation, Flag } from 'lucide-react';
 import { WeatherGlyph } from './WeatherCard';
 import { forecastConfidence, weatherWhen } from '../utils/weather';
+import { t, withLabels } from '../i18n';
 
 // Kích thước cố định để card không bị lệch vị trí khi ảnh tải xong
 const CARD_W = 224;
@@ -26,8 +27,8 @@ const buildActivityLines = (info) => {
       key: 'posts',
       Icon: Newspaper,
       text: info.recentPosts > 0
-        ? `${countLabel(info.recentPosts)} bài đăng mới trong 30 ngày`
-        : `${countLabel(info.posts)} bài đăng từ cộng đồng`,
+        ? t('place.hover.recentPosts', { n: countLabel(info.recentPosts), count: info.recentPosts })
+        : t('place.hover.posts', { n: countLabel(info.posts), count: info.posts }),
     });
   }
   if (info.reviews > 0) {
@@ -36,8 +37,8 @@ const buildActivityLines = (info) => {
       key: 'reviews',
       Icon: Star,
       text: info.recentReviews > 0
-        ? `${avg}${countLabel(info.recentReviews)} đánh giá gần đây`
-        : `${avg}${countLabel(info.reviews)} đánh giá`,
+        ? avg + t('place.hover.recentReviews', { n: countLabel(info.recentReviews), count: info.recentReviews })
+        : avg + t('place.hover.reviews', { n: countLabel(info.reviews), count: info.reviews }),
     });
   }
   return lines;
@@ -58,11 +59,11 @@ function ActivityStrip({ lines, interactive, onDirectionsFrom, onDirectionsTo, w
             <span className="truncate">
               {weather.temperature != null && <strong className="text-slate-900">{Math.round(weather.temperature)}° </strong>}
               {weather.label}
-              {weather.precipitationProbability != null ? ` · mưa ${weather.precipitationProbability}%` : ''}
+              {weather.precipitationProbability != null ? t('place.hover.rain', { n: weather.precipitationProbability }) : ''}
             </span>
           </p>
           <p className="truncate pl-5 text-[10px] font-medium text-slate-400">
-            Dự báo {weatherWhen(weather)} · {weather.source}
+            {t('place.hover.forecast', { when: weatherWhen(weather), source: weather.source })}
             {forecastConfidence(weather) && <span className={forecastConfidence(weather).tone}> · {forecastConfidence(weather).text}</span>}
           </p>
         </div>
@@ -74,7 +75,7 @@ function ActivityStrip({ lines, interactive, onDirectionsFrom, onDirectionsTo, w
       ))}
       {interactive && (
         <p className="mt-0.5 flex items-center gap-1.5 leading-5 text-slate-400">
-          <MousePointerClick className="h-3.5 w-3.5 shrink-0" /> Bấm vào thẻ để xem chi tiết
+          <MousePointerClick className="h-3.5 w-3.5 shrink-0" /> {t('place.hover.clickForDetails')}
         </p>
       )}
       {(onDirectionsFrom || onDirectionsTo) && (
@@ -82,13 +83,13 @@ function ActivityStrip({ lines, interactive, onDirectionsFrom, onDirectionsTo, w
           {onDirectionsFrom && (
             <button type="button" onClick={onDirectionsFrom}
               className="flex items-center justify-center gap-1 rounded-lg bg-slate-100 py-1.5 text-[11px] font-bold text-slate-700 hover:bg-slate-200">
-              <Navigation className="h-3 w-3" /> Từ đây
+              <Navigation className="h-3 w-3" /> {t('place.hover.from')}
             </button>
           )}
           {onDirectionsTo && (
             <button type="button" onClick={onDirectionsTo}
               className="tp-btn-primary flex items-center justify-center gap-1 rounded-lg py-1.5 text-[11px]">
-              <Flag className="h-3 w-3" /> Đến đây
+              <Flag className="h-3 w-3" /> {t('place.hover.to')}
             </button>
           )}
         </div>
@@ -97,14 +98,14 @@ function ActivityStrip({ lines, interactive, onDirectionsFrom, onDirectionsTo, w
   );
 }
 
-const TYPE_META = {
-  CAFE: { label: 'Quán cà phê', Icon: Coffee },
-  RESTAURANT: { label: 'Nhà hàng · Quán ăn', Icon: Utensils },
-  ACCOMMODATION: { label: 'Chỗ ở', Icon: Bed },
-  ATTRACTION: { label: 'Tham quan', Icon: Landmark },
-  TRANSPORT: { label: 'Di chuyển', Icon: Car },
-  ACTIVITY: { label: 'Hoạt động', Icon: Ticket },
-};
+const TYPE_META = Object.fromEntries(withLabels([
+  { key: 'CAFE', Icon: Coffee },
+  { key: 'RESTAURANT', Icon: Utensils },
+  { key: 'ACCOMMODATION', Icon: Bed },
+  { key: 'ATTRACTION', Icon: Landmark },
+  { key: 'TRANSPORT', Icon: Car },
+  { key: 'ACTIVITY', Icon: Ticket },
+], 'place.type').map((meta) => [meta.key, meta]));
 
 const getTypeMeta = (dest) => {
   const key = String(dest?.itemType || dest?.place?.placeType || '').toUpperCase();
@@ -113,7 +114,7 @@ const getTypeMeta = (dest) => {
 
 const getSourceLabel = (dest) => {
   const provider = String(dest?.place?.provider || '').toUpperCase();
-  if (provider === 'PARTNER') return 'Đối tác đã xác minh';
+  if (provider === 'PARTNER') return t('place.hover.verifiedPartner');
   if (provider === 'OSM') return 'OpenStreetMap';
   if (provider === 'OVERTURE') return 'Overture Maps';
   return null;
@@ -137,7 +138,7 @@ export function PlaceHoverCard({ dest, number, color, coverUrl }) {
       {showImage ? (
         <img
           src={coverUrl}
-          alt={dest?.placeName || 'Địa điểm'}
+          alt={dest?.placeName || t('place.hover.place')}
           referrerPolicy="no-referrer"
           draggable={false}
           className="absolute inset-0 h-full w-full object-cover"
@@ -147,7 +148,7 @@ export function PlaceHoverCard({ dest, number, color, coverUrl }) {
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-gradient-to-br from-slate-600 via-slate-700 to-slate-900 text-white/30">
           <Icon className="h-14 w-14" strokeWidth={1.5} />
           <span className="flex items-center gap-1 text-[11px] font-semibold">
-            <ImageOff className="h-3 w-3" /> Chưa có ảnh
+            <ImageOff className="h-3 w-3" /> {t('place.hover.noPhoto')}
           </span>
         </div>
       )}
@@ -259,7 +260,7 @@ export function MapHoverPreview({
       <div
         role={interactive ? 'button' : undefined}
         tabIndex={interactive ? 0 : undefined}
-        aria-label={interactive ? `Xem thông tin ${stop.dest?.placeName || 'địa điểm'}` : undefined}
+        aria-label={interactive ? t('place.hover.viewInfo', { name: stop.dest?.placeName || t('place.hover.placeLower') }) : undefined}
         onClick={interactive ? () => onCardClick(stop) : undefined}
         onKeyDown={interactive ? (event) => { if (event.key === 'Enter') onCardClick(stop); } : undefined}
         className={interactive ? 'cursor-pointer transition-transform duration-150 hover:-translate-y-0.5' : undefined}

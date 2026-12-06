@@ -5,8 +5,9 @@ import axiosClient from '../../api/axiosClient';
 import useAsyncData from '../../utils/useAsyncData';
 import { PAGE_SIZE, TARGET_TYPES, detailPath, formatRelative } from '../../utils/moderation';
 import { AuthorCell, EmptyState, ErrorBox, Pagination, ReasonChips, Spinner, StatusBadges, TypeBadge } from '../../components/moderation/ModerationParts';
+import { t } from '../../i18n';
 
-const VALID_TYPES = new Set(TARGET_TYPES.map((t) => t.key));
+const VALID_TYPES = new Set(TARGET_TYPES.map((type) => type.key));
 
 const QueueRow = ({ item, from }) => (
   <Link
@@ -18,18 +19,18 @@ const QueueRow = ({ item, from }) => (
       <TypeBadge type={item.targetType} />
       <StatusBadges hidden={item.hidden} unavailable={item.unavailable} />
       <span className="ml-auto flex items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-bold text-[#FF5645]">
-        <Flag className="h-3 w-3" /> {item.reportCount} báo cáo
+        <Flag className="h-3 w-3" /> {t('moderation.queue.reports', { count: item.reportCount })}
       </span>
     </div>
     <p className={`mt-3 line-clamp-2 break-words text-[15px] ${item.unavailable ? 'italic text-slate-400' : 'text-slate-800'}`}>
-      {item.unavailable ? 'Nội dung này đã bị xóa.' : (item.excerpt || '(Không có nội dung văn bản)')}
+      {item.unavailable ? t('moderation.queue.deleted') : (item.excerpt || t('moderation.queue.noText'))}
     </p>
     <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0 space-y-2">
         <AuthorCell author={item.author} />
         <ReasonChips reasons={item.reasons} />
       </div>
-      <span className="shrink-0 text-xs font-medium text-slate-400">Báo cáo gần nhất {formatRelative(item.lastReportedAt)}</span>
+      <span className="shrink-0 text-xs font-medium text-slate-400">{t('moderation.queue.lastReport', { when: formatRelative(item.lastReportedAt) })}</span>
     </div>
   </Link>
 );
@@ -51,14 +52,14 @@ export default function ModerationQueue() {
   const setPage = (next) => setParams({ ...(type ? { type } : {}), ...(next > 0 ? { page: String(next) } : {}) });
   const from = `${location.pathname}${location.search}`;
 
-  const tabs = [{ key: '', label: 'Tất cả', count: stats?.pendingContents }, ...TARGET_TYPES.map((t) => ({ ...t, count: stats?.pendingByType?.[t.key] }))];
+  const tabs = [{ key: '', label: t('moderation.queue.all'), count: stats?.pendingContents }, ...TARGET_TYPES.map((type) => ({ key: type.key, label: type.label, count: stats?.pendingByType?.[type.key] }))];
 
   return (
     <div>
-      <h1 className="text-3xl font-extrabold text-slate-900">Hàng đợi báo cáo</h1>
-      <p className="mt-1 text-sm text-slate-500">Mỗi dòng là một nội dung bị báo cáo, các báo cáo của cùng nội dung được gộp lại.</p>
+      <h1 className="text-3xl font-extrabold text-slate-900">{t('moderation.queue.title')}</h1>
+      <p className="mt-1 text-sm text-slate-500">{t('moderation.queue.subtitle')}</p>
 
-      <div className="tp-feed-tabs mt-6 max-w-full overflow-x-auto [scrollbar-width:none]" role="tablist" aria-label="Lọc theo loại nội dung">
+      <div className="tp-feed-tabs mt-6 max-w-full overflow-x-auto [scrollbar-width:none]" role="tablist" aria-label={t('moderation.queue.filterLabel')}>
         {tabs.map((t) => (
           <button
             key={t.key || 'all'}
@@ -84,9 +85,9 @@ export default function ModerationQueue() {
           <ErrorBox message={error} onRetry={reload} />
         ) : data.items.length === 0 ? (
           page > 0 ? (
-            <EmptyState title="Trang này không còn nội dung" hint="Danh sách đã thay đổi, hãy quay lại trang đầu." />
+            <EmptyState title={t('moderation.queue.emptyPage')} hint={t('moderation.queue.emptyPageHint')} />
           ) : (
-            <EmptyState icon={CheckCircle2} title="Không có nội dung nào đang chờ xử lý" hint="Khi người dùng báo cáo, nội dung sẽ xuất hiện ở đây." />
+            <EmptyState icon={CheckCircle2} title={t('moderation.queue.empty')} hint={t('moderation.queue.emptyHint')} />
           )
         ) : (
           <>

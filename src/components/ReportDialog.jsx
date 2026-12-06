@@ -3,29 +3,30 @@ import { createPortal } from 'react-dom';
 import axios from 'axios';
 import { Flag, X, CheckCircle2 } from 'lucide-react';
 import { API_BASE_URL } from '../config/api';
+import { t, withLabels } from '../i18n';
 
 const API = `${API_BASE_URL}/api/reports`;
 const MAX_DETAILS = 500; // khớp ReportService.MAX_DETAILS_LENGTH ở backend
 
 // Mã lý do khớp ReportService.REASON_CODES ở backend.
-const REPORT_REASONS = [
-  { code: 'SPAM', label: 'Spam hoặc quảng cáo' },
-  { code: 'HARASSMENT', label: 'Quấy rối, xúc phạm hoặc thù ghét' },
-  { code: 'SENSITIVE', label: 'Nội dung nhạy cảm hoặc bạo lực' },
-  { code: 'MISINFORMATION', label: 'Thông tin sai sự thật' },
-  { code: 'OTHER', label: 'Lý do khác' },
-];
+const REPORT_REASONS = withLabels([
+  { code: 'SPAM' },
+  { code: 'HARASSMENT' },
+  { code: 'SENSITIVE' },
+  { code: 'MISINFORMATION' },
+  { code: 'OTHER' },
+], 'community.reportDialog.reasons', 'code');
 
 const FOCUSABLE = 'button:not([disabled]), textarea:not([disabled]), input:not([disabled]), a[href]';
 
 const errorMessage = (error) => {
   const status = error.response?.status;
   const data = error.response?.data;
-  if (status === 401) return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
-  if (status === 429) return typeof data === 'string' && data ? data : 'Bạn gửi báo cáo quá nhanh. Vui lòng thử lại sau ít phút.';
+  if (status === 401) return t('common.error.sessionExpired');
+  if (status === 429) return typeof data === 'string' && data ? data : t('community.reportDialog.tooFast');
   if (typeof data === 'string' && data) return data;
   if (data?.message) return data.message;
-  return error.message || 'Không gửi được báo cáo. Vui lòng thử lại.';
+  return error.message || t('community.reportDialog.failed');
 };
 
 /**
@@ -92,7 +93,7 @@ function ReportForm({ target, onClose, onReported }) {
     if (!canSubmit) return;
     const token = localStorage.getItem('token');
     if (!token) {
-      setError('Bạn cần đăng nhập để báo cáo.');
+      setError(t('community.reportDialog.needLogin'));
       return;
     }
     setSubmitting(true);
@@ -103,12 +104,12 @@ function ReportForm({ target, onClose, onReported }) {
         { targetType: target.type, targetId: target.id, reasonCode: reason, details: details.trim() || null },
         { headers: { Authorization: `Bearer ${token}` } }
       );
-      setDone('Cảm ơn bạn. Chúng tôi sẽ xem xét báo cáo sớm.');
+      setDone(t('community.reportDialog.thanks'));
       onReported?.(target);
     } catch (e) {
       if (e.response?.status === 409) {
         // Đã báo cáo trước đó: coi như thành công để giao diện hiện "Đã báo cáo"
-        setDone(typeof e.response.data === 'string' && e.response.data ? e.response.data : 'Bạn đã báo cáo nội dung này rồi.');
+        setDone(typeof e.response.data === 'string' && e.response.data ? e.response.data : t('community.reportDialog.already'));
         onReported?.(target);
       } else {
         setError(errorMessage(e));
@@ -118,7 +119,7 @@ function ReportForm({ target, onClose, onReported }) {
     }
   };
 
-  const title = `Báo cáo ${target.label || 'nội dung này'}`;
+  const title = t('community.reportDialog.title', { label: target.label || t('community.reportDialog.thisContent') });
 
   return createPortal(
     <div
@@ -137,7 +138,7 @@ function ReportForm({ target, onClose, onReported }) {
         <button
           type="button"
           onClick={onClose}
-          aria-label="Đóng"
+          aria-label={t('common.action.close')}
           className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100"
         >
           <X className="h-5 w-5" />
@@ -146,14 +147,14 @@ function ReportForm({ target, onClose, onReported }) {
         {done ? (
           <div className="py-4 text-center">
             <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-500" />
-            <h2 id="report-dialog-title" className="mt-3 text-lg font-extrabold text-slate-900">Đã ghi nhận</h2>
+            <h2 id="report-dialog-title" className="mt-3 text-lg font-extrabold text-slate-900">{t('community.reportDialog.received')}</h2>
             <p role="status" className="mt-1 text-sm text-slate-600">{done}</p>
             <button
               type="button"
               onClick={onClose}
               className="mt-5 rounded-full bg-slate-900 px-6 py-2.5 text-sm font-bold text-white hover:bg-slate-700"
             >
-              Đóng
+              {t('common.action.close')}
             </button>
           </div>
         ) : (
@@ -161,10 +162,10 @@ function ReportForm({ target, onClose, onReported }) {
             <h2 id="report-dialog-title" className="flex items-center gap-2 pr-8 text-lg font-extrabold text-slate-900">
               <Flag className="h-5 w-5 text-[#FF5645]" /> {title}
             </h2>
-            <p className="mt-1 text-sm text-slate-500">Vì sao bạn báo cáo? Báo cáo được gửi riêng cho đội kiểm duyệt.</p>
+            <p className="mt-1 text-sm text-slate-500">{t('community.reportDialog.why')}</p>
 
             <fieldset className="mt-4 space-y-1.5">
-              <legend className="sr-only">Lý do báo cáo</legend>
+              <legend className="sr-only">{t('community.reportDialog.reasonLegend')}</legend>
               {REPORT_REASONS.map((r) => (
                 <label
                   key={r.code}
@@ -186,7 +187,7 @@ function ReportForm({ target, onClose, onReported }) {
             </fieldset>
 
             <label className="mt-4 block text-sm font-semibold text-slate-700" htmlFor="report-details">
-              Mô tả thêm {needsDetails ? <span className="text-red-500">(bắt buộc)</span> : <span className="font-normal text-slate-400">(không bắt buộc)</span>}
+              {t('community.reportDialog.details')} {needsDetails ? <span className="text-red-500">{t('community.reportDialog.required')}</span> : <span className="font-normal text-slate-400">{t('community.reportDialog.optional')}</span>}
             </label>
             <textarea
               id="report-details"
@@ -195,7 +196,7 @@ function ReportForm({ target, onClose, onReported }) {
               maxLength={MAX_DETAILS}
               rows={3}
               className="mt-1 w-full resize-none rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-[#FF5645] focus:ring-2 focus:ring-red-100"
-              placeholder="Cho chúng tôi biết thêm chi tiết..."
+              placeholder={t('community.reportDialog.detailsPlaceholder')}
             />
             <p className="mt-0.5 text-right text-xs text-slate-400">{details.length}/{MAX_DETAILS}</p>
 
@@ -209,14 +210,14 @@ function ReportForm({ target, onClose, onReported }) {
                 onClick={onClose}
                 className="rounded-full px-5 py-2.5 text-sm font-bold text-slate-600 hover:bg-slate-100"
               >
-                Hủy
+                {t('community.cancel')}
               </button>
               <button
                 type="submit"
                 disabled={!canSubmit}
                 className="tp-btn-primary rounded-full px-6 py-2.5 text-sm disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {submitting ? 'Đang gửi...' : 'Gửi báo cáo'}
+                {submitting ? t('community.reportDialog.sending') : t('community.reportDialog.send')}
               </button>
             </div>
           </form>

@@ -3,10 +3,13 @@
 // Luôn LÀM TRÒN XUỐNG (như Facebook/TikTok) để không bao giờ hiện số cao hơn
 // thực tế, và để 999.999 không bị hiện thành "1000N".
 
+import { getLang, getLocale, t } from '../i18n';
+
+// Đơn vị theo ngôn ngữ: Tỷ/Tr/N (tiếng Việt), B/M/K (tiếng Anh)
 const UNITS = [
-  { value: 1_000_000_000, label: 'Tỷ' },
-  { value: 1_000_000, label: 'Tr' },
-  { value: 1_000, label: 'N' },
+  { value: 1_000_000_000, key: 'billion' },
+  { value: 1_000_000, key: 'million' },
+  { value: 1_000, key: 'thousand' },
 ];
 
 export function formatCount(input) {
@@ -20,13 +23,14 @@ export function formatCount(input) {
   // Dưới 100 đơn vị thì giữ 1 chữ số thập phân (12,3N); từ 100 trở lên bỏ lẻ (123N).
   if (whole < 100) {
     const decimal = Math.floor((n * 10) / unit.value) % 10;
-    if (decimal > 0) return `${whole},${decimal}${unit.label}`;
+    const label = t(`shared.countUnits.${unit.key}`);
+    if (decimal > 0) return `${whole}${getLang() === 'vi' ? ',' : '.'}${decimal}${label}`;
   }
-  return `${whole}${unit.label}`;
+  return `${whole}${t(`shared.countUnits.${unit.key}`)}`;
 }
 
 // Số đầy đủ có dấu chấm ngăn cách (1.234.567) để hiện trong tooltip.
 export function formatCountFull(input) {
   const n = Math.floor(Number(input));
-  return Number.isFinite(n) && n > 0 ? n.toLocaleString('vi-VN') : '0';
+  return Number.isFinite(n) && n > 0 ? n.toLocaleString(getLocale()) : '0';
 }

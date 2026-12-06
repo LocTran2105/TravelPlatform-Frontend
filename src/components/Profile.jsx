@@ -3,12 +3,14 @@ import useAccountSettings from '../hooks/useAccountSettings';
 import { roleLabel } from '../utils/moderation';
 import OtpInput from './OtpInput';
 import SiteHeader from './site/SiteHeader';
+import { useI18n } from '../i18n';
 
 /**
  * Cài đặt tài khoản ở giao diện du khách.
  * embedded: đặt trong khung có sẵn thanh bên (khu kiểm duyệt) nên bỏ header và nền toàn trang.
  */
 const Profile = ({ embedded = false }) => {
+  const { t } = useI18n();
   const {
     user, activeTab, changeTab, message, isLoading,
     formData, setFormData, handleUpdateInfo,
@@ -24,7 +26,7 @@ const Profile = ({ embedded = false }) => {
       {!embedded && <SiteHeader search={false} />}
 
       <main className={embedded ? '' : 'mx-auto mt-8 max-w-5xl px-6 pb-20'}>
-        <h1 className="text-2xl font-bold text-slate-900">Chỉnh sửa thông tin</h1>
+        <h1 className="text-2xl font-bold text-slate-900">{t('account.title')}</h1>
         
         <div className="mt-6 flex flex-col gap-8 md:flex-row">
           {/* Sidebar Tabs */}
@@ -36,7 +38,7 @@ const Profile = ({ embedded = false }) => {
                   activeTab === 'info' ? 'bg-orange-50 text-[#E04B3B]' : 'text-slate-600 hover:bg-slate-50'
                 }`}
               >
-                <User className="h-4.5 w-4.5" /> Thông tin cá nhân
+                <User className="h-4.5 w-4.5" /> {t('account.tabInfo')}
               </button>
               <button
                 onClick={() => changeTab('password')}
@@ -44,7 +46,7 @@ const Profile = ({ embedded = false }) => {
                   activeTab === 'password' ? 'bg-orange-50 text-[#E04B3B]' : 'text-slate-600 hover:bg-slate-50'
                 }`}
               >
-                <Lock className="h-4.5 w-4.5" /> Đổi mật khẩu
+                <Lock className="h-4.5 w-4.5" /> {t('account.tabPassword')}
               </button>
             </div>
           </div>
@@ -65,7 +67,7 @@ const Profile = ({ embedded = false }) => {
                 <div className="mb-8 flex items-center gap-5">
                   <div className="relative flex h-20 w-20 items-center justify-center rounded-full bg-orange-100 text-2xl font-bold text-[#c43d2f]">
                     {user.avatar
-                      ? <img src={user.avatar} alt="Ảnh đại diện" className="h-20 w-20 rounded-full object-cover" />
+                      ? <img src={user.avatar} alt={t('account.avatar')} className="h-20 w-20 rounded-full object-cover" />
                       : user.fullName?.charAt(0).toUpperCase()}
                     {avatarBusy && (
                       <span className="absolute inset-0 flex items-center justify-center rounded-full bg-white/70">
@@ -76,7 +78,7 @@ const Profile = ({ embedded = false }) => {
                       type="button"
                       onClick={() => avatarInputRef.current?.click()}
                       disabled={avatarBusy}
-                      aria-label="Đổi ảnh đại diện"
+                      aria-label={t('account.changeAvatar')}
                       className="absolute bottom-0 right-0 rounded-full border-2 border-white bg-slate-100 p-1.5 text-slate-600 hover:bg-slate-200 disabled:opacity-60"
                     >
                       <Camera className="h-3.5 w-3.5" />
@@ -88,14 +90,14 @@ const Profile = ({ embedded = false }) => {
                     <p className="text-sm text-slate-500">{roleLabel(user.role)}</p>
                     {user.avatar && (
                       <button type="button" onClick={removeAvatar} disabled={avatarBusy} className="mt-1 text-xs font-semibold text-slate-500 underline hover:text-rose-600 disabled:opacity-60">
-                        Gỡ ảnh đại diện
+                        {t('account.removeAvatar')}
                       </button>
                     )}
                   </div>
                 </div>
 
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">Email (Không thể đổi)</label>
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">{t('account.emailLocked')}</label>
                   <div className="relative">
                     <Mail className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
                     <input type="email" value={user.email} disabled className="w-full rounded-xl border border-slate-200 bg-slate-100 py-2.5 pl-10 pr-4 text-sm text-slate-500 cursor-not-allowed" />
@@ -103,7 +105,7 @@ const Profile = ({ embedded = false }) => {
                 </div>
 
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">Họ và tên</label>
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">{t('account.fullName')}</label>
                   <div className="relative">
                     <User className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
                     <input type="text" value={formData.fullName} onChange={(e) => setFormData({...formData, fullName: e.target.value})} required className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm focus:border-[#FF5645] focus:bg-white focus:outline-none" />
@@ -111,7 +113,7 @@ const Profile = ({ embedded = false }) => {
                 </div>
 
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">Số điện thoại</label>
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">{t('account.phone')}</label>
                   <div className="relative">
                     <Phone className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
                     <input type="tel" value={formData.phoneNumber} onChange={(e) => setFormData({...formData, phoneNumber: e.target.value})} className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm focus:border-[#FF5645] focus:bg-white focus:outline-none" />
@@ -135,12 +137,12 @@ const Profile = ({ embedded = false }) => {
                     />
                   </div>
                   <p className="mt-1.5 text-xs text-slate-500">
-                    3–10 ký tự: chữ thường, số và . _ - ; bắt đầu/kết thúc bằng chữ hoặc số; không có khoảng trắng, không phân biệt hoa thường.
+                    {t('account.usernameHint')}
                   </p>
                 </div>
 
                 <button type="submit" disabled={isLoading} className="tp-btn-primary mt-4 px-6 py-2.5 text-sm disabled:opacity-60">
-                  {isLoading ? 'Đang lưu...' : 'Lưu thay đổi'}
+                  {isLoading ? t('account.saving') : t('account.save')}
                 </button>
               </form>
             ) : passwordStep === 'code' ? (
@@ -150,9 +152,8 @@ const Profile = ({ embedded = false }) => {
                     <MailCheck className="h-5 w-5" />
                   </div>
                   <div className="text-sm leading-relaxed text-slate-600">
-                    <p className="font-semibold text-slate-900">Kiểm tra email của bạn</p>
-                    Nhập mã 6 số vừa gửi tới <span className="font-semibold text-slate-800">{codeEmail}</span>.
-                    Mật khẩu chỉ được đổi sau khi bạn nhập đúng mã (hiệu lực 10 phút).
+                    <p className="font-semibold text-slate-900">{t('account.checkEmail')}</p>
+                    {t('account.codeSentBefore')} <span className="font-semibold text-slate-800">{codeEmail}</span>{t('account.codeSentAfter')}
                   </div>
                 </div>
 
@@ -167,15 +168,15 @@ const Profile = ({ embedded = false }) => {
 
                 <div className="flex flex-wrap items-center gap-3">
                   <button type="submit" disabled={isLoading || passwordCode.length !== 6} className="tp-btn-primary px-6 py-2.5 text-sm disabled:opacity-60">
-                    {isLoading ? 'Đang xác nhận...' : 'Xác nhận đổi mật khẩu'}
+                    {isLoading ? t('account.confirming') : t('account.confirmChange')}
                   </button>
                   <button type="button" onClick={cancelPasswordChange} disabled={isLoading} className="rounded-full border border-slate-200 px-5 py-2.5 text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-50 disabled:opacity-60">
-                    Quay lại
+                    {t('account.back')}
                   </button>
                 </div>
 
                 <p className="text-sm text-slate-500">
-                  Chưa nhận được mã?{' '}
+                  {t('account.noCode')}{' '}
                   <button
                     type="button"
                     onClick={resendPasswordCode}
@@ -183,32 +184,32 @@ const Profile = ({ embedded = false }) => {
                     className="inline-flex items-center gap-1 font-semibold text-[#E04B3B] hover:underline disabled:cursor-not-allowed disabled:text-slate-400 disabled:no-underline"
                   >
                     <RotateCcw className={`h-3.5 w-3.5 ${resending ? 'animate-spin' : ''}`} />
-                    {resending ? 'Đang gửi...' : resendIn > 0 ? `Gửi lại sau ${resendIn}s` : 'Gửi lại mã'}
+                    {resending ? t('account.sending') : resendIn > 0 ? t('account.resendIn', { s: resendIn }) : t('account.resend')}
                   </button>
-                  <span className="mt-1 block text-xs text-slate-400">Hãy kiểm tra cả thư mục Spam / Quảng cáo.</span>
+                  <span className="mt-1 block text-xs text-slate-400">{t('account.checkSpam')}</span>
                 </p>
               </form>
             ) : (
               <form onSubmit={handleChangePassword} className="max-w-md space-y-5">
                 <p className="text-sm text-slate-500">
-                  Để bảo vệ tài khoản, chúng tôi sẽ gửi mã xác nhận tới email <span className="font-semibold text-slate-700">{user.email}</span> trước khi đổi mật khẩu.
+                  {t('account.protectBefore')} <span className="font-semibold text-slate-700">{user.email}</span> {t('account.protectAfter')}
                 </p>
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">Mật khẩu hiện tại</label>
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">{t('account.currentPassword')}</label>
                   <div className="relative">
                     <Lock className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
                     <input type="password" value={passwordData.oldPassword} onChange={(e) => setPasswordData({...passwordData, oldPassword: e.target.value})} required className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm focus:border-[#FF5645] focus:bg-white focus:outline-none" />
                   </div>
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">Mật khẩu mới</label>
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">{t('account.newPassword')}</label>
                   <div className="relative">
                     <Lock className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
-                    <input type="password" value={passwordData.newPassword} onChange={(e) => setPasswordData({...passwordData, newPassword: e.target.value})} required placeholder="Ít nhất 8 ký tự" className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm focus:border-[#FF5645] focus:bg-white focus:outline-none" />
+                    <input type="password" value={passwordData.newPassword} onChange={(e) => setPasswordData({...passwordData, newPassword: e.target.value})} required placeholder={t('auth.password.placeholder')} className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm focus:border-[#FF5645] focus:bg-white focus:outline-none" />
                   </div>
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">Xác nhận mật khẩu mới</label>
+                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">{t('account.confirmPassword')}</label>
                   <div className="relative">
                     <Lock className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
                     <input type="password" value={passwordData.confirmPassword} onChange={(e) => setPasswordData({...passwordData, confirmPassword: e.target.value})} required className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm focus:border-[#FF5645] focus:bg-white focus:outline-none" />
@@ -216,7 +217,7 @@ const Profile = ({ embedded = false }) => {
                 </div>
 
                 <button type="submit" disabled={isLoading} className="tp-btn-primary mt-4 px-6 py-2.5 text-sm disabled:opacity-60">
-                  {isLoading ? 'Đang gửi mã...' : 'Gửi mã xác nhận'}
+                  {isLoading ? t('account.sendingCode') : t('account.sendCode')}
                 </button>
               </form>
             )}

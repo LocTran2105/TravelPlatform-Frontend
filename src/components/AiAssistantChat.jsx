@@ -28,6 +28,7 @@ import {
 import { API_BASE_URL } from '../config/api';
 import { toast } from '../utils/toast';
 import useDraggableBubble from '../hooks/useDraggableBubble';
+import { t, withLabels } from '../i18n';
 
 const PLACE_MIME_TYPE = 'application/x-travel-place';
 
@@ -81,13 +82,13 @@ const makeGreeting = (trip) => {
   const destination = trip?.destination?.trim();
   const budget = formatVND(trip?.totalBudget);
   const dateText = trip?.startDate
-    ? `${viDate(trip.startDate)}${trip?.endDate ? ` đến ${viDate(trip.endDate)}` : ''}`
-    : 'chưa xác định ngày đi';
+    ? (trip?.endDate ? t('tripTools.ai.dateRange', { start: viDate(trip.startDate), end: viDate(trip.endDate) }) : viDate(trip.startDate))
+    : t('tripTools.ai.noDate');
 
   if (destination) {
-    return `Chào bạn! Mình thấy chuyến đi hiện tại của bạn là ${destination} (${dateText}${budget ? `, ngân sách ${budget}` : ''}). Mình sẽ dựa vào chuyến đi này để tìm địa điểm thực tế và giúp bạn sắp xếp lịch trình. Bạn có thể kéo thẻ địa điểm thả vào từng ngày trong Lịch trình.`;
+    return t('tripTools.ai.greeting', { destination, dates: dateText, budget: budget ? t('tripTools.ai.budgetPart', { budget }) : '' });
   }
-  return 'Chào bạn! Chuyến đi hiện chưa có điểm đến. Hãy cho mình biết thành phố hoặc khu vực muốn khám phá nhé.';
+  return t('tripTools.ai.greetingNoDest');
 };
 
 // Nhãn độ tin cậy do backend gắn (trustLevel). Dữ liệu cũ chưa có trustLevel thì suy ra từ provider.
@@ -97,11 +98,11 @@ const getTrustLevel = (place) => {
   return Number(place?.placeId ?? place?.id) > 0 ? 'MAP_DATA' : 'AI_REFERENCE';
 };
 
-const TRUST_STYLES = {
-  VERIFIED: { label: 'Đã xác minh', Icon: BadgeCheck, className: 'bg-emerald-50 text-emerald-700 ring-emerald-200' },
-  MAP_DATA: { label: 'Có trên bản đồ', Icon: MapIcon, className: 'bg-sky-50 text-sky-700 ring-sky-200' },
-  AI_REFERENCE: { label: 'Tham khảo · chưa xác minh vị trí', Icon: Info, className: 'bg-amber-50 text-amber-800 ring-amber-200' },
-};
+const TRUST_STYLES = Object.fromEntries(withLabels([
+  { key: 'VERIFIED', Icon: BadgeCheck, className: 'bg-emerald-50 text-emerald-700 ring-emerald-200' },
+  { key: 'MAP_DATA', Icon: MapIcon, className: 'bg-sky-50 text-sky-700 ring-sky-200' },
+  { key: 'AI_REFERENCE', Icon: Info, className: 'bg-amber-50 text-amber-800 ring-amber-200' },
+], 'tripTools.ai.trust').map((style) => [style.key, style]));
 
 // ================= KHUNG CHAT KÉO THẢ / ĐỔI KÍCH THƯỚC =================
 // Vị trí + kích thước được nhớ trong localStorage để lần sau mở lại đúng chỗ người dùng đã đặt.
@@ -362,7 +363,7 @@ export default function AiAssistantChat({ tripId, trip, onTripUpdated, onAddPlac
   const appendAssistantMessage = (text, recommendations = [], focus = {}) => {
     setMessages((previous) => [...previous, {
       sender: 'ai',
-      text: text || 'Mình đã nhận được yêu cầu. Bạn muốn tiếp tục bước nào?',
+      text: text || t('tripTools.ai.received'),
       recommendations,
       targetDayNumber: focus.targetDayNumber ?? null,
       anchorName: focus.anchorName ?? null,
@@ -381,7 +382,7 @@ export default function AiAssistantChat({ tripId, trip, onTripUpdated, onAddPlac
 
     try {
       const token = localStorage.getItem('token');
-      if (!token) throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+      if (!token) throw new Error(t('tripTools.ai.sessionExpired'));
 
       const response = await axios.post(
         `${API_BASE_URL}/api/v1/trips/${tripId}/ai/chat`,
@@ -402,7 +403,7 @@ export default function AiAssistantChat({ tripId, trip, onTripUpdated, onAddPlac
         setTargetDayId(String(aiData.targetDayId));
       }
       appendAssistantMessage(
-        aiData.assistantMessage || aiData.message || 'Mình đã xử lý xong yêu cầu.',
+        aiData.assistantMessage || aiData.message || t('tripTools.ai.done'),
         normalizeRecommendations(aiData),
         {
           targetDayNumber: aiData.targetDayNumber ?? null,
@@ -415,8 +416,8 @@ export default function AiAssistantChat({ tripId, trip, onTripUpdated, onAddPlac
       const messageText = error.response?.data?.message
         || (typeof error.response?.data === 'string' ? error.response.data : null)
         || error.message
-        || 'Hệ thống AI đang bận, vui lòng thử lại sau.';
-      appendAssistantMessage(`Mình chưa xử lý được yêu cầu: ${messageText}`);
+        || t('tripTools.ai.busy');
+      appendAssistantMessage(t('tripTools.ai.failed', { error: messageText }));
     } finally {
       sendingRef.current = false;
       setIsLoading(false);
@@ -436,12 +437,12 @@ export default function AiAssistantChat({ tripId, trip, onTripUpdated, onAddPlac
         if ((await onAddPlaceToDay(place, selectedDayId)) === null) return;
       } else {
         const token = localStorage.getItem('token');
-        if (!token) throw new Error('Bạn cần đăng nhập để thêm địa điểm.');
+        if (!token) throw new Error(t('tripTools.ai.loginToAdd'));
         const coordinates = getPlaceCoordinates(place);
         const placeIdValue = place?.placeId ?? place?.id ?? null;
         const placeId = Number(placeIdValue);
         if (!Number.isSafeInteger(placeId) || placeId <= 0) {
-          throw new Error('Địa điểm đề xuất chưa có Place ID hợp lệ nên chưa thể liên kết vào bản đồ.');
+          throw new Error(t('tripTools.ai.noPlaceId'));
         }
 
         const selectedDay = tripDays.find((day) => String(day.id) === String(selectedDayId));
@@ -476,13 +477,13 @@ export default function AiAssistantChat({ tripId, trip, onTripUpdated, onAddPlac
       const selectedDay = tripDays.find((day) => String(day.id) === String(selectedDayId));
       markAdded(placeKey, selectedDay?.dayNumber);
       // TripDetail (onAddPlaceToDay) đã tự báo "Đã thêm"; chỉ báo khi tự gọi API ở đây.
-      if (typeof onAddPlaceToDay !== 'function') toast.success(`Đã thêm ${placeName} vào Ngày ${selectedDay?.dayNumber || ''}.`);
+      if (typeof onAddPlaceToDay !== 'function') toast.success(t('tripTools.ai.added', { name: placeName, day: selectedDay?.dayNumber || '' }));
     } catch (error) {
       console.error('Lỗi thêm địa điểm vào Trip:', error);
       const messageText = error.response?.data?.message
         || (typeof error.response?.data === 'string' ? error.response.data : null)
         || error.message
-        || 'Không thể thêm địa điểm vào lịch trình. Vui lòng thử lại.';
+        || t('tripTools.ai.addFailed');
       toast.error(messageText);
     } finally {
       setAddingPlaceId(null);
@@ -491,19 +492,19 @@ export default function AiAssistantChat({ tripId, trip, onTripUpdated, onAddPlac
 
   const handleDiscoverPlaces = () => {
     if (!trip?.destination?.trim()) {
-      handleSend('Chuyến đi hiện chưa có điểm đến. Hãy hỏi mình điểm đến muốn khám phá.');
+      handleSend(t('tripTools.ai.askDestination'));
       return;
     }
     // Use the existing secured chat endpoint; do not call a made-up discover endpoint.
-    handleSend(`Hãy tìm và đề xuất các địa điểm tham quan thực tế tại ${trip.destination} phù hợp với chuyến đi hiện tại của tôi.`);
+    handleSend(t('tripTools.ai.discoverPrompt', { destination: trip.destination }));
   };
 
   const quickPrompts = [
-    { label: 'Khám phá địa điểm', discover: true },
-    { label: 'Tìm chỗ ở', text: 'Tìm khách sạn hoặc homestay phù hợp với ngày đi, số khách, ngân sách và vị trí các điểm tham quan của chuyến đi này.' },
-    { label: 'Tìm quán ăn', text: 'Tìm nhà hàng và quán ăn thực tế phù hợp tại điểm đến của chuyến đi này.' },
-    ...(tripDays.length > 1 ? [{ label: `Ngày ${tripDays[1].dayNumber} nên đi đâu?`, text: `Ngày ${tripDays[1].dayNumber} mình nên đi đâu? Ưu tiên các địa điểm thuận đường.` }] : []),
-    { label: 'Lên lịch trình', text: 'Phân tích những địa điểm đã có trong itinerary và đề xuất cách sắp xếp theo từng ngày để giảm quãng đường di chuyển.' },
+    { label: t('tripTools.ai.quick.discover'), discover: true },
+    { label: t('tripTools.ai.quick.stay'), text: t('tripTools.ai.quick.stayPrompt') },
+    { label: t('tripTools.ai.quick.food'), text: t('tripTools.ai.quick.foodPrompt') },
+    ...(tripDays.length > 1 ? [{ label: t('tripTools.ai.quick.day', { n: tripDays[1].dayNumber }), text: t('tripTools.ai.quick.dayPrompt', { n: tripDays[1].dayNumber }) }] : []),
+    { label: t('tripTools.ai.quick.plan'), text: t('tripTools.ai.quick.planPrompt') },
   ];
 
   const handleRecommendationDragStart = (event, place) => {
@@ -537,7 +538,7 @@ export default function AiAssistantChat({ tripId, trip, onTripUpdated, onAddPlac
       {isOpen && (
         <section
           role="dialog"
-          aria-label="Trợ lý AI du lịch"
+          aria-label={t('tripTools.ai.title')}
           aria-modal="false"
           style={windowStyle}
           className={`tp-ai-window fixed z-[5000] flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl shadow-slate-900/20 ${
@@ -547,7 +548,7 @@ export default function AiAssistantChat({ tripId, trip, onTripUpdated, onAddPlac
           <header
             onPointerDown={(event) => startInteraction(event, 'move')}
             onDoubleClick={(event) => { if (!isCompact && !event.target.closest('button')) setIsMaximized((value) => !value); }}
-            title={isCompact ? undefined : 'Kéo để di chuyển · Nhấp đúp để phóng to/thu nhỏ'}
+            title={isCompact ? undefined : t('tripTools.window.dragHint')}
             className={`flex shrink-0 items-center justify-between tp-ai-header px-4 py-3.5 text-white ${
               isCompact || isMaximized ? '' : interaction === 'move' ? 'cursor-grabbing' : 'cursor-grab'
             }`}
@@ -557,8 +558,8 @@ export default function AiAssistantChat({ tripId, trip, onTripUpdated, onAddPlac
                 <Bot className="h-5 w-5" />
               </div>
               <div className="min-w-0">
-                <p className="truncate text-sm font-extrabold">Trợ lý AI du lịch</p>
-                <p className="truncate text-[11px] text-white/70">{trip?.destination || 'Đồng hành cùng chuyến đi của bạn'}</p>
+                <p className="truncate text-sm font-extrabold">{t('tripTools.ai.title')}</p>
+                <p className="truncate text-[11px] text-white/70">{trip?.destination || t('tripTools.ai.subtitle')}</p>
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-1">
@@ -568,16 +569,16 @@ export default function AiAssistantChat({ tripId, trip, onTripUpdated, onAddPlac
                   <button
                     type="button"
                     onClick={resetWindow}
-                    title="Đưa khung chat về vị trí mặc định"
+                    title={t('tripTools.ai.resetHint')}
                     className="rounded-full px-2 py-1 text-[11px] font-semibold text-white/70 transition hover:bg-white/15 hover:text-white"
                   >
-                    Về góc
+                    {t('tripTools.window.reset')}
                   </button>
                   <button
                     type="button"
                     onClick={() => setIsMaximized((value) => !value)}
-                    aria-label={isMaximized ? 'Thu nhỏ khung chat' : 'Phóng to khung chat'}
-                    title={isMaximized ? 'Thu nhỏ' : 'Phóng to'}
+                    aria-label={isMaximized ? t('tripTools.ai.minimizeChat') : t('tripTools.ai.maximizeChat')}
+                    title={isMaximized ? t('tripTools.window.minimize') : t('tripTools.window.maximize')}
                     className="rounded-full p-2 text-white/80 transition hover:bg-white/15 hover:text-white"
                   >
                     {isMaximized ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
@@ -587,8 +588,8 @@ export default function AiAssistantChat({ tripId, trip, onTripUpdated, onAddPlac
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}
-                aria-label="Ẩn trợ lý"
-                title="Ẩn (bấm bong bóng chat để mở lại)"
+                aria-label={t('tripTools.ai.hide')}
+                title={t('tripTools.ai.hideHint')}
                 className="rounded-full p-2 text-white/80 transition hover:bg-white/15 hover:text-white"
               >
                 <Minus className="h-5 w-5" />
@@ -603,7 +604,7 @@ export default function AiAssistantChat({ tripId, trip, onTripUpdated, onAddPlac
               {formatVND(trip?.totalBudget) && <span className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 ring-1 ring-slate-200"><Wallet className="h-3 w-3" />{formatVND(trip.totalBudget)}</span>}
             </div>
             {tripDays.length > 0 && (
-              <p className="mt-2 text-[11px] text-slate-500">Kéo thẻ địa điểm thả vào một ngày trong Lịch trình, hoặc chọn ngày rồi bấm Thêm.</p>
+              <p className="mt-2 text-[11px] text-slate-500">{t('tripTools.ai.dragTip')}</p>
             )}
           </div>
 
@@ -629,7 +630,7 @@ export default function AiAssistantChat({ tripId, trip, onTripUpdated, onAddPlac
                     }))}
                     className="mt-2 inline-flex items-center gap-1.5 rounded-full tp-ai-user px-3.5 py-1.5 text-xs font-bold text-white shadow-sm transition hover:opacity-90"
                   >
-                    <Route className="h-3.5 w-3.5" /> Xem &amp; áp dụng
+                    <Route className="h-3.5 w-3.5" /> {t('tripTools.ai.viewApply')}
                   </button>
                 )}
 
@@ -638,18 +639,18 @@ export default function AiAssistantChat({ tripId, trip, onTripUpdated, onAddPlac
                     {(message.targetDayNumber || message.anchorName) && (
                       <div className="flex flex-wrap gap-1.5 text-[11px] font-semibold">
                         {message.targetDayNumber && (
-                          <span className="rounded-full tp-ai-user px-2.5 py-1 text-white">Gợi ý cho Ngày {message.targetDayNumber}</span>
+                          <span className="rounded-full tp-ai-user px-2.5 py-1 text-white">{t('tripTools.ai.forDay', { n: message.targetDayNumber })}</span>
                         )}
                         {message.anchorName && (
                           <span className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-slate-600 ring-1 ring-slate-200">
-                            <Route className="h-3 w-3" /> Ưu tiên gần {message.anchorName}
+                            <Route className="h-3 w-3" /> {t('tripTools.ai.nearAnchor', { name: message.anchorName })}
                           </span>
                         )}
                       </div>
                     )}
                     {tripDays.length > 0 && (
                       <label className="flex items-center gap-2 text-xs font-semibold text-slate-500">
-                        Thêm nhanh vào:
+                        {t('tripTools.ai.quickAdd')}
                         <select
                           value={targetDayId}
                           onChange={(event) => setTargetDayId(event.target.value)}
@@ -661,7 +662,7 @@ export default function AiAssistantChat({ tripId, trip, onTripUpdated, onAddPlac
                     )}
 
                     {message.recommendations.map((place, placeIndex) => {
-                      const placeName = getPlaceName(place) || 'Địa điểm';
+                      const placeName = getPlaceName(place) || t('tripTools.ai.place');
                       const price = getPlacePrice(place);
                       const rating = place?.rating ?? null;
                       const distanceKm = getPlaceDistanceKm(place);
@@ -683,8 +684,8 @@ export default function AiAssistantChat({ tripId, trip, onTripUpdated, onAddPlac
                           onDragStart={(event) => handleRecommendationDragStart(event, place)}
                           className="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:border-slate-300 hover:shadow-md active:cursor-grabbing"
                           title={isReference
-                            ? 'Địa điểm tham khảo: thả vào một ngày để mở ô tìm kiếm địa chỉ'
-                            : 'Kéo thẻ này và thả vào một ngày trong Lịch trình'}
+                            ? t('tripTools.ai.referenceHint')
+                            : t('tripTools.ai.dragCardHint')}
                         >
                           <div className="flex items-start gap-3 p-3">
                             {coverImageUrl ? (
@@ -713,12 +714,12 @@ export default function AiAssistantChat({ tripId, trip, onTripUpdated, onAddPlac
                                   </div>
                                 </div>
                                 <span className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-slate-50 px-2 py-1 text-[10px] font-semibold text-slate-400 group-hover:text-slate-600">
-                                  <GripVertical className="h-3.5 w-3.5" /> Kéo
+                                  <GripVertical className="h-3.5 w-3.5" /> {t('tripTools.ai.drag')}
                                 </span>
                               </div>
                               {(place?.address || place?.formattedAddress) && (
                                 <p className="mt-1 line-clamp-2 text-xs text-slate-500">
-                                  {isReference && <span className="font-semibold">Khu vực (theo AI): </span>}
+                                  {isReference && <span className="font-semibold">{t('tripTools.ai.areaByAi')}</span>}
                                   {place.address || place.formattedAddress}
                                 </p>
                               )}
@@ -727,30 +728,33 @@ export default function AiAssistantChat({ tripId, trip, onTripUpdated, onAddPlac
                                   <span className="inline-flex items-center gap-1">
                                     <Star className="h-3 w-3 text-amber-400" />
                                     {rating != null
-                                      ? `${Number(rating).toFixed(1)}${place.userRatingsTotal ? ` (${place.userRatingsTotal}${place?.ratingSource === 'COMMUNITY' ? ' đánh giá cộng đồng' : ''})` : ''}`
-                                      : 'Chưa có đánh giá'}
+                                      ? `${Number(rating).toFixed(1)}${place.userRatingsTotal ? ` (${place.userRatingsTotal}${place?.ratingSource === 'COMMUNITY' ? t('tripTools.ai.communityReviews') : ''})` : ''}`
+                                      : t('tripTools.ai.noRating')}
                                   </span>
-                                  {price != null && <span>{`${formatVND(price)}${place?.priceType === 'REFERENCE' ? ' · tham khảo' : ''}`}</span>}
+                                  {price != null && <span>{`${formatVND(price)}${place?.priceType === 'REFERENCE' ? t('tripTools.ai.reference') : ''}`}</span>}
                                   {place?.distanceFromAnchorMeters != null && place?.anchorName ? (
-                                    <span className="inline-flex items-center gap-1" title="Khoảng cách đường chim bay tới địa điểm đầu tiên trong lịch trình">
+                                    <span className="inline-flex items-center gap-1" title={t('tripTools.ai.anchorDistanceHint')}>
                                       <Route className="h-3 w-3" />
-                                      {place.distanceFromAnchorMeters < 1000
-                                        ? `${Math.round(place.distanceFromAnchorMeters)} m`
-                                        : `${(place.distanceFromAnchorMeters / 1000).toFixed(1)} km`} từ {place.anchorName}
+                                      {t('tripTools.ai.fromAnchor', {
+                                        distance: place.distanceFromAnchorMeters < 1000
+                                          ? `${Math.round(place.distanceFromAnchorMeters)} m`
+                                          : `${(place.distanceFromAnchorMeters / 1000).toFixed(1)} km`,
+                                        name: place.anchorName,
+                                      })}
                                     </span>
                                   ) : distanceKm != null && (
-                                    <span className="inline-flex items-center gap-1"><Route className="h-3 w-3" />{distanceKm.toFixed(1)} km từ trung tâm</span>
+                                    <span className="inline-flex items-center gap-1"><Route className="h-3 w-3" />{t('tripTools.ai.fromCenter', { km: distanceKm.toFixed(1) })}</span>
                                   )}
-                                  {place?.notable && <span className="font-semibold text-violet-600">Nổi tiếng</span>}
-                                  {Number.isFinite(coordinates.latitude) && Number.isFinite(coordinates.longitude) && <span>Đã có tọa độ</span>}
+                                  {place?.notable && <span className="font-semibold text-violet-600">{t('tripTools.ai.notable')}</span>}
+                                  {Number.isFinite(coordinates.latitude) && Number.isFinite(coordinates.longitude) && <span>{t('tripTools.ai.hasCoords')}</span>}
                                 </div>
                               )}
-                              {place?.matchReason && <p className="mt-2 text-xs leading-5 text-emerald-700">Vì sao đề xuất: {place.matchReason}</p>}
+                              {place?.matchReason && <p className="mt-2 text-xs leading-5 text-emerald-700">{t('tripTools.ai.whyRecommended', { reason: place.matchReason })}</p>}
                               {place?.attribution && <p className="mt-1 text-[10px] text-slate-400">{place.attribution}</p>}
                               {isReference ? (
                                 <>
                                   <p className="mt-2 text-[11px] leading-4 text-amber-700">
-                                    Vị trí chưa có trên bản đồ của hệ thống. Kéo thẻ vào một ngày hoặc bấm nút dưới để tìm địa chỉ rồi tự thêm.
+                                    {t('tripTools.ai.notOnMap')}
                                   </p>
                                   <button
                                     type="button"
@@ -758,7 +762,7 @@ export default function AiAssistantChat({ tripId, trip, onTripUpdated, onAddPlac
                                     onClick={() => handleSearchReference(place)}
                                     className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-white px-3 py-2 text-xs font-bold text-amber-800 transition hover:bg-amber-50 disabled:cursor-not-allowed disabled:opacity-50"
                                   >
-                                    <Search className="h-3.5 w-3.5" /> Tìm địa chỉ cho ngày đã chọn
+                                    <Search className="h-3.5 w-3.5" /> {t('tripTools.ai.searchAddress')}
                                   </button>
                                   {/* Link tìm kiếm thường của Google Maps (không dùng API, không tốn phí) để tự kiểm tra địa điểm */}
                                   <a
@@ -769,7 +773,7 @@ export default function AiAssistantChat({ tripId, trip, onTripUpdated, onAddPlac
                                     rel="noopener noreferrer"
                                     className="mt-1.5 inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold text-slate-500 transition hover:bg-slate-50 hover:text-slate-700"
                                   >
-                                    <ExternalLink className="h-3.5 w-3.5" /> Xem trên Google Maps
+                                    <ExternalLink className="h-3.5 w-3.5" /> {t('tripTools.ai.viewOnGoogle')}
                                   </a>
                                 </>
                               ) : (
@@ -780,14 +784,14 @@ export default function AiAssistantChat({ tripId, trip, onTripUpdated, onAddPlac
                                   className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-xl tp-ai-user px-3 py-2 text-xs font-bold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
                                 >
                                   {isAdding ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
-                                  {tripDays.length ? 'Thêm vào ngày đã chọn' : 'Chuyến đi chưa có ngày để thêm'}
+                                  {tripDays.length ? t('tripTools.ai.addToSelected') : t('tripTools.ai.noDays')}
                                 </button>
                               )}
                               {(() => {
                                 const added = addedPlaces[String(place?.placeId ?? place?.id ?? '')] || addedPlaces[String(placeName)];
                                 return added?.length ? (
                                   <p className="mt-2 inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700">
-                                    <CheckCircle2 className="h-3.5 w-3.5" /> Đã thêm vào Ngày {added.filter(Boolean).join(', ')}
+                                    <CheckCircle2 className="h-3.5 w-3.5" /> {t('tripTools.ai.addedTo', { days: added.filter(Boolean).join(', ') })}
                                   </p>
                                 ) : null;
                               })()}
@@ -798,12 +802,12 @@ export default function AiAssistantChat({ tripId, trip, onTripUpdated, onAddPlac
                     })}
                     {message.recommendations.some((place) => String(place?.provider || '').toUpperCase() === 'OSM') && (
                       <p className="px-1 text-[10px] text-slate-400">
-                        Một phần dữ liệu địa điểm từ <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="underline">© OpenStreetMap contributors · ODbL</a>
+                        {t('tripTools.ai.dataFrom')} <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="underline">© OpenStreetMap contributors · ODbL</a>
                       </p>
                     )}
                     {message.recommendations.some((place) => String(place?.provider || '').toUpperCase() === 'OVERTURE') && (
                       <p className="px-1 text-[10px] text-slate-400">
-                        Một phần dữ liệu địa điểm từ <a href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noreferrer" className="underline">© Overture Maps Foundation · CDLA-Permissive-2.0</a>
+                        {t('tripTools.ai.dataFrom')} <a href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noreferrer" className="underline">© Overture Maps Foundation · CDLA-Permissive-2.0</a>
                       </p>
                     )}
                   </div>
@@ -828,7 +832,7 @@ export default function AiAssistantChat({ tripId, trip, onTripUpdated, onAddPlac
 
             {isLoading && (
               <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
-                <LoaderCircle className="h-4 w-4 animate-spin" /> Đang tìm dữ liệu đã xác minh và hỏi AI...
+                <LoaderCircle className="h-4 w-4 animate-spin" /> {t('tripTools.ai.thinking')}
               </div>
             )}
             <div ref={messagesEndRef} />
@@ -843,14 +847,14 @@ export default function AiAssistantChat({ tripId, trip, onTripUpdated, onAddPlac
               type="text"
               value={inputText}
               onChange={(event) => setInputText(event.target.value)}
-              placeholder={trip?.destination ? `Hỏi về chuyến đi ${trip.destination}...` : 'Nhập điểm đến hoặc yêu cầu...'}
+              placeholder={trip?.destination ? t('tripTools.ai.askAbout', { destination: trip.destination }) : t('tripTools.ai.askPlaceholder')}
               disabled={isLoading}
               className="min-w-0 flex-1 rounded-full border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-slate-400 focus:bg-white disabled:opacity-60"
             />
             <button
               type="submit"
               disabled={!inputText.trim() || isLoading}
-              aria-label="Gửi tin nhắn"
+              aria-label={t('tripTools.ai.send')}
               className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full tp-ai-user text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
             >
               {isLoading ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
@@ -862,7 +866,7 @@ export default function AiAssistantChat({ tripId, trip, onTripUpdated, onAddPlac
             <>
               <div
                 role="separator"
-                aria-label="Kéo để đổi kích thước khung chat"
+                aria-label={t('tripTools.ai.resizeChat')}
                 onPointerDown={(event) => startInteraction(event, 'resize-se')}
                 className="absolute bottom-1 right-1 h-4 w-4 cursor-nwse-resize touch-none"
                 style={{ background: 'linear-gradient(135deg, transparent 55%, rgba(100,116,139,.55) 55%, rgba(100,116,139,.55) 62%, transparent 62%, transparent 72%, rgba(100,116,139,.55) 72%, rgba(100,116,139,.55) 79%, transparent 79%)' }}
@@ -882,8 +886,8 @@ export default function AiAssistantChat({ tripId, trip, onTripUpdated, onAddPlac
         onClick={bubble.guardClick(() => setIsOpen((open) => !open))}
         {...bubble.handlers}
         style={bubble.style}
-        aria-label={isOpen ? 'Đóng trợ lý AI' : 'Mở trợ lý AI (kéo để di chuyển)'}
-        title={isOpen ? 'Đóng trợ lý AI' : 'Trợ lý AI · kéo để di chuyển'}
+        aria-label={isOpen ? t('tripTools.ai.closeAi') : t('tripTools.ai.openAi')}
+        title={isOpen ? t('tripTools.ai.closeAi') : t('tripTools.ai.openAiTitle')}
         aria-expanded={isOpen}
         className={`tp-ai-launcher fixed z-[5001] flex h-14 w-14 select-none items-center justify-center rounded-full text-white focus:outline-none focus-visible:ring-4 focus-visible:ring-orange-200 ${isOpen ? 'is-open' : ''} ${bubble.dragging ? 'is-dragging cursor-grabbing' : 'cursor-pointer'} ${bubble.idle && !isOpen ? 'is-idle' : ''}`}
       >

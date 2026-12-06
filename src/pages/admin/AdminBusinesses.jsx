@@ -6,40 +6,36 @@ import { SkeletonTable } from '../../components/portal/Skeleton';
 import { adminApi } from '../../api/adminApi';
 import { getApiError } from '../../api/axiosClient';
 import { confirmDialog } from '../../utils/dialog';
+import { lazyLabels, t } from '../../i18n';
 
 // Quản lý các địa điểm Partner đã có: tìm/lọc, ẩn hoặc hiện, trạng thái hoạt động, sửa vị trí.
 
 const PAGE_SIZE = 20;
 
-const TYPE_LABELS = {
-  CAFE: 'Cà phê', RESTAURANT: 'Nhà hàng', HOTEL: 'Khách sạn', HOMESTAY: 'Homestay', RESORT: 'Resort',
-  ATTRACTION: 'Tham quan', OTHER: 'Khác',
-};
-const VERIFICATION = {
-  APPROVED: ['Đã duyệt', 'success'], PENDING_REVIEW: ['Chờ duyệt', 'warning'],
-  REJECTED: ['Từ chối', 'danger'], DRAFT: ['Nháp', 'neutral'],
-};
-const PUBLICATION = { PUBLISHED: ['Công khai', 'success'], HIDDEN: ['Đang ẩn', 'danger'], DRAFT: ['Chưa công khai', 'neutral'] };
-const OPERATING = { OPEN: 'Đang hoạt động', TEMPORARILY_CLOSED: 'Tạm ngưng', CLOSED_PERMANENTLY: 'Ngừng hẳn' };
+const TYPE_LABELS = lazyLabels('labels.businessType', ['CAFE', 'RESTAURANT', 'HOTEL', 'HOMESTAY', 'RESORT', 'ATTRACTION', 'OTHER']);
+const VERIFICATION = { APPROVED: 'success', PENDING_REVIEW: 'warning', REJECTED: 'danger', DRAFT: 'neutral' };
+const PUBLICATION = { PUBLISHED: 'success', HIDDEN: 'danger', DRAFT: 'neutral' };
+const OPERATING = lazyLabels('admin.biz.operating', ['OPEN', 'TEMPORARILY_CLOSED', 'CLOSED_PERMANENTLY']);
 
-const chip = (map, value) => {
-  const [label, tone] = map[String(value || '').toUpperCase()] || [value || '—', 'neutral'];
-  return <span className={`portal-status ${tone}`}>{label}</span>;
+const chip = (prefix, tones, value) => {
+  const key = String(value || '').toUpperCase();
+  const tone = tones[key];
+  return <span className={`portal-status ${tone || 'neutral'}`}>{tone ? t(`${prefix}.${key}`) : (value || '—')}</span>;
 };
 
 const osmUrl = (ref) => (ref && /^(node|way|relation)\/\d+$/.test(ref) ? `https://www.openstreetmap.org/${ref}` : null);
 const mapsUrl = (lat, lng) => (lat != null && lng != null ? `https://www.google.com/maps?q=${lat},${lng}` : null);
 
 const LinkedPlace = ({ row }) => {
-  if (!row.placeId) return <span className="portal-status neutral">Chưa liên kết</span>;
+  if (!row.placeId) return <span className="portal-status neutral">{t('admin.biz.notLinked')}</span>;
   if (row.placeProvider === 'OSM') {
     const url = osmUrl(row.providerPlaceId);
     return <span>OSM #{row.placeId}<small>{url ? <a href={url} target="_blank" rel="noopener noreferrer">{row.providerPlaceId}</a> : row.providerPlaceId}</small></span>;
   }
   if (row.placeProvider === 'OVERTURE') {
-    return <span>Overture #{row.placeId}<small>Dữ liệu Overture Maps</small></span>;
+    return <span>Overture #{row.placeId}<small>{t('admin.biz.overtureData')}</small></span>;
   }
-  return <span>PARTNER #{row.placeId}<small>Tọa độ do Admin xác nhận</small></span>;
+  return <span>PARTNER #{row.placeId}<small>{t('admin.biz.adminCoords')}</small></span>;
 };
 
 export default function AdminBusinesses() {
@@ -63,7 +59,7 @@ export default function AdminBusinesses() {
     let cancelled = false;
     adminApi.getBusinesses(params)
       .then((page) => { if (!cancelled) setResult({ key: requestKey, page, error: '' }); })
-      .catch((err) => { if (!cancelled) setResult({ key: requestKey, page: null, error: getApiError(err, 'Không tải được danh sách địa điểm.') }); });
+      .catch((err) => { if (!cancelled) setResult({ key: requestKey, page: null, error: getApiError(err, t('admin.biz.loadFailed')) }); });
     return () => { cancelled = true; };
   }, [requestKey]); // eslint-disable-line react-hooks/exhaustive-deps -- requestKey đã gồm filters + reloadToken
 
@@ -79,7 +75,7 @@ export default function AdminBusinesses() {
       setNotice(successText);
       return true;
     } catch (err) {
-      setActionError(getApiError(err, 'Không cập nhật được địa điểm.'));
+      setActionError(getApiError(err, t('admin.biz.updateFailed')));
       return false;
     } finally {
       setBusyId(null);
@@ -89,18 +85,18 @@ export default function AdminBusinesses() {
   const toggleVisibility = async (row) => {
     const hide = row.publicationStatus === 'PUBLISHED';
     if (hide && !(await confirmDialog({
-      title: `Ẩn "${row.name}"?`,
-      message: 'Địa điểm sẽ không còn hiện trên bản đồ và trong tìm kiếm.',
-      tone: 'warning', icon: 'hide', confirmText: 'Ẩn địa điểm',
+      title: t('admin.biz.hideTitle', { name: row.name }),
+      message: t('admin.biz.hideText'),
+      tone: 'warning', icon: 'hide', confirmText: t('admin.biz.hide'),
     }))) return;
     runAction(row, () => adminApi.updateBusinessVisibility(row.id, hide ? 'HIDDEN' : 'PUBLISHED'),
-      hide ? `Đã ẩn "${row.name}".` : `"${row.name}" đã hiển thị trở lại.`);
+      hide ? t('admin.biz.hidden', { name: row.name }) : t('admin.biz.shown', { name: row.name }));
   };
 
   const changeOperating = (row, value) => {
     if (value === row.operatingStatus) return;
     runAction(row, () => adminApi.updateBusinessOperatingStatus(row.id, value),
-      `Đã đổi trạng thái hoạt động của "${row.name}" thành "${OPERATING[value]}".`);
+      t('admin.biz.operatingChanged', { name: row.name, status: OPERATING[value] }));
   };
 
   const openLocation = (row) => setEditing({
@@ -117,13 +113,13 @@ export default function AdminBusinesses() {
     const lat = form.latitude === '' ? null : Number(form.latitude);
     const lng = form.longitude === '' ? null : Number(form.longitude);
     if ((lat == null) !== (lng == null) || (lat != null && (!Number.isFinite(lat) || !Number.isFinite(lng)))) {
-      setActionError('Latitude và longitude phải là số và nhập cùng nhau.');
+      setActionError(t('admin.biz.badCoords'));
       return;
     }
     const saved = await runAction(row, () => adminApi.updateBusinessLocation(row.id, {
       address: form.address.trim(), ward: form.ward.trim() || null, district: form.district.trim() || null,
       city: form.city.trim(), province: form.province.trim() || null, latitude: lat, longitude: lng,
-    }), `Đã cập nhật vị trí "${row.name}".`);
+    }), t('admin.biz.locationSaved', { name: row.name }));
     if (saved) setEditing(null); // lỗi thì giữ form để sửa tiếp
   };
 
@@ -146,11 +142,11 @@ export default function AdminBusinesses() {
     <div className="portal-page">
       <div className="portal-page-heading">
         <div>
-          <h1>Quản lý địa điểm</h1>
-          <p>Ẩn địa điểm trùng hoặc sai, cập nhật trạng thái hoạt động và chỉnh lại vị trí đã duyệt.</p>
+          <h1>{t('admin.biz.title')}</h1>
+          <p>{t('admin.biz.subtitle')}</p>
         </div>
         <button className="portal-secondary-button" onClick={() => setReloadToken((t) => t + 1)} disabled={loading}>
-          <RefreshCw size={16} /> Làm mới
+          <RefreshCw size={16} /> {t('admin.common.refresh')}
         </button>
       </div>
 
@@ -159,40 +155,40 @@ export default function AdminBusinesses() {
 
       <form className="portal-search" onSubmit={(e) => { e.preventDefault(); setFilter('keyword', keywordInput.trim()); }}>
         <Search size={16} />
-        <input value={keywordInput} onChange={(e) => setKeywordInput(e.target.value)} placeholder="Tìm theo tên địa điểm, địa chỉ… (Enter)" />
+        <input value={keywordInput} onChange={(e) => setKeywordInput(e.target.value)} placeholder={t('admin.biz.searchPh')} />
       </form>
 
       <div className="portal-filter-row">
-        <label>Duyệt</label>
+        <label>{t('admin.biz.filterReview')}</label>
         <select value={filters.verificationStatus} onChange={(e) => setFilter('verificationStatus', e.target.value)}>
-          <option value="">Tất cả</option><option value="APPROVED">Đã duyệt</option><option value="PENDING_REVIEW">Chờ duyệt</option>
-          <option value="REJECTED">Từ chối</option><option value="DRAFT">Nháp</option>
+          <option value="">{t('admin.common.all')}</option>{Object.keys(VERIFICATION).map((key) => <option key={key} value={key}>{t(`admin.biz.verification.${key}`)}</option>)}
+          
         </select>
-        <label>Hiển thị</label>
+        <label>{t('admin.biz.filterVisibility')}</label>
         <select value={filters.publicationStatus} onChange={(e) => setFilter('publicationStatus', e.target.value)}>
-          <option value="">Tất cả</option><option value="PUBLISHED">Công khai</option><option value="HIDDEN">Đang ẩn</option><option value="DRAFT">Chưa công khai</option>
+          <option value="">{t('admin.common.all')}</option>{Object.keys(PUBLICATION).map((key) => <option key={key} value={key}>{t(`admin.biz.publication.${key}`)}</option>)}
         </select>
-        <label>Loại</label>
+        <label>{t('admin.biz.filterType')}</label>
         <select value={filters.businessType} onChange={(e) => setFilter('businessType', e.target.value)}>
-          <option value="">Tất cả</option>
+          <option value="">{t('admin.common.all')}</option>
           {Object.entries(TYPE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
-        <span>{result.page?.totalElements ?? 0} địa điểm</span>
+        <span>{t('admin.biz.count', { count: result.page?.totalElements ?? 0 })}</span>
       </div>
 
       <section className="portal-panel portal-table-panel">
         {loading ? (
-          <SkeletonTable rows={5} columns={7} label="Đang tải địa điểm" />
+          <SkeletonTable rows={5} columns={7} label={t('admin.biz.loading')} />
         ) : rows.length === 0 ? (
           <div className="portal-empty">
             <div className="portal-empty-icon"><Store size={26} /></div>
-            <strong>Không có địa điểm</strong><span>Thử đổi bộ lọc hoặc từ khóa tìm kiếm.</span>
+            <strong>{t('admin.biz.empty')}</strong><span>{t('admin.common.tryOtherFilter')}</span>
           </div>
         ) : (
           <div className="portal-table-wrap">
             <table className="portal-table">
               <thead>
-                <tr><th>Địa điểm</th><th>Loại</th><th>Địa chỉ</th><th>Place liên kết</th><th>Trạng thái</th><th>Hoạt động</th><th>Thao tác</th></tr>
+                <tr><th>{t('admin.biz.colPlace')}</th><th>{t('admin.biz.colType')}</th><th>{t('admin.biz.colAddress')}</th><th>{t('admin.biz.colLinked')}</th><th>{t('admin.common.status')}</th><th>{t('admin.biz.colOperating')}</th><th>{t('admin.common.actions')}</th></tr>
               </thead>
               <tbody>
                 {rows.map((row) => {
@@ -205,10 +201,10 @@ export default function AdminBusinesses() {
                       <td>{TYPE_LABELS[row.businessType] || row.businessType}</td>
                       <td>
                         {[row.address, row.ward].filter(Boolean).join(', ') || '—'}
-                        <small>{map ? <a href={map} target="_blank" rel="noopener noreferrer">{row.latitude}, {row.longitude}</a> : 'Chưa có tọa độ'}</small>
+                        <small>{map ? <a href={map} target="_blank" rel="noopener noreferrer">{row.latitude}, {row.longitude}</a> : t('admin.biz.noCoords')}</small>
                       </td>
                       <td><LinkedPlace row={row} /></td>
-                      <td><div style={{ display: 'grid', gap: 4 }}>{chip(VERIFICATION, row.verificationStatus)}{chip(PUBLICATION, row.publicationStatus)}</div></td>
+                      <td><div style={{ display: 'grid', gap: 4 }}>{chip('admin.biz.verification', VERIFICATION, row.verificationStatus)}{chip('admin.biz.publication', PUBLICATION, row.publicationStatus)}</div></td>
                       <td>
                         <select value={row.operatingStatus || 'OPEN'} disabled={busy} onChange={(e) => changeOperating(row, e.target.value)}>
                           {Object.entries(OPERATING).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
@@ -217,12 +213,12 @@ export default function AdminBusinesses() {
                       <td>
                         <div className="portal-row-actions">
                           {row.publicationStatus === 'PUBLISHED' ? (
-                            <button className="portal-small-button danger" disabled={busy} onClick={() => toggleVisibility(row)} title="Ẩn địa điểm"><EyeOff size={15} /></button>
+                            <button className="portal-small-button danger" disabled={busy} onClick={() => toggleVisibility(row)} title={t('admin.biz.hide')}><EyeOff size={15} /></button>
                           ) : (
                             <button className="portal-small-button accent" disabled={busy || !canPublish} onClick={() => toggleVisibility(row)}
-                              title={canPublish ? 'Hiển thị lại' : 'Chỉ địa điểm đã duyệt mới được công khai'}><Eye size={15} /></button>
+                              title={canPublish ? t('admin.biz.showAgain') : t('admin.biz.approvedOnly')}><Eye size={15} /></button>
                           )}
-                          <button className="portal-small-button" disabled={busy} onClick={() => openLocation(row)} title="Sửa vị trí"><MapPinned size={15} /></button>
+                          <button className="portal-small-button" disabled={busy} onClick={() => openLocation(row)} title={t('admin.biz.editLocation')}><MapPinned size={15} /></button>
                         </div>
                       </td>
                     </tr>
@@ -237,10 +233,10 @@ export default function AdminBusinesses() {
       {totalPages > 1 && (
         <div className="portal-filter-row" style={{ justifyContent: 'flex-end' }}>
           <button className="portal-small-button" disabled={loading || filters.page === 0}
-            onClick={() => setFilters((f) => ({ ...f, page: f.page - 1 }))} title="Trang trước"><ChevronLeft size={15} /></button>
-          <span>Trang {filters.page + 1} / {totalPages}</span>
+            onClick={() => setFilters((f) => ({ ...f, page: f.page - 1 }))} title={t('admin.common.prevPage')}><ChevronLeft size={15} /></button>
+          <span>{t('admin.common.pageOf', { page: filters.page + 1, total: totalPages })}</span>
           <button className="portal-small-button" disabled={loading || filters.page >= totalPages - 1}
-            onClick={() => setFilters((f) => ({ ...f, page: f.page + 1 }))} title="Trang sau"><ChevronRight size={15} /></button>
+            onClick={() => setFilters((f) => ({ ...f, page: f.page + 1 }))} title={t('admin.common.nextPage')}><ChevronRight size={15} /></button>
         </div>
       )}
 
@@ -249,35 +245,35 @@ export default function AdminBusinesses() {
           <form className="portal-modal" style={{ width: 'min(640px, 96vw)' }} onSubmit={saveLocation}>
             <div className="portal-modal-header">
               <div>
-                <div className="portal-eyebrow">Sửa vị trí</div>
+                <div className="portal-eyebrow">{t('admin.biz.editLocation')}</div>
                 <h2>{editing.row.name}</h2>
                 <p>
                   {editing.row.placeProvider === 'OSM' || editing.row.placeProvider === 'OVERTURE'
-                    ? 'Địa điểm đang liên kết với một điểm có sẵn trên bản đồ (OSM/Overture): chỉ thông tin địa điểm thay đổi, tọa độ giữ nguyên.'
-                    : 'Place PARTNER trên bản đồ và trong tìm kiếm sẽ được cập nhật theo tọa độ mới.'}
+                    ? t('admin.biz.linkedNote')
+                    : t('admin.biz.partnerNote')}
                 </p>
               </div>
-              <button type="button" className="portal-icon-button" onClick={() => setEditing(null)} aria-label="Đóng"><X size={16} /></button>
+              <button type="button" className="portal-icon-button" onClick={() => setEditing(null)} aria-label={t('admin.common.close')}><X size={16} /></button>
             </div>
             {actionError && <div className="portal-alert error">{actionError}</div>}
             <div className="portal-form-grid">
-              {field('address', 'Địa chỉ *', { full: true, required: true })}
-              {field('ward', 'Phường / Xã')}
-              {field('district', 'Quận / Huyện')}
-              {field('city', 'Thành phố *', { required: true })}
-              {field('province', 'Tỉnh')}
+              {field('address', t('admin.biz.address'), { full: true, required: true })}
+              {field('ward', t('admin.biz.ward'))}
+              {field('district', t('admin.biz.district'))}
+              {field('city', t('admin.biz.city'), { required: true })}
+              {field('province', t('admin.biz.province'))}
               {field('latitude', 'Latitude', { numeric: true })}
               {field('longitude', 'Longitude', { numeric: true })}
             </div>
             {mapsUrl(editing.form.latitude, editing.form.longitude) && (
               <p style={{ marginTop: 12, fontSize: 12 }}>
-                <a href={mapsUrl(editing.form.latitude, editing.form.longitude)} target="_blank" rel="noopener noreferrer">Kiểm tra tọa độ trên Google Maps →</a>
+                <a href={mapsUrl(editing.form.latitude, editing.form.longitude)} target="_blank" rel="noopener noreferrer">{t('admin.biz.checkGoogle')}</a>
               </p>
             )}
             <div className="portal-modal-actions">
-              <button type="button" className="portal-secondary-button" onClick={() => setEditing(null)} disabled={busyId === editing.row.id}>Hủy</button>
+              <button type="button" className="portal-secondary-button" onClick={() => setEditing(null)} disabled={busyId === editing.row.id}>{t('admin.common.cancel')}</button>
               <button type="submit" className="portal-primary-button" disabled={busyId === editing.row.id}>
-                {busyId === editing.row.id ? 'Đang lưu…' : 'Lưu vị trí'}
+                {busyId === editing.row.id ? t('admin.biz.saving') : t('admin.biz.saveLocation')}
               </button>
             </div>
           </form>

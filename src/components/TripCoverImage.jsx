@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { MapPin } from 'lucide-react';
 import { resolveCoverUrl, cloudinaryResize, coverGradient } from '../utils/cover';
+import { t } from '../i18n';
 
 /**
  * Ảnh bìa của chuyến đi. Lấp đầy phần tử cha (cha cần có chiều cao).
@@ -27,7 +28,7 @@ export default function TripCoverImage({
       {showImage ? (
         <img
           src={cloudinaryResize(url, width, height)}
-          alt={trip?.title || 'Ảnh bìa chuyến đi'}
+          alt={trip?.title || t('misc.cover.alt')}
           loading={eager ? 'eager' : 'lazy'}
           className="h-full w-full object-cover"
           onError={() => setFailedUrl(url)}
@@ -35,7 +36,7 @@ export default function TripCoverImage({
       ) : (
         <div className="flex h-full w-full items-center justify-center gap-1.5 px-4 text-white/90">
           <MapPin className="h-4 w-4 shrink-0" />
-          <span className={`truncate font-bold ${labelClassName}`}>{trip?.destination || trip?.title || 'Chuyến đi'}</span>
+          <span className={`truncate font-bold ${labelClassName}`}>{trip?.destination || trip?.title || t('misc.cover.trip')}</span>
         </div>
       )}
     </div>

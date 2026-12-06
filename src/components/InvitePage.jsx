@@ -14,6 +14,7 @@ import {
 import { withRedirect } from '../utils/redirect';
 import { API_BASE_URL } from '../config/api';
 import SiteHeader from './site/SiteHeader';
+import { t } from '../i18n';
 
 const API = API_BASE_URL;
 
@@ -37,25 +38,15 @@ const readStoredUser = () => {
 const errorText = (error, fallback) => {
   const data = error?.response?.data;
   if (typeof data === 'string' && data.trim()) return data;
-  if (!error?.response) return 'Không thể kết nối tới máy chủ. Vui lòng thử lại.';
+  if (!error?.response) return t('tripDialogs.invite.cannotConnect');
   return fallback;
 };
 
 // Các trạng thái lời mời không còn dùng được
-const DEAD_MESSAGES = {
-  EXPIRED: {
-    title: 'Lời mời đã hết hạn',
-    text: 'Hãy nhờ người mời gửi lại lời mời cho bạn.',
-  },
-  REVOKED: {
-    title: 'Lời mời đã bị thu hồi',
-    text: 'Chủ chuyến đi đã hủy lời mời này.',
-  },
-  DECLINED: {
-    title: 'Bạn đã từ chối lời mời này',
-    text: 'Nếu bạn đổi ý, hãy nhờ người mời gửi lại.',
-  },
-};
+const DEAD_MESSAGES = Object.fromEntries(['EXPIRED', 'REVOKED', 'DECLINED'].map((status) => [status, {
+  get title() { return t(`tripDialogs.invite.dead.${status}.title`); },
+  get text() { return t(`tripDialogs.invite.dead.${status}.text`); },
+}]));
 
 const InvitePage = () => {
   const { token } = useParams();
@@ -85,7 +76,7 @@ const InvitePage = () => {
       })
       .catch((error) => {
         if (cancelled) return;
-        setLoadError(errorText(error, 'Không thể mở lời mời này.'));
+        setLoadError(errorText(error, t('tripDialogs.invite.openFailed')));
         setPhase('error');
       });
     return () => {
@@ -126,7 +117,7 @@ const InvitePage = () => {
       } else if (status === 403) {
         setWrongAccount(true);
       }
-      setActionError(errorText(error, 'Không thể xử lý lời mời, vui lòng thử lại.'));
+      setActionError(errorText(error, t('tripDialogs.invite.actionFailed')));
     } finally {
       setBusy('');
     }
@@ -145,7 +136,7 @@ const InvitePage = () => {
           {phase === 'loading' && (
             <div className="flex flex-col items-center gap-3 py-10 text-slate-500" role="status">
               <Loader2 className="h-8 w-8 animate-spin text-[#FF5645]" />
-              <p className="text-sm font-medium">Đang mở lời mời...</p>
+              <p className="text-sm font-medium">{t('tripDialogs.invite.opening')}</p>
             </div>
           )}
 
@@ -154,13 +145,13 @@ const InvitePage = () => {
               <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-red-50 text-red-500">
                 <MailWarning className="h-7 w-7" />
               </div>
-              <h1 className="text-xl font-extrabold">Không mở được lời mời</h1>
+              <h1 className="text-xl font-extrabold">{t('tripDialogs.invite.cannotOpen')}</h1>
               <p className="mt-2 text-sm leading-relaxed text-slate-500">{loadError}</p>
               <Link
                 to="/"
                 className="mt-6 inline-flex rounded-full bg-slate-900 px-6 py-2.5 text-sm font-bold text-white hover:bg-slate-800"
               >
-                Về trang chủ
+                {t('tripDialogs.invite.home')}
               </Link>
             </div>
           )}
@@ -169,7 +160,7 @@ const InvitePage = () => {
             <>
               {/* ---- Thông tin chuyến đi ---- */}
               <p className="text-center text-sm text-slate-500">
-                <span className="font-bold text-slate-800">{invite.inviterName}</span> mời bạn tham gia chuyến đi
+                <span className="font-bold text-slate-800">{invite.inviterName}</span> {t('tripDialogs.invite.invitesYou')}
               </p>
               <h1 className="mt-1 text-center text-2xl font-extrabold leading-snug tracking-tight">
                 {invite.tripTitle}
@@ -194,7 +185,7 @@ const InvitePage = () => {
                   ) : (
                     <ShieldCheck className="h-4 w-4 shrink-0 text-slate-400" />
                   )}
-                  <span>{isViewer ? 'Quyền: chỉ xem' : 'Quyền: xem và chỉnh sửa'}</span>
+                  <span>{isViewer ? t('tripDialogs.invite.roleViewer') : t('tripDialogs.invite.roleEditor')}</span>
                 </div>
               </div>
 
@@ -207,7 +198,7 @@ const InvitePage = () => {
                     to="/"
                     className="mt-5 inline-flex rounded-full bg-slate-900 px-6 py-2.5 text-sm font-bold text-white hover:bg-slate-800"
                   >
-                    Về trang chủ
+                    {t('tripDialogs.invite.home')}
                   </Link>
                 </div>
               )}
@@ -216,12 +207,12 @@ const InvitePage = () => {
               {declined && (
                 <div className="mt-6 text-center">
                   <CheckCircle2 className="mx-auto h-9 w-9 text-slate-400" />
-                  <p className="mt-2 font-bold text-slate-800">Đã từ chối lời mời</p>
+                  <p className="mt-2 font-bold text-slate-800">{t('tripDialogs.invite.declinedTitle')}</p>
                   <Link
                     to="/"
                     className="mt-5 inline-flex rounded-full bg-slate-900 px-6 py-2.5 text-sm font-bold text-white hover:bg-slate-800"
                   >
-                    Về trang chủ
+                    {t('tripDialogs.invite.home')}
                   </Link>
                 </div>
               )}
@@ -230,10 +221,10 @@ const InvitePage = () => {
               {!dead && !declined && !loggedIn && (
                 <div className="mt-6">
                   <p className="text-center text-xs leading-relaxed text-slate-500">
-                    Lời mời gửi tới <strong className="text-slate-700">{invite.maskedEmail}</strong>.{' '}
+                    {t('tripDialogs.invite.sentTo')} <strong className="text-slate-700">{invite.maskedEmail}</strong>.{' '}
                     {invite.accountExists
-                      ? 'Hãy đăng nhập bằng tài khoản dùng email này để tham gia.'
-                      : 'Hãy tạo tài khoản bằng đúng email này để tham gia.'}
+                      ? t('tripDialogs.invite.signInHint')
+                      : t('tripDialogs.invite.signUpHint')}
                   </p>
                   {actionError && (
                     <p className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-center text-sm text-red-600">
@@ -245,13 +236,13 @@ const InvitePage = () => {
                       to={withRedirect(invite.accountExists ? '/login' : '/register', returnPath)}
                       className="tp-btn-primary rounded-full px-6 py-3 text-center text-sm"
                     >
-                      {invite.accountExists ? 'Đăng nhập để tham gia' : 'Tạo tài khoản để tham gia'}
+                      {invite.accountExists ? t('tripDialogs.invite.signInJoin') : t('tripDialogs.invite.signUpJoin')}
                     </Link>
                     <Link
                       to={withRedirect(invite.accountExists ? '/register' : '/login', returnPath)}
                       className="rounded-full border border-slate-200 px-6 py-3 text-center text-sm font-bold text-slate-700 transition-colors hover:bg-slate-50"
                     >
-                      {invite.accountExists ? 'Tạo tài khoản mới' : 'Tôi đã có tài khoản'}
+                      {invite.accountExists ? t('tripDialogs.invite.newAccount') : t('tripDialogs.invite.haveAccount')}
                     </Link>
                   </div>
                 </div>
@@ -263,7 +254,7 @@ const InvitePage = () => {
                   {user?.email && (
                     <p className="flex items-center justify-center gap-1.5 text-xs text-slate-500">
                       <UserRound className="h-3.5 w-3.5" />
-                      Đang đăng nhập: <strong className="text-slate-700">{user.email}</strong>
+                      {t('tripDialogs.invite.signedInAs')} <strong className="text-slate-700">{user.email}</strong>
                     </p>
                   )}
 
@@ -279,7 +270,7 @@ const InvitePage = () => {
                       onClick={switchAccount}
                       className="mt-4 w-full rounded-full bg-slate-900 px-6 py-3 text-sm font-bold text-white hover:bg-slate-800"
                     >
-                      Đăng nhập tài khoản khác
+                      {t('tripDialogs.invite.otherAccount')}
                     </button>
                   ) : (
                     <div className="mt-4 flex gap-3">
@@ -290,7 +281,7 @@ const InvitePage = () => {
                           disabled={Boolean(busy)}
                           className="flex-1 rounded-full border border-slate-200 px-4 py-3 text-sm font-bold text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-50"
                         >
-                          {busy === 'decline' ? 'Đang xử lý...' : 'Từ chối'}
+                          {busy === 'decline' ? t('tripDialogs.invite.processing') : t('tripDialogs.invite.decline')}
                         </button>
                       )}
                       <button
@@ -302,7 +293,7 @@ const InvitePage = () => {
                         {busy === 'accept' && (
                           <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
                         )}
-                        {invite.status === 'ACCEPTED' ? 'Mở chuyến đi' : busy === 'accept' ? 'Đang tham gia...' : 'Tham gia chuyến đi'}
+                        {invite.status === 'ACCEPTED' ? t('tripDialogs.invite.openTrip') : busy === 'accept' ? t('tripDialogs.invite.joining') : t('tripDialogs.invite.join')}
                       </button>
                     </div>
                   )}
@@ -313,7 +304,7 @@ const InvitePage = () => {
                       onClick={switchAccount}
                       className="mt-4 block w-full text-center text-xs font-medium text-slate-400 hover:text-slate-600 hover:underline"
                     >
-                      Không phải bạn? Đăng nhập tài khoản khác
+                      {t('tripDialogs.invite.notYou')}
                     </button>
                   )}
                 </div>

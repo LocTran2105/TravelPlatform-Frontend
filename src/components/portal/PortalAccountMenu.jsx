@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronDown, Home, KeyRound, LogOut, UserRound } from 'lucide-react';
+import { useI18n } from '../../i18n';
 
 /**
  * Menu tài khoản trên thanh trên cùng của Admin / Partner Portal.
@@ -8,6 +9,7 @@ import { ChevronDown, Home, KeyRound, LogOut, UserRound } from 'lucide-react';
  */
 export default function PortalAccountMenu({ user, displayName, roleLabel, settingsPath, onLogout }) {
   const [open, setOpen] = useState(false);
+  const { t } = useI18n();
   const rootRef = useRef(null);
 
   useEffect(() => {
@@ -49,17 +51,17 @@ export default function PortalAccountMenu({ user, displayName, roleLabel, settin
             <span>{roleLabel}</span>
           </div>
           <Link to={settingsPath} role="menuitem" onClick={close} className="portal-account-item">
-            <KeyRound size={16} aria-hidden="true" /> Thông tin & mật khẩu
+            <KeyRound size={16} aria-hidden="true" /> {t('portal.menu.settings')}
           </Link>
           <Link to="/profile" role="menuitem" onClick={close} className="portal-account-item">
-            <UserRound size={16} aria-hidden="true" /> Hồ sơ công khai
+            <UserRound size={16} aria-hidden="true" /> {t('portal.menu.publicProfile')}
           </Link>
           <Link to="/home" role="menuitem" onClick={close} className="portal-account-item">
-            <Home size={16} aria-hidden="true" /> Về trang chủ
+            <Home size={16} aria-hidden="true" /> {t('portal.menu.home')}
           </Link>
           <div className="portal-account-sep" />
           <button type="button" role="menuitem" onClick={() => { close(); onLogout(); }} className="portal-account-item is-danger">
-            <LogOut size={16} aria-hidden="true" /> Đăng xuất
+            <LogOut size={16} aria-hidden="true" /> {t('portal.menu.logout')}
           </button>
         </div>
       )}

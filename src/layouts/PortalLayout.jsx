@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { NavLink, useLocation, useNavigate, useOutlet } from 'react-router-dom';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import {
@@ -15,45 +15,50 @@ import { getPending, subscribePending } from '../utils/loadingBus';
 import PageLoader from '../components/site/PageLoader';
 import ErrorBoundary from '../components/ErrorBoundary';
 import useStoredUser from '../hooks/useStoredUser';
+import LanguageToggle from '../components/LanguageToggle';
+import { useI18n } from '../i18n';
 
 const PORTALS = {
   partner: {
-    name: 'Đối tác',
-    role: 'Đối tác du lịch',
+    name: 'portal.partner.name',
+    role: 'portal.partner.role',
     roleIcon: Building2,
     loadCounts: () => partnerApi.getDashboard(),
     links: [
-      { to: '/partner', label: 'Tổng quan', icon: LayoutDashboard, end: true },
-      { to: '/partner/businesses', label: 'Địa điểm của tôi', icon: MapPinned },
-      { to: '/partner/submissions', label: 'Lịch sử xét duyệt', icon: FileClock, countKey: 'pendingSubmissions' },
+      { to: '/partner', label: 'portal.partner.overview', icon: LayoutDashboard, end: true },
+      { to: '/partner/businesses', label: 'portal.partner.businesses', icon: MapPinned },
+      { to: '/partner/submissions', label: 'portal.partner.submissions', icon: FileClock, countKey: 'pendingSubmissions' },
     ],
   },
   admin: {
-    name: 'Quản trị',
-    role: 'Quản trị viên',
+    name: 'portal.admin.name',
+    role: 'portal.admin.role',
     roleIcon: ShieldCheck,
     loadCounts: () => adminApi.getDashboard(),
     links: [
-      { to: '/admin', label: 'Tổng quan', icon: LayoutDashboard, end: true },
-      { to: '/admin/applications', label: 'Đơn đăng ký đối tác', icon: ClipboardCheck, countKey: 'pendingPartnerApplications' },
-      { to: '/admin/submissions', label: 'Duyệt địa điểm', icon: Building2, countKey: 'pendingSubmissions' },
-      { to: '/admin/businesses', label: 'Quản lý địa điểm', icon: Store },
-      { to: '/admin/users', label: 'Người dùng', icon: Users },
-      { to: '/admin/moderators', label: 'Kiểm duyệt viên', icon: UserCog },
-      { to: '/admin/recruitments', label: 'Tuyển kiểm duyệt viên', icon: Megaphone, countKey: 'pendingModeratorApplications' },
+      { to: '/admin', label: 'portal.admin.overview', icon: LayoutDashboard, end: true },
+      { to: '/admin/applications', label: 'portal.admin.applications', icon: ClipboardCheck, countKey: 'pendingPartnerApplications' },
+      { to: '/admin/submissions', label: 'portal.admin.submissions', icon: Building2, countKey: 'pendingSubmissions' },
+      { to: '/admin/businesses', label: 'portal.admin.businesses', icon: Store },
+      { to: '/admin/users', label: 'portal.admin.users', icon: Users },
+      { to: '/admin/moderators', label: 'portal.admin.moderators', icon: UserCog },
+      { to: '/admin/recruitments', label: 'portal.admin.recruitments', icon: Megaphone, countKey: 'pendingModeratorApplications' },
     ],
     shortcuts: [
-      { to: '/moderation', label: 'Khu kiểm duyệt', icon: ShieldAlert },
+      { to: '/moderation', label: 'portal.admin.moderation', icon: ShieldAlert },
     ],
   },
 };
 
-const SETTINGS_LABEL = 'Tài khoản của tôi';
+// name / role / label ở trên là khóa i18n (i18n/messages/portal.js)
+const SETTINGS_LABEL = 'portal.settings';
 const COLLAPSE_KEY = 'portal-sidebar-collapsed';
 const readCollapsed = () => { try { return localStorage.getItem(COLLAPSE_KEY) === '1'; } catch { return false; } };
 
-const timeFormat = new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' });
-const dayFormat = new Intl.DateTimeFormat('vi-VN', { weekday: 'long', day: 'numeric', month: 'numeric', timeZone: 'Asia/Ho_Chi_Minh' });
+const clockFormats = (locale) => ({
+  time: new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' }),
+  day: new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'numeric', timeZone: 'Asia/Ho_Chi_Minh' }),
+});
 
 function useNow(intervalMs = 30000) {
   const [now, setNow] = useState(() => new Date());
@@ -146,6 +151,8 @@ export default function PortalLayout({ type }) {
   const { pathname } = useLocation();
   const outlet = useOutlet();
   const { theme, toggleTheme } = usePortalTheme();
+  const { t, locale } = useI18n();
+  const formats = useMemo(() => clockFormats(locale), [locale]);
   const counts = usePortalCounts(config, pathname);
   const now = useNow();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -178,9 +185,10 @@ export default function PortalLayout({ type }) {
 
   const current = [...config.links].reverse().find((link) => (link.end ? pathname === link.to : pathname.startsWith(link.to)));
   const RoleIcon = config.roleIcon;
-  const displayName = user.fullName || user.displayName || 'Tài khoản';
+  const displayName = user.fullName || user.displayName || t('portal.account');
 
-  const renderLink = ({ to, label, icon: Icon, end, countKey }) => {
+  const renderLink = ({ to, label: labelKey, icon: Icon, end, countKey }) => {
+    const label = t(labelKey);
     const count = countKey ? Number(counts[countKey]) || 0 : 0;
     return (
       <NavLink key={to} to={to} end={end} onClick={closeMobile} title={collapsed ? label : undefined}
@@ -193,7 +201,7 @@ export default function PortalLayout({ type }) {
             )}
             <Icon size={18} aria-hidden="true" />
             <span>{label}</span>
-            {count > 0 && <em className="portal-nav-count" aria-label={`${count} đang chờ`}>{count > 99 ? '99+' : count}</em>}
+            {count > 0 && <em className="portal-nav-count" aria-label={t('portal.pendingCount', { count })}>{count > 99 ? '99+' : count}</em>}
           </>
         )}
       </NavLink>
@@ -203,46 +211,46 @@ export default function PortalLayout({ type }) {
   return (
     <MotionConfig reducedMotion="user">
       <div ref={shellRef} className={`portal-shell portal-${type}`} data-theme={theme}>
-        <div className={`fx-progress ${pending > 0 ? 'is-active' : ''}`} role="progressbar" aria-hidden={pending === 0} aria-label="Đang xử lý" />
-        {mobileOpen && <button type="button" className="portal-mobile-overlay" onClick={closeMobile} aria-label="Đóng menu" />}
+        <div className={`fx-progress ${pending > 0 ? 'is-active' : ''}`} role="progressbar" aria-hidden={pending === 0} aria-label={t('portal.processing')} />
+        {mobileOpen && <button type="button" className="portal-mobile-overlay" onClick={closeMobile} aria-label={t('portal.closeMenu')} />}
 
-        <aside className={`portal-sidebar ${mobileOpen ? 'is-open' : ''} ${collapsed ? 'is-collapsed' : ''}`} aria-label="Menu chính">
+        <aside className={`portal-sidebar ${mobileOpen ? 'is-open' : ''} ${collapsed ? 'is-collapsed' : ''}`} aria-label={t('portal.mainMenu')}>
           <div className="portal-brand">
             <div className="portal-brand-mark"><Compass size={20} aria-hidden="true" /></div>
-            <div className="portal-brand-text"><strong>Travel Platform</strong><span>{config.name}</span></div>
-            <button type="button" className="portal-icon-button portal-mobile-close" onClick={closeMobile} aria-label="Đóng menu">
+            <div className="portal-brand-text"><strong>Travel Platform</strong><span>{t(config.name)}</span></div>
+            <button type="button" className="portal-icon-button portal-mobile-close" onClick={closeMobile} aria-label={t('portal.closeMenu')}>
               <X size={18} />
             </button>
           </div>
 
-          <div className="portal-sidebar-caption">Công việc</div>
+          <div className="portal-sidebar-caption">{t('portal.work')}</div>
           <nav className="portal-nav">{config.links.map(renderLink)}</nav>
 
-          <div className="portal-sidebar-caption">Khác</div>
+          <div className="portal-sidebar-caption">{t('portal.other')}</div>
           <nav className="portal-nav">
-            <NavLink to="/home" end onClick={closeMobile} title={collapsed ? 'Về trang chủ' : undefined} className="portal-nav-link">
-              <Home size={18} aria-hidden="true" /><span>Về trang chủ</span>
+            <NavLink to="/home" end onClick={closeMobile} title={collapsed ? t('portal.backHome') : undefined} className="portal-nav-link">
+              <Home size={18} aria-hidden="true" /><span>{t('portal.backHome')}</span>
             </NavLink>
             {renderLink({ to: settingsPath, label: SETTINGS_LABEL, icon: KeyRound })}
             {(config.shortcuts || []).map(({ to, label, icon: Icon }) => (
-              <NavLink key={to} to={to} onClick={closeMobile} title={collapsed ? label : undefined}
+              <NavLink key={to} to={to} onClick={closeMobile} title={collapsed ? t(label) : undefined}
                 className={({ isActive }) => `portal-nav-link ${isActive ? 'active' : ''}`}>
-                <Icon size={18} aria-hidden="true" /><span>{label}</span>
+                <Icon size={18} aria-hidden="true" /><span>{t(label)}</span>
               </NavLink>
             ))}
           </nav>
 
           <div className="portal-sidebar-bottom">
-            <div className="portal-role-chip" title={collapsed ? config.role : undefined}>
-              <RoleIcon size={16} aria-hidden="true" /><span>{config.role}</span>
+            <div className="portal-role-chip" title={collapsed ? t(config.role) : undefined}>
+              <RoleIcon size={16} aria-hidden="true" /><span>{t(config.role)}</span>
             </div>
             <button type="button" className="portal-collapse" onClick={toggleCollapsed} aria-pressed={collapsed}
-              aria-label={collapsed ? 'Mở rộng menu' : 'Thu gọn menu'} title={collapsed ? 'Mở rộng menu' : undefined}>
+              aria-label={collapsed ? t('portal.expandMenu') : t('portal.collapseMenu')} title={collapsed ? t('portal.expandMenu') : undefined}>
               {collapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
-              <span>{collapsed ? 'Mở rộng' : 'Thu gọn'}</span>
+              <span>{collapsed ? t('portal.expand') : t('portal.collapse')}</span>
             </button>
-            <button type="button" className="portal-logout" onClick={logout} title={collapsed ? 'Đăng xuất' : undefined}>
-              <LogOut size={17} aria-hidden="true" /><span>Đăng xuất</span>
+            <button type="button" className="portal-logout" onClick={logout} title={collapsed ? t('portal.logout') : undefined}>
+              <LogOut size={17} aria-hidden="true" /><span>{t('portal.logout')}</span>
             </button>
           </div>
         </aside>
@@ -250,23 +258,24 @@ export default function PortalLayout({ type }) {
         <main className="portal-main">
           <header className="portal-topbar">
             <div className="portal-topbar-left">
-              <button type="button" className="portal-icon-button portal-menu-button" onClick={() => setMobileOpen(true)} aria-label="Mở menu">
+              <button type="button" className="portal-icon-button portal-menu-button" onClick={() => setMobileOpen(true)} aria-label={t('portal.openMenu')}>
                 <Menu size={19} />
               </button>
-              <nav className="portal-breadcrumb" aria-label="Vị trí">
-                <span>{config.name}</span>
+              <nav className="portal-breadcrumb" aria-label={t('portal.breadcrumb')}>
+                <span>{t(config.name)}</span>
                 <ChevronRight size={14} aria-hidden="true" />
-                <strong>{pathname === settingsPath ? SETTINGS_LABEL : current?.label || 'Tổng quan'}</strong>
+                <strong>{t(pathname === settingsPath ? SETTINGS_LABEL : current?.label || 'portal.overview')}</strong>
               </nav>
             </div>
             <div className="portal-topbar-right">
-              <div className="portal-clock" title="Giờ Việt Nam">
+              <div className="portal-clock" title={t('portal.vnTime')}>
                 <span className="portal-clock-dot" aria-hidden="true" />
-                <strong className="portal-tnum">{timeFormat.format(now)}</strong>
-                <span style={{ textTransform: 'capitalize' }}>{dayFormat.format(now)}</span>
+                <strong className="portal-tnum">{formats.time.format(now)}</strong>
+                <span style={{ textTransform: 'capitalize' }}>{formats.day.format(now)}</span>
               </div>
+              <LanguageToggle />
               <ThemeToggle theme={theme} onToggle={toggleTheme} />
-              <PortalAccountMenu user={user} displayName={displayName} roleLabel={config.role}
+              <PortalAccountMenu user={user} displayName={displayName} roleLabel={t(config.role)}
                 settingsPath={settingsPath} onLogout={logout} />
             </div>
           </header>

@@ -3,6 +3,7 @@ import {
 } from 'lucide-react';
 import { describeNotification, timeAgo } from '../utils/notificationText';
 import { avatarUrl } from '../utils/cover';
+import { t } from '../i18n';
 
 const ICONS = {
   follow: UserPlus,
@@ -74,14 +75,14 @@ export default function NotificationItem({ item, onOpen, onRemove }) {
       </button>
 
       {!item.read && (
-        <span aria-label="Chưa đọc" className="mt-3 h-2.5 w-2.5 shrink-0 rounded-full bg-[#FF5645]" />
+        <span aria-label={t('misc.notif.unreadDot')} className="mt-3 h-2.5 w-2.5 shrink-0 rounded-full bg-[#FF5645]" />
       )}
       {onRemove && (
         <button
           type="button"
           onClick={() => onRemove(item)}
-          aria-label="Xóa thông báo"
-          title="Xóa thông báo"
+          aria-label={t('misc.notif.delete')}
+          title={t('misc.notif.delete')}
           className="mt-1 shrink-0 rounded-full p-1.5 text-slate-300 opacity-0 transition hover:bg-slate-100 hover:text-slate-600 focus:opacity-100 group-hover:opacity-100"
         >
           <X className="h-4 w-4" />

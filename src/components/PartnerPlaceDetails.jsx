@@ -3,6 +3,7 @@ import {
   BadgeCheck, Clock, ChevronDown, Phone, Globe, MapPin, Lightbulb, Wallet, AlertTriangle, Mail, Info,
 } from 'lucide-react';
 import { DAY_LABELS, formatDayHours, isoWeekday, openStatusOf, PRICE_LEVEL_LABELS } from '../utils/openingHours';
+import { t } from '../i18n';
 
 // Thông tin do Partner cung cấp và Admin đã duyệt, hiển thị trong tab "Giới thiệu" của panel địa điểm.
 
@@ -39,7 +40,7 @@ const PartnerPlaceDetails = ({ profile, gallery }) => {
     <div className="space-y-4">
       <div className="flex items-start gap-2 rounded-2xl border border-sky-100 bg-sky-50 px-3.5 py-2.5 text-[13px] text-sky-900">
         <BadgeCheck className="mt-0.5 h-4 w-4 shrink-0 text-sky-600" />
-        <span>Thông tin do chủ địa điểm cung cấp và đã được quản trị viên xác minh.</span>
+        <span>{t('partner.placeDetails.verified')}</span>
       </div>
 
       {gallery}
@@ -64,7 +65,7 @@ const PartnerPlaceDetails = ({ profile, gallery }) => {
             {status && (
               <span className={`text-sm font-bold ${status.open ? 'text-emerald-600' : 'text-rose-600'}`}>{status.label}</span>
             )}
-            {todayHours && <span className="text-sm text-slate-600">· Hôm nay {todayHours}</span>}
+            {todayHours && <span className="text-sm text-slate-600">{t('partner.placeDetails.today', { hours: todayHours })}</span>}
             {hasHours && <ChevronDown className={`ml-auto h-4 w-4 text-slate-400 transition-transform ${showWeek ? 'rotate-180' : ''}`} />}
           </button>
           {showWeek && (

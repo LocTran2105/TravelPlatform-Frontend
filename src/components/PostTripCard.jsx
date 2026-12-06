@@ -12,6 +12,7 @@ import { formatCount, formatCountFull } from './formatCount';
 import { toast } from '../utils/toast';
 import CopyTripDialog from './CopyTripDialog';
 import { confirmDialog } from '../utils/dialog';
+import { t } from '../i18n';
 
 const TYPE_ICONS = {
   CAFE: Coffee,
@@ -34,7 +35,7 @@ const shortDate = (iso) => {
   return y && m && d ? `${d}/${m}` : '';
 };
 const money = (v) => (v === null || v === undefined ? '' : formatVND(v));
-const categoryLabel = (key) => CATEGORY_MAP[key]?.label || 'Khác';
+const categoryLabel = (key) => CATEGORY_MAP[key]?.label || t('tripExtras.postTrip.other');
 
 /** snapshotAt là giờ UTC không kèm múi giờ (LocalDateTime) -> hiển thị theo giờ máy. */
 const formatSnapshotAt = (value) => {
@@ -81,8 +82,8 @@ export default function PostTripCard({ post, currentUser, onPostUpdated }) {
       setItinerary(await getPostItinerary(post.id));
     } catch (e) {
       setError(e.response?.status === 404
-        ? 'Lịch trình không còn khả dụng.'
-        : getApiError(e, 'Không tải được lịch trình.'));
+        ? t('tripExtras.postTrip.unavailable')
+        : getApiError(e, t('tripExtras.postTrip.loadFailed')));
     } finally {
       setLoading(false);
     }
@@ -96,7 +97,7 @@ export default function PostTripCard({ post, currentUser, onPostUpdated }) {
 
   const startCopy = () => {
     if (!currentUser || !localStorage.getItem('token')) {
-      toast.info('Vui lòng đăng nhập để sao chép lịch trình');
+      toast.info(t('tripExtras.postTrip.loginToCopy'));
       return;
     }
     setCopying(true);
@@ -105,9 +106,9 @@ export default function PostTripCard({ post, currentUser, onPostUpdated }) {
   const refresh = async () => {
     if (refreshing) return;
     if (!(await confirmDialog({
-      title: 'Cập nhật lịch trình trong bài?',
-      message: 'Lịch trình trong bài sẽ được cập nhật theo chuyến đi hiện tại. Người xem sẽ thấy lịch trình và chi phí mới.',
-      icon: 'refresh', confirmText: 'Cập nhật',
+      title: t('tripExtras.postTrip.updateTitle'),
+      message: t('tripExtras.postTrip.updateMessage'),
+      icon: 'refresh', confirmText: t('tripExtras.postTrip.update'),
     }))) return;
     setRefreshing(true);
     try {
@@ -116,9 +117,9 @@ export default function PostTripCard({ post, currentUser, onPostUpdated }) {
       setItinerary(null);
       if (open) setOpen(false);
       onPostUpdated?.(updated);
-      toast.success('Đã cập nhật lịch trình trong bài viết.');
+      toast.success(t('tripExtras.postTrip.updated'));
     } catch (e) {
-      toast.error(getApiError(e, 'Không cập nhật được lịch trình.'));
+      toast.error(getApiError(e, t('tripExtras.postTrip.updateFailed')));
     } finally {
       setRefreshing(false);
     }
@@ -136,14 +137,14 @@ export default function PostTripCard({ post, currentUser, onPostUpdated }) {
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2">
             <p className="flex items-center gap-1.5 text-[11px] font-medium text-[#FF5645]">
-              <Route className="h-3.5 w-3.5" /> Lịch trình
+              <Route className="h-3.5 w-3.5" /> {t('tripExtras.postTrip.itinerary')}
             </p>
             {copies > 0 && (
               <span
                 className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700"
-                title={`${formatCountFull(copies)} người đã sao chép lịch trình này`}
+                title={t('tripExtras.postTrip.copiedBy', { n: formatCountFull(copies), count: Number(copies) })}
               >
-                <Copy className="h-3 w-3" /> {formatCount(copies)} lượt sao chép
+                <Copy className="h-3 w-3" /> {t('tripExtras.postTrip.copies', { n: formatCount(copies), count: Number(copies) })}
               </span>
             )}
           </div>
@@ -151,12 +152,12 @@ export default function PostTripCard({ post, currentUser, onPostUpdated }) {
           <p className="mt-0.5 truncate text-xs text-slate-500">
             {trip.destination ? `${trip.destination} • ` : ''}{formatDateRange(trip.startDate, trip.endDate)}
           </p>
-          <p className="mt-1 text-xs font-semibold text-slate-600">{days} ngày • {places} địa điểm</p>
+          <p className="mt-1 text-xs font-semibold text-slate-600">{t('tripExtras.postTrip.daysPlaces', { days, places })}</p>
           {totalSpent > 0 && (
             <p className="mt-0.5 flex items-center gap-1 text-xs font-semibold text-slate-700">
               <Wallet className="h-3.5 w-3.5 text-amber-500" />
-              Tổng chi {formatVND(totalSpent)}
-              {members > 1 && trip.perPerson ? <span className="font-normal text-slate-500"> • ≈ {formatVND(trip.perPerson)}/người</span> : null}
+              {t('tripExtras.postTrip.totalSpent', { amount: formatVND(totalSpent) })}
+              {members > 1 && trip.perPerson ? <span className="font-normal text-slate-500">{t('tripExtras.postTrip.perPerson', { amount: formatVND(trip.perPerson) })}</span> : null}
             </p>
           )}
         </div>
@@ -166,14 +167,14 @@ export default function PostTripCard({ post, currentUser, onPostUpdated }) {
       {isAuthor && trip.sourceAvailable === false && (
         <p className="flex items-start gap-2 border-t border-slate-100 bg-slate-50 px-4 py-2 text-xs text-slate-500">
           <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-          Chuyến đi gốc đã bị xóa. Bài viết vẫn giữ lịch trình đã đăng.
+          {t('tripExtras.postTrip.originalDeleted')}
         </p>
       )}
       {isAuthor && trip.sourceChanged && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-amber-100 bg-amber-50 px-4 py-2">
           <p className="flex items-center gap-2 text-xs font-semibold text-amber-800">
             <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-            Lịch trình gốc đã thay đổi so với bản trong bài.
+            {t('tripExtras.postTrip.originalChanged')}
           </p>
           <button
             type="button"
@@ -182,7 +183,7 @@ export default function PostTripCard({ post, currentUser, onPostUpdated }) {
             className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-bold text-amber-800 shadow-sm ring-1 ring-amber-200 transition-colors hover:bg-amber-100 disabled:opacity-60"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
-            {refreshing ? 'Đang cập nhật...' : 'Cập nhật vào bài'}
+            {refreshing ? t('tripExtras.postTrip.updating') : t('tripExtras.postTrip.updateInPost')}
           </button>
         </div>
       )}
@@ -195,21 +196,21 @@ export default function PostTripCard({ post, currentUser, onPostUpdated }) {
           className="flex flex-1 items-center justify-center gap-1.5 py-2.5 text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-50"
         >
           {open ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-          {open ? 'Thu gọn' : 'Xem lịch trình'}
+          {open ? t('tripExtras.postTrip.collapse') : t('tripExtras.postTrip.view')}
         </button>
         <button
           type="button"
           onClick={startCopy}
           className="flex flex-1 items-center justify-center gap-1.5 border-l border-slate-100 py-2.5 text-sm font-bold text-[#FF5645] transition-colors hover:bg-red-50"
         >
-          <Copy className="h-4 w-4" /> Sao chép lịch trình
+          <Copy className="h-4 w-4" /> {t('tripExtras.postTrip.copy')}
         </button>
       </div>
 
       {open && (
         <div className="max-h-96 overflow-y-auto border-t border-slate-100 bg-slate-50/60 px-4 py-3">
           {loading && (
-            <div className="flex justify-center py-4" role="status" aria-label="Đang tải lịch trình">
+            <div className="flex justify-center py-4" role="status" aria-label={t('tripExtras.postTrip.loading')}>
               <div className="h-5 w-5 animate-spin rounded-full border-2 border-slate-200 border-t-[#FF5645]" />
             </div>
           )}
@@ -218,12 +219,12 @@ export default function PostTripCard({ post, currentUser, onPostUpdated }) {
           {itinerary && (
             <>
               {itinerary.days?.length === 0 && (
-                <p className="py-2 text-sm text-slate-500">Lịch trình chưa có địa điểm nào.</p>
+                <p className="py-2 text-sm text-slate-500">{t('tripExtras.postTrip.noPlaces')}</p>
               )}
               {itinerary.days?.map((day) => (
                 <div key={day.dayNumber} className="mb-3 last:mb-0">
                   <p className="text-xs font-extrabold text-slate-700">
-                    Ngày {day.dayNumber}{day.dayDate ? ` • ${shortDate(day.dayDate)}` : ''}
+                    {t('tripExtras.postTrip.dayN', { n: day.dayNumber })}{day.dayDate ? ` • ${shortDate(day.dayDate)}` : ''}
                   </p>
                   {day.destinations?.length ? (
                     <ol className="mt-1.5 space-y-2 border-l-2 border-slate-200 pl-3">
@@ -243,10 +244,10 @@ export default function PostTripCard({ post, currentUser, onPostUpdated }) {
                               {(stop.estimatedCost != null || stop.actualCost != null) && (
                                 <p className="mt-0.5 flex flex-wrap gap-1.5 text-[11px] font-semibold">
                                   {stop.estimatedCost != null && (
-                                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-600">Dự kiến {money(stop.estimatedCost)}</span>
+                                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-slate-600">{t('tripExtras.postTrip.planned', { amount: money(stop.estimatedCost) })}</span>
                                   )}
                                   {stop.actualCost != null && (
-                                    <span className="rounded-full bg-amber-50 px-2 py-0.5 text-amber-700">Đã chi {money(stop.actualCost)}</span>
+                                    <span className="rounded-full bg-amber-50 px-2 py-0.5 text-amber-700">{t('tripExtras.postTrip.spentAmount', { amount: money(stop.actualCost) })}</span>
                                   )}
                                 </p>
                               )}
@@ -256,7 +257,7 @@ export default function PostTripCard({ post, currentUser, onPostUpdated }) {
                       })}
                     </ol>
                   ) : (
-                    <p className="mt-1 pl-3 text-xs italic text-slate-400">Chưa có địa điểm</p>
+                    <p className="mt-1 pl-3 text-xs italic text-slate-400">{t('tripExtras.postTrip.dayEmpty')}</p>
                   )}
                 </div>
               ))}
@@ -264,7 +265,7 @@ export default function PostTripCard({ post, currentUser, onPostUpdated }) {
               <CostSummary trip={trip} itinerary={itinerary} />
 
               {isAuthor && snapshotLabel && (
-                <p className="mt-3 text-[11px] text-slate-400">Lịch trình trong bài được chụp lúc {snapshotLabel}.</p>
+                <p className="mt-3 text-[11px] text-slate-400">{t('tripExtras.postTrip.snapshotAt', { time: snapshotLabel })}</p>
               )}
             </>
           )}
@@ -288,21 +289,21 @@ function CostSummary({ trip, itinerary }) {
   return (
     <div className="mt-4 rounded-xl border border-slate-200 bg-white p-3">
       <p className="flex items-center gap-1.5 text-xs font-extrabold text-slate-700">
-        <Wallet className="h-4 w-4 text-amber-500" /> Chi phí chuyến đi
+        <Wallet className="h-4 w-4 text-amber-500" /> {t('tripExtras.postTrip.costs')}
       </p>
       <dl className="mt-2 grid grid-cols-2 gap-2 text-xs">
         {budget > 0 && (
           <div className="rounded-lg bg-slate-50 px-2.5 py-1.5">
-            <dt className="text-slate-500">Ngân sách</dt>
+            <dt className="text-slate-500">{t('tripExtras.postTrip.budget')}</dt>
             <dd className="font-bold text-slate-800">{formatVND(budget)}</dd>
           </div>
         )}
         {spent > 0 && (
           <div className="rounded-lg bg-slate-50 px-2.5 py-1.5">
-            <dt className="text-slate-500">Đã chi{Number(trip.memberCount) > 1 ? ` (${trip.memberCount} người)` : ''}</dt>
+            <dt className="text-slate-500">{Number(trip.memberCount) > 1 ? t('tripExtras.postTrip.spentPeople', { n: trip.memberCount }) : t('tripExtras.postTrip.spent')}</dt>
             <dd className="font-bold text-slate-800">
               {formatVND(spent)}
-              {Number(trip.memberCount) > 1 && trip.perPerson ? <span className="font-normal text-slate-500"> • ≈ {formatVND(trip.perPerson)}/người</span> : null}
+              {Number(trip.memberCount) > 1 && trip.perPerson ? <span className="font-normal text-slate-500">{t('tripExtras.postTrip.perPerson', { amount: formatVND(trip.perPerson) })}</span> : null}
             </dd>
           </div>
         )}
@@ -332,7 +333,7 @@ function CostSummary({ trip, itinerary }) {
 
       {general.length > 0 && (
         <div className="mt-3 border-t border-slate-100 pt-2">
-          <p className="text-[11px] font-medium text-slate-500">Khoản chi chung</p>
+          <p className="text-[11px] font-medium text-slate-500">{t('tripExtras.postTrip.shared')}</p>
           <ul className="mt-1 space-y-1">
             {general.map((e, i) => (
               <li key={i} className="flex items-center justify-between gap-2 text-xs">

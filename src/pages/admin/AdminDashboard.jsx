@@ -12,12 +12,18 @@ import Sparkline from '../../components/portal/charts/Sparkline';
 import ColumnChart from '../../components/portal/charts/ColumnChart';
 import MiniMap from '../../components/portal/charts/MiniMap';
 import { ageFrom, businessTypeLabel, formatNumber, greeting, shortDate } from '../../utils/portalFormat';
+import { t } from '../../i18n';
 
 // Ba chỉ số chọn được: bấm ô số liệu để đổi biểu đồ cột (giống "pick a tile above to switch" trong video)
+const metric = (key, tone) => ({
+  tone,
+  get title() { return t(`admin.dash.metric.${key}`); },
+  get unit() { return t(`admin.dash.metric.${key}_unit`); },
+});
 const METRICS = {
-  submissions: { tone: 'sunset', title: 'Yêu cầu duyệt địa điểm', unit: 'yêu cầu' },
-  applications: { tone: 'hydrangea', title: 'Đơn đăng ký đối tác', unit: 'đơn' },
-  approvals: { tone: 'pine', title: 'Hồ sơ được duyệt', unit: 'hồ sơ' },
+  submissions: metric('submissions', 'sunset'),
+  applications: metric('applications', 'hydrangea'),
+  approvals: metric('approvals', 'pine'),
 };
 
 const readUser = () => { try { return JSON.parse(localStorage.getItem('user') || '{}'); } catch { return {}; } };
@@ -28,18 +34,18 @@ function summarySentence(data) {
   const partners = Number(data.pendingPartnerApplications) || 0;
   const oldest = data.queue?.[0];
   if (places + partners === 0) {
-    return `Không có hồ sơ nào đang chờ. ${formatNumber(data.publishedBusinesses)} địa điểm đang hiển thị cho du khách.`;
+    return t('admin.dash.summaryNone', { count: formatNumber(data.publishedBusinesses) });
   }
   const parts = [];
-  if (places) parts.push(`${places} địa điểm`);
-  if (partners) parts.push(`${partners} đơn đối tác`);
-  const age = oldest ? `, hồ sơ cũ nhất đã chờ ${ageFrom(oldest.createdAt)}` : '';
-  return `${parts.join(' và ')} đang chờ duyệt${age}.`;
+  if (places) parts.push(t('admin.dash.partPlaces', { count: places }));
+  if (partners) parts.push(t('admin.dash.partPartners', { count: partners }));
+  const age = oldest ? t('admin.dash.oldest', { age: ageFrom(oldest.createdAt) }) : '';
+  return t('admin.dash.summaryPending', { parts: parts.join(t('admin.dash.and')), age });
 }
 
 function DashboardSkeleton() {
   return (
-    <div className="portal-page" role="status" aria-label="Đang tải tổng quan">
+    <div className="portal-page" role="status" aria-label={t('admin.dash.loading')}>
       <div className="portal-panel dash-hero">
         <div className="dash-hero-copy" style={{ display: 'grid', gap: 14 }}>
           <Skeleton width="55%" height={34} />
@@ -77,7 +83,7 @@ export default function AdminDashboard() {
     setLoading(true);
     setError('');
     try { setData(await adminApi.getDashboard()); }
-    catch (err) { setError(getApiError(err, 'Không tải được số liệu tổng quan.')); }
+    catch (err) { setError(getApiError(err, t('admin.dash.loadFailed'))); }
     finally { setLoading(false); }
   }, []);
 
@@ -87,10 +93,10 @@ export default function AdminDashboard() {
   const activity = useMemo(() => data?.activity || [], [data]);
   const columns = useMemo(() => activity.map((day, i) => ({
     key: day.date,
-    label: i === activity.length - 1 ? `Hôm nay, ${shortDate(day.date)}` : shortDate(day.date),
-    axisLabel: i === activity.length - 1 ? 'Hôm nay' : (i % 2 === 0 ? shortDate(day.date) : ''),
+    label: i === activity.length - 1 ? t('admin.dash.todayDate', { date: shortDate(day.date) }) : shortDate(day.date),
+    axisLabel: i === activity.length - 1 ? t('admin.dash.today') : (i % 2 === 0 ? shortDate(day.date) : ''),
     value: Number(day[metric]) || 0,
-    details: [['Địa điểm', day.submissions], ['Đơn đối tác', day.applications], ['Đã duyệt', day.approvals]],
+    details: [[t('admin.dash.detailPlaces'), day.submissions], [t('admin.dash.detailPartners'), day.applications], [t('admin.dash.detailApproved'), day.approvals]],
   })), [activity, metric]);
 
   if (!data && loading) return <DashboardSkeleton />;
@@ -98,8 +104,8 @@ export default function AdminDashboard() {
     return (
       <div className="portal-page">
         <div className="portal-panel">
-          <EmptyState icon={RefreshCw} title="Chưa tải được số liệu" action={<Button variant="primary" icon={RefreshCw} onClick={load}>Thử lại</Button>}>
-            {error || 'Kiểm tra kết nối tới máy chủ rồi thử lại.'}
+          <EmptyState icon={RefreshCw} title={t('admin.dash.notLoaded')} action={<Button variant="primary" icon={RefreshCw} onClick={load}>{t('admin.common.retry')}</Button>}>
+            {error || t('admin.dash.checkConnection')}
           </EmptyState>
         </div>
       </div>
@@ -113,23 +119,23 @@ export default function AdminDashboard() {
 
   const stats = [
     {
-      metric: 'submissions', label: 'Địa điểm chờ duyệt', value: data.pendingSubmissions, icon: Building2, tone: 'sunset',
-      note: `${formatNumber(sum(activity, 'submissions'))} yêu cầu nhận trong 14 ngày`,
-      trend: activity.map((d) => d.submissions), trendLabel: 'Yêu cầu duyệt địa điểm mỗi ngày, 14 ngày qua',
+      metric: 'submissions', label: t('admin.dash.statPlaces'), value: data.pendingSubmissions, icon: Building2, tone: 'sunset',
+      note: t('admin.dash.statPlacesNote', { count: formatNumber(sum(activity, 'submissions')) }),
+      trend: activity.map((d) => d.submissions), trendLabel: t('admin.dash.statPlacesTrend'),
     },
     {
-      metric: 'applications', label: 'Đơn đối tác chờ duyệt', value: data.pendingPartnerApplications, icon: ClipboardCheck, tone: 'hydrangea',
-      note: `${formatNumber(sum(activity, 'applications'))} đơn nhận trong 14 ngày`,
-      trend: activity.map((d) => d.applications), trendLabel: 'Đơn đăng ký đối tác mỗi ngày, 14 ngày qua',
+      metric: 'applications', label: t('admin.dash.statApps'), value: data.pendingPartnerApplications, icon: ClipboardCheck, tone: 'hydrangea',
+      note: t('admin.dash.statAppsNote', { count: formatNumber(sum(activity, 'applications')) }),
+      trend: activity.map((d) => d.applications), trendLabel: t('admin.dash.statAppsTrend'),
     },
     {
-      metric: 'approvals', label: 'Địa điểm đang hiển thị', value: data.publishedBusinesses, icon: MapPinned, tone: 'pine',
-      note: `trên tổng ${formatNumber(data.totalBusinesses)} địa điểm`,
-      trend: activity.map((d) => d.approvals), trendLabel: 'Hồ sơ được duyệt mỗi ngày, 14 ngày qua',
+      metric: 'approvals', label: t('admin.dash.statLive'), value: data.publishedBusinesses, icon: MapPinned, tone: 'pine',
+      note: t('admin.dash.statLiveNote', { count: formatNumber(data.totalBusinesses) }),
+      trend: activity.map((d) => d.approvals), trendLabel: t('admin.dash.statLiveTrend'),
     },
     {
-      label: 'Báo cáo vi phạm chờ xử lý', value: data.pendingReports, icon: Flag, tone: 'rose',
-      note: `${formatNumber(data.totalUsers)} tài khoản, ${formatNumber(data.lockedUsers)} đang bị khóa`,
+      label: t('admin.dash.statReports'), value: data.pendingReports, icon: Flag, tone: 'rose',
+      note: t('admin.dash.statReportsNote', { users: formatNumber(data.totalUsers), locked: formatNumber(data.lockedUsers) }),
     },
   ];
 
@@ -143,16 +149,16 @@ export default function AdminDashboard() {
           <h1>{greeting()}{name && name.length <= 18 ? `, ${name}` : null}</h1>
           <p>{summarySentence(data)}</p>
           <div className="portal-page-actions">
-            <Button variant="primary" icon={Building2} to="/admin/submissions">Mở hàng chờ duyệt</Button>
-            <Button variant="secondary" icon={ClipboardCheck} to="/admin/applications">Đơn đối tác</Button>
-            <Button variant="ghost" icon={RefreshCw} onClick={load} loading={loading}>Làm mới</Button>
+            <Button variant="primary" icon={Building2} to="/admin/submissions">{t('admin.dash.openQueue')}</Button>
+            <Button variant="secondary" icon={ClipboardCheck} to="/admin/applications">{t('admin.dash.partnerApps')}</Button>
+            <Button variant="ghost" icon={RefreshCw} onClick={load} loading={loading}>{t('admin.common.refresh')}</Button>
           </div>
         </div>
         <div className="dash-hero-map">
           <MiniMap points={data.mapPoints || []} onSelect={(p) => navigate(p.state === 'PENDING' ? '/admin/submissions' : '/admin/businesses')} />
           <div className="dash-legend">
-            <span><i className="is-pending" />Đang chờ duyệt <b>{formatNumber((data.mapPoints || []).filter((p) => p.state === 'PENDING').length)}</b></span>
-            <span><i />Đang hiển thị <b>{formatNumber((data.mapPoints || []).filter((p) => p.state === 'PUBLISHED').length)}</b></span>
+            <span><i className="is-pending" />{t('admin.dash.legendPending')} <b>{formatNumber((data.mapPoints || []).filter((p) => p.state === 'PENDING').length)}</b></span>
+            <span><i />{t('admin.dash.legendLive')} <b>{formatNumber((data.mapPoints || []).filter((p) => p.state === 'PUBLISHED').length)}</b></span>
           </div>
         </div>
       </section>
@@ -174,7 +180,7 @@ export default function AdminDashboard() {
           );
           return key ? (
             <button type="button" key={label} className={`portal-stat-card dash-stat dash-tile tone-${tone}`}
-              aria-pressed={metric === key} onClick={() => setMetric(key)} title="Xem biểu đồ của chỉ số này">
+              aria-pressed={metric === key} onClick={() => setMetric(key)} title={t('admin.dash.pickMetric')}>
               {body}
             </button>
           ) : (
@@ -188,25 +194,25 @@ export default function AdminDashboard() {
           <div className="portal-panel-head">
             <div>
               <h2>{METRICS[metric].title}</h2>
-              <p>Mỗi ngày trong 14 ngày qua. Bấm ô số liệu phía trên để đổi biểu đồ.</p>
+              <p>{t('admin.dash.chartHint')}</p>
             </div>
             <span className="dash-total"><CountUp value={sum(columns, 'value')} className="dash-proportional" /> {METRICS[metric].unit}</span>
           </div>
           <ColumnChart data={columns} tone={METRICS[metric].tone} valueLabel={METRICS[metric].title}
-            caption={`${METRICS[metric].title} mỗi ngày trong 14 ngày qua`} />
+            caption={t('admin.dash.chartCaption', { title: METRICS[metric].title })} />
         </section>
 
         <section className="portal-panel">
           <div className="portal-panel-head">
             <div>
-              <h2>Cần xử lý</h2>
-              <p>Hồ sơ chờ lâu nhất được xếp trước</p>
+              <h2>{t('admin.dash.todo')}</h2>
+              <p>{t('admin.dash.todoText')}</p>
             </div>
           </div>
           {queue.length === 0 ? (
-            <EmptyState icon={Inbox} title="Đã xử lý hết hồ sơ"
-              action={<Button size="sm" to="/admin/businesses">Xem danh sách địa điểm</Button>}>
-              Hồ sơ mới từ đối tác sẽ xuất hiện ở đây.
+            <EmptyState icon={Inbox} title={t('admin.dash.allDone')}
+              action={<Button size="sm" to="/admin/businesses">{t('admin.dash.viewPlaces')}</Button>}>
+              {t('admin.dash.allDoneText')}
             </EmptyState>
           ) : (
             <ul className="dash-queue">
@@ -217,8 +223,8 @@ export default function AdminDashboard() {
                       {item.type === 'SUBMISSION' ? <Building2 size={16} /> : <ClipboardCheck size={16} />}
                     </span>
                     <span className="dash-queue-main">
-                      <strong>{item.name || 'Chưa đặt tên'}</strong>
-                      <small>{item.type === 'SUBMISSION' ? 'Duyệt địa điểm' : 'Đơn đăng ký đối tác'}</small>
+                      <strong>{item.name || t('admin.dash.unnamed')}</strong>
+                      <small>{item.type === 'SUBMISSION' ? t('admin.dash.queuePlace') : t('admin.dash.queueApp')}</small>
                     </span>
                     <span className="dash-queue-age">{ageFrom(item.createdAt)}</span>
                   </Link>
@@ -233,12 +239,12 @@ export default function AdminDashboard() {
         <section className="portal-panel">
           <div className="portal-panel-head">
             <div>
-              <h2>Loại hình địa điểm</h2>
-              <p>Số địa điểm theo loại hình đối tác đăng ký</p>
+              <h2>{t('admin.dash.typesTitle')}</h2>
+              <p>{t('admin.dash.typesText')}</p>
             </div>
           </div>
           {mix.length === 0 ? (
-            <EmptyState icon={MapPinned} title="Chưa có địa điểm">Địa điểm do đối tác tạo sẽ được thống kê ở đây.</EmptyState>
+            <EmptyState icon={MapPinned} title={t('admin.dash.noPlaces')}>{t('admin.dash.noPlacesText')}</EmptyState>
           ) : (
             <ul className="dash-bars">
               {mix.map((m, i) => (
@@ -258,16 +264,16 @@ export default function AdminDashboard() {
         <section className="portal-panel">
           <div className="portal-panel-head">
             <div>
-              <h2>Tài khoản</h2>
-              <p>Người dùng theo vai trò và trạng thái</p>
+              <h2>{t('admin.dash.accounts')}</h2>
+              <p>{t('admin.dash.accountsText')}</p>
             </div>
           </div>
           <dl className="dash-facts">
-            <div><dt>Du khách</dt><dd className="portal-tnum">{formatNumber(data.totalTravellers)}</dd></div>
-            <div><dt>Đối tác</dt><dd className="portal-tnum">{formatNumber(data.totalPartners)}</dd></div>
-            <div><dt>Hồ sơ đối tác đã duyệt</dt><dd className="portal-tnum">{formatNumber(data.approvedPartnerProfiles)}</dd></div>
-            <div><dt>Đang hoạt động</dt><dd className="portal-tnum">{formatNumber(data.activeUsers)}</dd></div>
-            <div><dt>Bị khóa</dt><dd className="portal-tnum">{formatNumber(data.lockedUsers)}</dd></div>
+            <div><dt>{t('admin.dash.travellers')}</dt><dd className="portal-tnum">{formatNumber(data.totalTravellers)}</dd></div>
+            <div><dt>{t('admin.dash.partners')}</dt><dd className="portal-tnum">{formatNumber(data.totalPartners)}</dd></div>
+            <div><dt>{t('admin.dash.approvedProfiles')}</dt><dd className="portal-tnum">{formatNumber(data.approvedPartnerProfiles)}</dd></div>
+            <div><dt>{t('admin.dash.activeUsers')}</dt><dd className="portal-tnum">{formatNumber(data.activeUsers)}</dd></div>
+            <div><dt>{t('admin.dash.lockedUsers')}</dt><dd className="portal-tnum">{formatNumber(data.lockedUsers)}</dd></div>
           </dl>
         </section>
       </div>

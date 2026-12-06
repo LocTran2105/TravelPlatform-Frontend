@@ -1,3 +1,4 @@
+import { t } from '../../i18n';
 // Khối giữ chỗ khi đang tải, có ánh sáng lướt qua (tự tắt khi người dùng bật giảm chuyển động).
 
 export function Skeleton({ width = '100%', height = 14, radius, className = '', style }) {
@@ -11,7 +12,7 @@ export function Skeleton({ width = '100%', height = 14, radius, className = '', 
 }
 
 /** Bảng giữ chỗ: `rows` hàng × `columns` cột, cột đầu có ô ảnh như các bảng địa điểm. */
-export function SkeletonTable({ rows = 6, columns = 5, label = 'Đang tải dữ liệu' }) {
+export function SkeletonTable({ rows = 6, columns = 5, label = t('moderation.portal.loadingData') }) {
   return (
     <div role="status" aria-label={label} className="portal-table-wrap">
       <table className="portal-table">

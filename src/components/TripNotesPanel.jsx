@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, NotebookPen, Plus, Trash2 } from 'lucide-react';
 import { confirmDialog } from '../utils/dialog';
+import { t, lazyLabels } from '../i18n';
 
-const STATUS_TEXT = { saving: 'Đang lưu', saved: 'Đã lưu', error: 'Chưa lưu được, thử gõ lại' };
+const STATUS_TEXT = lazyLabels('tripDialogs.notes.status', ['saving', 'saved', 'error']);
 const COLLAPSE_KEY = 'trip-notes-collapsed';
 
 const readCollapsed = () => {
@@ -51,9 +52,9 @@ export default function TripNotesPanel({ notes, canEdit }) {
   const removeSection = async (section) => {
     if (section.title.trim() || section.content.trim()) {
       const ok = await confirmDialog({
-        title: 'Xóa mục ghi chú?',
-        message: `"${section.title.trim() || 'Mục chưa có tiêu đề'}" và nội dung bên trong sẽ bị xóa với mọi thành viên.`,
-        confirmText: 'Xóa',
+        title: t('tripDialogs.notes.deleteTitle'),
+        message: t('tripDialogs.notes.deleteMessage', { title: section.title.trim() || t('tripDialogs.notes.untitled') }),
+        confirmText: t('tripDialogs.notes.delete'),
         tone: 'danger',
         icon: 'trash',
       });
@@ -81,13 +82,13 @@ export default function TripNotesPanel({ notes, canEdit }) {
         >
           <ChevronDown className={`h-4 w-4 shrink-0 text-slate-500 transition-transform duration-200 ${collapsed ? '-rotate-90' : ''}`} />
           <NotebookPen className="h-4 w-4 shrink-0 text-slate-500" />
-          <h3 id="trip-notes-title" className="shrink-0 whitespace-nowrap text-lg font-bold text-slate-900">Ghi chú</h3>
+          <h3 id="trip-notes-title" className="shrink-0 whitespace-nowrap text-lg font-bold text-slate-900">{t('tripDialogs.notes.title')}</h3>
           <span className="truncate text-sm text-slate-500">
-            {sectionCount > 0 ? `${sectionCount} mục` : notes.note.trim() ? 'Ghi chú chung' : 'Chưa có ghi chú'}
+            {sectionCount > 0 ? t('tripDialogs.notes.sections', { n: sectionCount, count: sectionCount }) : notes.note.trim() ? t('tripDialogs.notes.general') : t('tripDialogs.notes.none')}
           </span>
           {notes.newCount > 0 && (
             <span className="shrink-0 rounded-full bg-[#FF5645]/10 px-2 py-0.5 text-xs font-semibold text-[#E04B3B]">
-              {notes.newCount} ghi chú mới
+              {t('tripDialogs.notes.newCount', { n: notes.newCount, count: notes.newCount })}
             </span>
           )}
         </button>
@@ -102,7 +103,7 @@ export default function TripNotesPanel({ notes, canEdit }) {
             onClick={() => notes.setAllExpanded(!anyExpanded)}
             className="hidden shrink-0 rounded-lg px-2 py-1 text-xs font-semibold text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 sm:inline"
           >
-            {anyExpanded ? 'Thu gọn các mục' : 'Mở các mục'}
+            {anyExpanded ? t('tripDialogs.notes.collapseAll') : t('tripDialogs.notes.expandAll')}
           </button>
         )}
         {canEdit && (
@@ -111,7 +112,7 @@ export default function TripNotesPanel({ notes, canEdit }) {
             onClick={addSection}
             className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
           >
-            <Plus className="h-3.5 w-3.5" /> Thêm mục
+            <Plus className="h-3.5 w-3.5" /> {t('tripDialogs.notes.addSection')}
           </button>
         )}
       </div>
@@ -121,8 +122,8 @@ export default function TripNotesPanel({ notes, canEdit }) {
           {(canEdit || notes.note.trim()) && (
             <div>
               <div className="mb-1.5 flex items-center gap-2">
-                <span className="text-xs font-semibold text-slate-500">Ghi chú chung</span>
-                {notes.noteIsNew && <span className="rounded-full bg-[#FF5645]/10 px-1.5 text-[11px] font-semibold text-[#E04B3B]">Mới</span>}
+                <span className="text-xs font-semibold text-slate-500">{t('tripDialogs.notes.general')}</span>
+                {notes.noteIsNew && <span className="rounded-full bg-[#FF5645]/10 px-1.5 text-[11px] font-semibold text-[#E04B3B]">{t('tripDialogs.notes.new')}</span>}
               </div>
               <textarea
                 value={notes.note}
@@ -130,7 +131,7 @@ export default function TripNotesPanel({ notes, canEdit }) {
                 readOnly={!canEdit}
                 maxLength={20000}
                 rows={3}
-                placeholder={canEdit ? 'Cách di chuyển, mẹo hay, lưu ý cho cả nhóm' : ''}
+                placeholder={canEdit ? t('tripDialogs.notes.generalPlaceholder') : ''}
                 className="max-h-60 min-h-[76px] w-full resize-y rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm leading-relaxed text-slate-700 outline-none transition-colors focus:border-slate-400 focus:bg-white"
               />
             </div>
@@ -145,7 +146,7 @@ export default function TripNotesPanel({ notes, canEdit }) {
                     type="button"
                     onClick={() => notes.toggleSection(section.id)}
                     aria-expanded={section.isExpanded}
-                    aria-label={section.isExpanded ? 'Thu gọn mục' : 'Mở mục'}
+                    aria-label={section.isExpanded ? t('tripDialogs.notes.collapse') : t('tripDialogs.notes.expand')}
                     className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100"
                   >
                     <ChevronDown className={`h-4 w-4 transition-transform duration-200 ${section.isExpanded ? '' : '-rotate-90'}`} />
@@ -158,21 +159,21 @@ export default function TripNotesPanel({ notes, canEdit }) {
                       onChange={(e) => notes.updateSection(section.id, { title: e.target.value })}
                       onFocus={() => { if (!section.isExpanded) notes.toggleSection(section.id); }}
                       maxLength={200}
-                      placeholder="Tiêu đề mục, ví dụ Quán cần thử"
+                      placeholder={t('tripDialogs.notes.titlePlaceholder')}
                       className="min-w-0 flex-1 bg-transparent py-1 text-sm font-semibold text-slate-900 outline-none placeholder:font-normal"
                     />
                   ) : (
                     <button type="button" onClick={() => notes.toggleSection(section.id)} className="min-w-0 flex-1 truncate py-1 text-left text-sm font-semibold text-slate-900">
-                      {section.title || 'Mục chưa có tiêu đề'}
+                      {section.title || t('tripDialogs.notes.untitled')}
                     </button>
                   )}
-                  {isNew && <span className="shrink-0 rounded-full bg-[#FF5645]/10 px-1.5 text-[11px] font-semibold text-[#E04B3B]">Mới</span>}
+                  {isNew && <span className="shrink-0 rounded-full bg-[#FF5645]/10 px-1.5 text-[11px] font-semibold text-[#E04B3B]">{t('tripDialogs.notes.new')}</span>}
                   {canEdit && (
                     <button
                       type="button"
                       onClick={() => removeSection(section)}
-                      aria-label="Xóa mục ghi chú"
-                      title="Xóa mục"
+                      aria-label={t('tripDialogs.notes.deleteSection')}
+                      title={t('tripDialogs.notes.deleteShort')}
                       className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600"
                     >
                       <Trash2 className="h-4 w-4" />
@@ -187,7 +188,7 @@ export default function TripNotesPanel({ notes, canEdit }) {
                       readOnly={!canEdit}
                       maxLength={10000}
                       rows={3}
-                      placeholder={canEdit ? 'Nội dung: danh sách quán, đồ cần mang' : ''}
+                      placeholder={canEdit ? t('tripDialogs.notes.bodyPlaceholder') : ''}
                       className="max-h-72 min-h-[72px] w-full resize-y rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm leading-relaxed text-slate-700 outline-none transition-colors focus:border-slate-400 focus:bg-white"
                     />
                   </div>

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { motion } from 'motion/react';
+import { t } from '../../../i18n';
 
 const niceMax = (max) => {
   if (max <= 4) return 4;
@@ -14,7 +15,7 @@ const niceMax = (max) => {
  *
  * data: [{ key, label, axisLabel, value, details: [[tên, giá trị], ...] }]
  */
-export default function ColumnChart({ data = [], height = 200, valueLabel = 'Giá trị', caption, tone = 'sunset' }) {
+export default function ColumnChart({ data = [], height = 200, valueLabel = t('moderation.portal.value'), caption, tone = 'sunset' }) {
   const [active, setActive] = useState(null);
   const max = niceMax(Math.max(0, ...data.map((d) => d.value)));
   const ticks = [0, 1, 2, 3, 4].map((i) => (max / 4) * i);
@@ -82,7 +83,7 @@ export default function ColumnChart({ data = [], height = 200, valueLabel = 'Gi�
       <div className="sr-only">
         <table>
           {caption && <caption>{caption}</caption>}
-          <thead><tr><th scope="col">Ngày</th><th scope="col">{valueLabel}</th>
+          <thead><tr><th scope="col">{t('moderation.portal.day')}</th><th scope="col">{valueLabel}</th>
             {data[0]?.details?.map(([name]) => <th key={name} scope="col">{name}</th>)}</tr></thead>
           <tbody>
             {data.map((d) => (

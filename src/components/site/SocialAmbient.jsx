@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Camera, Heart, MapPin, Send } from 'lucide-react';
+import { translate } from '../../i18n';
 
 /*
  * Hoạt họa trang trí hai bên bảng tin Cộng đồng (chỉ màn rộng, không nhận thao tác, ẩn với trình đọc màn hình):
@@ -12,7 +13,8 @@ import { Camera, Heart, MapPin, Send } from 'lucide-react';
 
 const SCENES = ['hill', 'sea', 'pine', 'lantern'];
 const PLACES = { hill: 'Đà Lạt', sea: 'Phú Quốc', pine: 'Măng Đen', lantern: 'Hội An' };
-const COMMENTS = ['Đẹp quá!', 'Quán này ở đâu vậy?', 'Lưu lại cho chuyến sau', 'Cuối tuần đi không?', 'Ảnh chụp lúc mấy giờ thế?', 'Nhìn là muốn đi liền'];
+// Bình luận minh họa theo ngôn ngữ đang chọn
+const ambientComments = () => translate('home.ambient.comments');
 const TAGS = [
   { t: '#ĐàLạt', x: 6, y: 0 }, { t: '#CheckIn', x: 52, y: 14 }, { t: '#CafeView', x: 18, y: 62 },
   { t: '#SănMây', x: 58, y: 96 }, { t: '#PhượtCuốiTuần', x: 4, y: 136 }, { t: '#HộiAn', x: 50, y: 176 },
@@ -145,7 +147,7 @@ function SocialColumn({ active }) {
   useJitterInterval(() => {
     n.current += 1;
     const id = n.current;
-    setComments((prev) => [...prev.slice(-2), { id, text: COMMENTS[id % COMMENTS.length], color: BUBBLE_COLORS[id % BUBBLE_COLORS.length], typing: true }]);
+    setComments((prev) => [...prev.slice(-2), { id, text: ambientComments()[id % ambientComments().length], color: BUBBLE_COLORS[id % BUBBLE_COLORS.length], typing: true }]);
     setTimeout(() => setComments((prev) => prev.map((c) => (c.id === id ? { ...c, typing: false } : c))), 1100);
   }, 3200, 4600, active);
 

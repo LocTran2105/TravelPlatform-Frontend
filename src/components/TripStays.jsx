@@ -6,6 +6,7 @@ import { searchPlaces } from '../utils/placeSearch';
 import { toast } from '../utils/toast';
 import { confirmDialog } from '../utils/dialog';
 import { confirmIfFarFromTrip } from '../utils/tripDistance';
+import { t } from '../i18n';
 
 // Mục "Nơi ở" của chuyến đi: khách sạn/homestay theo từng khoảng đêm, tách khỏi các điểm đi chơi trong ngày.
 // Nơi ở là điểm xuất phát/kết thúc mỗi ngày khi tối ưu lộ trình, và là mốc khi AI gợi ý ngày hôm sau.
@@ -93,9 +94,9 @@ const TripStays = ({ trip, stays, canEdit, onChanged, legacyAccommodations = [] 
 
   const save = async () => {
     if (!form) return;
-    if (!form.place) { toast.error('Hãy chọn nơi ở từ kết quả tìm kiếm để có vị trí trên bản đồ.'); return; }
+    if (!form.place) { toast.error(t('tripExtras.stays.pickPlace')); return; }
     if (!form.checkInDate || !form.checkOutDate || form.checkOutDate <= form.checkInDate) {
-      toast.error('Ngày trả phòng phải sau ngày nhận phòng.');
+      toast.error(t('tripExtras.stays.checkoutAfter'));
       return;
     }
     const original = form.id ? stays.find((s) => s.id === form.id) : null;
@@ -115,15 +116,15 @@ const TripStays = ({ trip, stays, canEdit, onChanged, legacyAccommodations = [] 
     try {
       if (form.id) {
         await axios.put(`${API_BASE_URL}/api/trips/${trip.id}/stays/${form.id}`, body, { headers: authHeaders() });
-        toast.success('Đã cập nhật nơi ở.');
+        toast.success(t('tripExtras.stays.updated'));
       } else {
         await axios.post(`${API_BASE_URL}/api/trips/${trip.id}/stays`, body, { headers: authHeaders() });
-        toast.success(`Đã thêm "${body.name}" vào Nơi ở.`);
+        toast.success(t('tripExtras.stays.added', { name: body.name }));
       }
       close();
       onChanged?.();
     } catch (e) {
-      toast.error(apiError(e, 'Không lưu được nơi ở.'));
+      toast.error(apiError(e, t('tripExtras.stays.saveFailed')));
     } finally {
       setSaving(false);
     }
@@ -131,16 +132,16 @@ const TripStays = ({ trip, stays, canEdit, onChanged, legacyAccommodations = [] 
 
   const remove = async (stay) => {
     if (!(await confirmDialog({
-      title: 'Xóa nơi ở?',
-      message: `"${stay.name}" sẽ bị xóa khỏi danh sách Nơi ở của chuyến đi.`,
-      tone: 'danger', icon: 'trash', confirmText: 'Xóa',
+      title: t('tripExtras.stays.deleteTitle'),
+      message: t('tripExtras.stays.deleteMessage', { name: stay.name }),
+      tone: 'danger', icon: 'trash', confirmText: t('tripExtras.stays.delete'),
     }))) return;
     setDeletingId(stay.id);
     try {
       await axios.delete(`${API_BASE_URL}/api/trips/${trip.id}/stays/${stay.id}`, { headers: authHeaders() });
       onChanged?.();
     } catch (e) {
-      toast.error(apiError(e, 'Không xóa được nơi ở.'));
+      toast.error(apiError(e, t('tripExtras.stays.deleteFailed')));
     } finally {
       setDeletingId(null);
     }
@@ -180,23 +181,23 @@ const TripStays = ({ trip, stays, canEdit, onChanged, legacyAccommodations = [] 
       <div className="flex items-start justify-between gap-3">
         <div>
           <h3 className="flex items-center gap-2 text-lg font-extrabold text-slate-900">
-            <BedDouble className="h-5 w-5 text-indigo-500" /> Nơi ở
+            <BedDouble className="h-5 w-5 text-indigo-500" /> {t('tripExtras.stays.title')}
           </h3>
           <p className="mt-0.5 text-[13px] text-slate-500">
-            Khách sạn/homestay mỗi đêm. Lộ trình mỗi ngày sẽ xuất phát và trở về đây khi tối ưu.
+            {t('tripExtras.stays.subtitle')}
           </p>
         </div>
         {canEdit && !form && (
           <button type="button" onClick={openNew}
             className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-slate-200 px-3.5 py-2 text-xs font-bold text-slate-700 transition hover:border-indigo-400 hover:text-indigo-600">
-            <Plus className="h-4 w-4" /> Thêm nơi ở
+            <Plus className="h-4 w-4" /> {t('tripExtras.stays.add')}
           </button>
         )}
       </div>
 
       {stays.length === 0 && !form && (
         <p className="mt-4 rounded-2xl border-2 border-dashed border-slate-100 px-4 py-4 text-center text-sm font-medium text-slate-400">
-          Chưa có nơi ở. Thêm khách sạn/homestay để AI xếp lộ trình từ chỗ bạn ở.
+          {t('tripExtras.stays.empty')}
         </p>
       )}
 
@@ -211,17 +212,17 @@ const TripStays = ({ trip, stays, canEdit, onChanged, legacyAccommodations = [] 
                 <p className="truncate text-[15px] font-bold text-slate-800">{stay.name}</p>
                 <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs font-semibold text-slate-500">
                   <span className="inline-flex items-center gap-1"><CalendarDays className="h-3.5 w-3.5" />
-                    {shortDate(stay.checkInDate)} → {shortDate(stay.checkOutDate)} · {stay.nights} đêm</span>
+                    {shortDate(stay.checkInDate)} → {shortDate(stay.checkOutDate)} · {t('tripExtras.stays.nights', { n: stay.nights })}</span>
                   {stay.address && <span className="inline-flex min-w-0 items-center gap-1 truncate"><MapPin className="h-3.5 w-3.5 shrink-0" />{stay.address}</span>}
                 </p>
-                {stay.latitude == null && <p className="mt-1 text-xs font-semibold text-amber-600">Chưa có vị trí, không dùng được khi tối ưu lộ trình.</p>}
+                {stay.latitude == null && <p className="mt-1 text-xs font-semibold text-amber-600">{t('tripExtras.stays.noLocation')}</p>}
                 {stay.note && <p className="mt-1 text-xs text-slate-500">{stay.note}</p>}
               </div>
               {canEdit && (
                 <div className="flex shrink-0 gap-1">
-                  <button type="button" onClick={() => openEdit(stay)} aria-label="Sửa nơi ở"
+                  <button type="button" onClick={() => openEdit(stay)} aria-label={t('tripExtras.stays.edit')}
                     className="rounded-full p-1.5 text-slate-400 transition hover:bg-white hover:text-slate-700"><Pencil className="h-4 w-4" /></button>
-                  <button type="button" onClick={() => remove(stay)} disabled={deletingId === stay.id} aria-label="Xóa nơi ở"
+                  <button type="button" onClick={() => remove(stay)} disabled={deletingId === stay.id} aria-label={t('tripExtras.stays.remove')}
                     className="rounded-full p-1.5 text-slate-400 transition hover:bg-white hover:text-rose-600 disabled:opacity-50"><Trash2 className="h-4 w-4" /></button>
                 </div>
               )}
@@ -232,21 +233,21 @@ const TripStays = ({ trip, stays, canEdit, onChanged, legacyAccommodations = [] 
 
       {canEdit && !form && legacyNotAdopted.length > 0 && (
         <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] text-amber-800">
-          <p className="font-bold">Có điểm trong lịch trình được xếp loại là chỗ ở (khách sạn, homestay…)</p>
+          <p className="font-bold">{t('tripExtras.stays.legacyTitle')}</p>
           <p className="mt-0.5 text-xs text-amber-700">
-            Nếu bạn ngủ lại ở đó, chuyển sang mục Nơi ở để lộ trình xuất phát / trở về đúng chỗ. Nếu chỉ ghé chơi (quán vừa là homestay vừa là cà phê…), bấm “Không phải chỗ ở”.
+            {t('tripExtras.stays.legacyText')}
           </p>
           <ul className="mt-2 space-y-1.5">
             {legacyNotAdopted.slice(0, 4).map((item) => (
               <li key={item.dest.id} className="flex flex-wrap items-center gap-2">
-                <span className="text-xs font-semibold text-amber-900">“{item.dest.placeName}” · Ngày {item.dayNumber}</span>
+                <span className="text-xs font-semibold text-amber-900">{t('tripExtras.stays.legacyItem', { name: item.dest.placeName, day: item.dayNumber })}</span>
                 <button type="button" onClick={() => adoptLegacy(item)}
                   className="rounded-full bg-white px-3 py-1 text-xs font-bold text-amber-700 ring-1 ring-amber-200 transition hover:bg-amber-100">
-                  Dùng làm nơi ở
+                  {t('tripExtras.stays.adopt')}
                 </button>
                 <button type="button" onClick={() => dismissHint(item.dest.id)}
                   className="rounded-full px-2 py-1 text-xs font-semibold text-amber-700/80 hover:bg-amber-100">
-                  Không phải chỗ ở
+                  {t('tripExtras.stays.notStay')}
                 </button>
               </li>
             ))}
@@ -257,8 +258,8 @@ const TripStays = ({ trip, stays, canEdit, onChanged, legacyAccommodations = [] 
       {form && (
         <div className="mt-4 rounded-2xl border border-indigo-200 bg-indigo-50/40 p-4">
           <div className="flex items-center justify-between">
-            <p className="text-sm font-bold text-slate-800">{form.id ? 'Sửa nơi ở' : 'Thêm nơi ở'}</p>
-            <button type="button" onClick={close} aria-label="Đóng" className="rounded-full p-1 text-slate-400 hover:bg-white"><X className="h-4 w-4" /></button>
+            <p className="text-sm font-bold text-slate-800">{form.id ? t('tripExtras.stays.edit') : t('tripExtras.stays.add')}</p>
+            <button type="button" onClick={close} aria-label={t('tripExtras.stays.close')} className="rounded-full p-1 text-slate-400 hover:bg-white"><X className="h-4 w-4" /></button>
           </div>
 
           <div ref={searchBoxRef} className="relative mt-3">
@@ -266,7 +267,7 @@ const TripStays = ({ trip, stays, canEdit, onChanged, legacyAccommodations = [] 
               <Search className="mr-2 h-4 w-4 text-slate-400" />
               <input type="text" autoFocus value={query}
                 onChange={(e) => { setQuery(e.target.value); setForm((f) => ({ ...f, place: null })); }}
-                placeholder="Tìm khách sạn, homestay, resort…"
+                placeholder={t('tripExtras.stays.searchPlaceholder')}
                 className="flex-1 bg-transparent text-sm font-medium outline-none" />
             </div>
             {results.length > 0 && (
@@ -284,27 +285,27 @@ const TripStays = ({ trip, stays, canEdit, onChanged, legacyAccommodations = [] 
               </div>
             )}
           </div>
-          {form.place && <p className="mt-1.5 text-xs font-semibold text-emerald-600">Đã chọn vị trí: {form.place.name}</p>}
+          {form.place && <p className="mt-1.5 text-xs font-semibold text-emerald-600">{t('tripExtras.stays.pickedLocation', { name: form.place.name })}</p>}
 
           <div className="mt-3 grid grid-cols-2 gap-3">
-            <label className="text-xs font-bold text-slate-500">Nhận phòng
+            <label className="text-xs font-bold text-slate-500">{t('tripExtras.stays.checkIn')}
               <input type="date" value={form.checkInDate} onChange={(e) => setForm((f) => ({ ...f, checkInDate: e.target.value }))}
                 className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:border-indigo-400" />
             </label>
-            <label className="text-xs font-bold text-slate-500">Trả phòng
+            <label className="text-xs font-bold text-slate-500">{t('tripExtras.stays.checkOut')}
               <input type="date" value={form.checkOutDate} min={form.checkInDate ? addDays(form.checkInDate, 1) : undefined}
                 onChange={(e) => setForm((f) => ({ ...f, checkOutDate: e.target.value }))}
                 className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 outline-none focus:border-indigo-400" />
             </label>
           </div>
           <input type="text" value={form.note} maxLength={500} onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))}
-            placeholder="Ghi chú (mã đặt phòng, giờ nhận phòng…)"
+            placeholder={t('tripExtras.stays.notePlaceholder')}
             className="mt-3 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-400" />
 
           <div className="mt-4 flex justify-end gap-2">
-            <button type="button" onClick={close} className="rounded-full px-4 py-2 text-sm font-bold text-slate-500 hover:bg-white">Hủy</button>
+            <button type="button" onClick={close} className="rounded-full px-4 py-2 text-sm font-bold text-slate-500 hover:bg-white">{t('tripExtras.stays.cancel')}</button>
             <button type="button" onClick={save} disabled={saving} className="tp-btn-primary px-5 py-2 text-sm disabled:opacity-60">
-              {saving ? 'Đang lưu…' : form.id ? 'Lưu' : 'Thêm nơi ở'}
+              {saving ? t('tripExtras.stays.saving') : form.id ? t('tripExtras.stays.save') : t('tripExtras.stays.add')}
             </button>
           </div>
         </div>

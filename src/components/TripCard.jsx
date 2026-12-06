@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { MoreHorizontal, Share2, Trash2, Check } from 'lucide-react';
 import TripCoverImage from './TripCoverImage';
 import { VISIBILITY_OPTIONS, visibilityInfo, formatDateRange, countPlaces } from '../utils/trips';
+import { t } from '../i18n';
 
 const MENU_WIDTH = 272;
 const MENU_EST_HEIGHT = 330;
@@ -39,12 +40,12 @@ function TripCardMenu({ anchor, current, busy, onClose, onPickVisibility, onDele
     <div
       ref={ref}
       role="menu"
-      aria-label="Tùy chọn chuyến đi"
+      aria-label={t('home.tripCard.options')}
       onClick={(ev) => ev.stopPropagation()}
       style={{ position: 'fixed', top, left, width: MENU_WIDTH, maxHeight: window.innerHeight - 16 }}
       className="z-[2500] overflow-y-auto rounded-xl border border-slate-100 bg-white py-1.5 shadow-xl"
     >
-      <p className="px-3.5 pb-1 pt-1.5 text-[11px] font-bold text-slate-400">Ai được xem chuyến đi này</p>
+      <p className="px-3.5 pb-1 pt-1.5 text-[11px] font-bold text-slate-400">{t('home.tripCard.whoCanSee')}</p>
       {VISIBILITY_OPTIONS.map(({ value, label, desc, Icon }) => {
         const selected = value === current;
         return (
@@ -77,7 +78,7 @@ function TripCardMenu({ anchor, current, busy, onClose, onPickVisibility, onDele
         className="flex w-full items-center gap-3 px-3.5 py-2 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
       >
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-red-50"><Trash2 className="h-4 w-4" /></span>
-        Xóa chuyến đi
+        {t('home.tripCard.delete')}
       </button>
     </div>,
     document.body
@@ -120,7 +121,7 @@ export default function TripCard({
     <div
       role="link"
       tabIndex={0}
-      aria-label={`Mở chuyến đi ${trip.title}`}
+      aria-label={t('home.tripCard.open', { title: trip.title })}
       onClick={onOpen}
       onKeyDown={(ev) => { if (ev.key === 'Enter' && ev.target === ev.currentTarget) onOpen(); }}
       className="group relative flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-slate-100 bg-white outline-none transition-all hover:border-slate-200 hover:shadow-xl hover:shadow-slate-200/50 focus-visible:ring-2 focus-visible:ring-[#FF5645]"
@@ -144,8 +145,8 @@ export default function TripCard({
               type="button"
               onClick={(ev) => { ev.stopPropagation(); closeMenu(); onShare(); }}
               className="flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-slate-700 shadow-sm backdrop-blur transition-colors hover:bg-white hover:text-[#FF5645]"
-              title="Chia sẻ chuyến đi"
-              aria-label="Chia sẻ chuyến đi"
+              title={t('home.tripCard.share')}
+              aria-label={t('home.tripCard.share')}
             >
               <Share2 className="h-4 w-4" />
             </button>
@@ -155,8 +156,8 @@ export default function TripCard({
               aria-haspopup="menu"
               aria-expanded={menuOpen}
               className="flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-slate-700 shadow-sm backdrop-blur transition-colors hover:bg-white"
-              title="Tùy chọn"
-              aria-label="Tùy chọn chuyến đi"
+              title={t('home.tripCard.more')}
+              aria-label={t('home.tripCard.options')}
             >
               <MoreHorizontal className="h-4 w-4" />
             </button>
@@ -180,17 +181,17 @@ export default function TripCard({
           <div className="flex items-center whitespace-nowrap text-xs font-medium text-slate-500">
             <span>• {formatDateRange(trip.startDate, trip.endDate)}</span>
             <span className="mx-1.5">•</span>
-            <span>{places} địa điểm</span>
+            <span>{t('home.tripCard.places', { n: places })}</span>
           </div>
         </div>
         {canManage && (
           <div className="mt-3">
             <span
               className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-600"
-              title={`Quyền xem: ${info.label}`}
+              title={t('home.tripCard.visibility', { label: info.label })}
             >
               <VisIcon className="h-3 w-3" />
-              {busy === 'visibility' ? 'Đang cập nhật...' : info.label}
+              {busy === 'visibility' ? t('home.tripCard.updating') : info.label}
             </span>
           </div>
         )}

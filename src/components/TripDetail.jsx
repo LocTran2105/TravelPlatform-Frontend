@@ -43,9 +43,11 @@ import { DAY_COLORS, formatFullDate, formatVND, EXPENSE_CATEGORIES, CATEGORY_MAP
 import { API_BASE_URL } from '../config/api';
 import { toast } from '../utils/toast';
 import SiteThemeToggle from './site/SiteThemeToggle';
+import LanguageToggle from './LanguageToggle';
 import { confirmDialog } from '../utils/dialog';
 import { confirmIfFarFromTrip } from '../utils/tripDistance';
 import { toLocalIsoDate } from '../utils/date';
+import { t } from '../i18n';
 
 // Thẻ địa điểm AI (AiAssistantChat) gửi payload JSON với MIME này khi kéo.
 const PLACE_MIME_TYPE = 'application/x-travel-place';
@@ -77,7 +79,7 @@ const EMPTY_EXPENSE_FORM = {
 };
 
 const getApiError = (e, fallback) => {
-  if (e.response?.status === 413) return 'Tổng dung lượng tệp vượt giới hạn của máy chủ.';
+  if (e.response?.status === 413) return t('trip.fileTooLarge');
   return typeof e.response?.data === 'string' && e.response.data ? e.response.data : fallback;
 };
 
@@ -354,7 +356,7 @@ const TripDetail = () => {
   const [visitFiles, setVisitFiles] = useState([]);
   const [newReviewFiles, setNewReviewFiles] = useState([]);
   const [uploadPercent, setUploadPercent] = useState(0);
-  const uploadLabel = uploadPercent > 0 && uploadPercent < 100 ? `Đang tải lên ${uploadPercent}%` : 'Đang xử lý...';
+  const uploadLabel = uploadPercent > 0 && uploadPercent < 100 ? t('trip.uploading', { n: uploadPercent }) : t('trip.processing');
 
   // Ngân sách & chi tiêu
   const [expensesError, setExpensesError] = useState('');
@@ -439,7 +441,7 @@ const TripDetail = () => {
       setTrip(response.data);
       setError(null);
     } catch (err) {
-      const message = getApiError(err, 'Không tải được chuyến đi. Vui lòng thử lại.');
+      const message = getApiError(err, t('trip.loadFailed'));
       // Đang xem chuyến đi mà tải lại thất bại: giữ dữ liệu cũ, chỉ báo lỗi
       if (trip) toast.error(message); else setError(message);
     } finally { setLoading(false); }
@@ -464,7 +466,7 @@ const TripDetail = () => {
         if (cancelled) return;
         setStays([]);
         // Người ngoài xem chuyến công khai không có quyền xem nơi ở: coi như chưa có. Lỗi khác thì báo.
-        if (![401, 403, 404].includes(err?.response?.status)) toast.error(getApiError(err, 'Không tải được nơi ở của chuyến đi.'));
+        if (![401, 403, 404].includes(err?.response?.status)) toast.error(getApiError(err, t('trip.staysFailed')));
       });
     return () => { cancelled = true; };
   }, [tripId, staysReload]);
@@ -484,7 +486,7 @@ const TripDetail = () => {
       })
       .catch((err) => {
         if (cancelled) return;
-        setMembersError(getApiError(err, 'Không tải được danh sách thành viên.'));
+        setMembersError(getApiError(err, t('trip.membersFailed')));
       });
     return () => { cancelled = true; };
   }, [tripId, membersReload]);
@@ -512,8 +514,8 @@ const TripDetail = () => {
   const tripEnded = Boolean(trip?.endDate) && String(trip.endDate).slice(0, 10) <= todayIso;
   const isParticipant = myRole === 'OWNER' || myRole === 'EDITOR' || myRole === 'MEMBER';
   const reviewHint = !isParticipant ? ''
-    : !trip?.endDate ? 'Đặt ngày đi cho chuyến đi để thành viên đánh giá sau khi kết thúc.'
-      : !tripEnded ? 'Các thành viên có thể đánh giá chuyến đi sau khi chuyến đi kết thúc.' : '';
+    : !trip?.endDate ? t('trip.reviewNeedDate')
+      : !tripEnded ? t('trip.reviewAfterEnd') : '';
 
   // Trong lúc chưa tải xong danh sách, vẫn hiện avatar chủ chuyến đi
   const stackMembers = useMemo(() => {
@@ -606,7 +608,7 @@ const TripDetail = () => {
           { placeId: place.placeId, name: place.name, latitude: place.lat, longitude: place.lon }, dayId);
         if (!added) return; // người dùng chọn lại vì địa điểm ở xa điểm đến: giữ ô tìm kiếm
         setAddingDayId(null); setSearchQuery(''); setSuggestions([]); setSearchNotice(null);
-      } catch (err) { toast.error(getApiError(err, err?.message || 'Không thêm được địa điểm.')); }
+      } catch (err) { toast.error(getApiError(err, err?.message || t('trip.addPlaceFailed'))); }
       return;
     }
     if (!(await confirmIfFarFromTrip(trip, place))) return;
@@ -615,40 +617,40 @@ const TripDetail = () => {
       const res = await axios.post(`${API_BASE_URL}/api/trips/days/${dayId}/destinations`, {
         placeName: place.name, latitude: place.lat, longitude: place.lon, note: place.address, estimatedCost: 0
       }, { headers: { Authorization: `Bearer ${token}` }});
-      if (res.data?.id != null) itineraryUndo.push({ kind: 'add', label: `thêm "${place.name}"`, destId: res.data.id });
+      if (res.data?.id != null) itineraryUndo.push({ kind: 'add', label: t('trip.undo.add', { name: place.name }), destId: res.data.id });
       setAddingDayId(null); setSearchQuery(''); setSuggestions([]); setSearchNotice(null); fetchTripDetails(); 
-    } catch (err) { toast.error("Lỗi: " + (err.response?.data || err.message)); }
+    } catch (err) { toast.error(t('trip.errorPrefix', { error: err.response?.data || err.message })); }
   };
 
   // Thêm địa điểm đề xuất (đã có Place ID) vào một ngày. Dùng chung cho nút "Thêm" trong AI chat và kéo-thả.
   // Backend lấy tên/tọa độ/loại/chi phí tham khảo từ bảng places khi có placeId, nên chỉ cần gửi ID.
   // Trả về ngày đã thêm; null nếu người dùng không thêm nữa (địa điểm ở xa điểm đến, bấm "Chọn lại").
   const addRecommendedPlaceToDay = async (place, dayId) => {
-    if (!canEdit) throw new Error('Bạn chỉ có quyền xem chuyến đi này.');
+    if (!canEdit) throw new Error(t('trip.viewOnly'));
     if (place?.trustLevel === 'AI_REFERENCE') {
-      throw new Error('Địa điểm tham khảo chưa được xác nhận vị trí nên chưa thể thêm trực tiếp. Hãy tìm địa chỉ trong ô tìm kiếm của ngày.');
+      throw new Error(t('trip.unconfirmedPlace'));
     }
     const placeId = Number(place?.placeId ?? place?.id);
-    const placeName = place?.name || place?.placeName || 'Địa điểm';
+    const placeName = place?.name || place?.placeName || t('trip.place');
     if (!Number.isSafeInteger(placeId) || placeId <= 0) {
-      throw new Error('Địa điểm đề xuất chưa có Place ID hợp lệ nên chưa thể thêm vào lịch trình.');
+      throw new Error(t('trip.noPlaceId'));
     }
     const day = (trip?.tripDays || []).find(d => String(d.id) === String(dayId));
-    if (!day) throw new Error('Không tìm thấy ngày cần thêm trong chuyến đi.');
+    if (!day) throw new Error(t('trip.dayNotFound'));
     if ((day.destinations || []).some(d => getDestPlaceId(d) === placeId)) {
-      throw new Error(`${placeName} đã có trong Ngày ${day.dayNumber}.`);
+      throw new Error(t('trip.alreadyInDay', { name: placeName, day: day.dayNumber }));
     }
 
     const token = localStorage.getItem('token');
-    if (!token) throw new Error('Bạn cần đăng nhập để thêm địa điểm.');
+    if (!token) throw new Error(t('trip.loginToAdd'));
     if (!(await confirmIfFarFromTrip(trip, { ...place, name: placeName }))) return null;
     const res = await axios.post(`${API_BASE_URL}/api/trips/days/${day.id}/destinations`, {
       placeId,
       placeName,
       orderIndex: (day.destinations || []).length,
     }, { headers: { Authorization: `Bearer ${token}` } });
-    if (res.data?.id != null) itineraryUndo.push({ kind: 'add', label: `thêm "${placeName}"`, destId: res.data.id });
-    toast.success(`Đã thêm ${placeName} vào Ngày ${day.dayNumber}.`);
+    if (res.data?.id != null) itineraryUndo.push({ kind: 'add', label: t('trip.undo.add', { name: placeName }), destId: res.data.id });
+    toast.success(t('trip.added', { name: placeName, day: day.dayNumber }));
     await fetchTripDetails();
     return day;
   };
@@ -715,7 +717,7 @@ const TripDetail = () => {
     if (sameDay && insertAt === fromIndex) return; // thả lại đúng chỗ cũ
     const undoUid = itineraryUndo.push({
       kind: 'order',
-      label: sameDay ? `đổi thứ tự "${moving?.placeName || 'địa điểm'}"` : `chuyển "${moving?.placeName || 'địa điểm'}" sang Ngày ${toDay.dayNumber}`,
+      label: sameDay ? t('trip.undo.reorder', { name: moving?.placeName || t('trip.placeLower') }) : t('trip.undo.move', { name: moving?.placeName || t('trip.placeLower'), day: toDay.dayNumber }),
       days: orderSnapshot(trip),
     });
     targetList.splice(insertAt, 0, moving);
@@ -739,7 +741,7 @@ const TripDetail = () => {
       });
     } catch (err) {
       itineraryUndo.discard(undoUid);
-      toast.error(getApiError(err, 'Không lưu được thứ tự lịch trình. Dữ liệu sẽ được tải lại.'));
+      toast.error(getApiError(err, t('trip.orderSaveFailed')));
     } finally {
       setSavingOrder(false);
       fetchTripDetails(); // đồng bộ lại (rollback nếu lỗi)
@@ -834,7 +836,7 @@ const TripDetail = () => {
           detail: { tripId: trip?.id, placeId: place?.placeId ?? null, placeName: place?.name, dayNumber: day.dayNumber },
         }));
       } catch (err) {
-        toast.error(getApiError(err, err?.message || 'Không thể thêm địa điểm vào lịch trình.'));
+        toast.error(getApiError(err, err?.message || t('trip.addToItineraryFailed')));
       } finally {
         setDroppingDayId(null);
       }
@@ -845,9 +847,9 @@ const TripDetail = () => {
   const handleDeleteDestination = async (day, dest) => {
     if (!canEdit || deletingDestId != null) return;
     if (!(await confirmDialog({
-      title: `Xóa "${dest.placeName}"?`,
-      message: `Địa điểm sẽ bị xóa khỏi Ngày ${day.dayNumber}. Các khoản chi đã gắn với địa điểm này vẫn được giữ lại.`,
-      tone: 'danger', icon: 'trash', confirmText: 'Xóa',
+      title: t('trip.removePlaceTitle', { name: dest.placeName }),
+      message: t('trip.removePlaceMessage', { day: day.dayNumber }),
+      tone: 'danger', icon: 'trash', confirmText: t('trip.delete'),
     }))) return;
     setDeletingDestId(dest.id);
     try {
@@ -857,7 +859,7 @@ const TripDetail = () => {
       });
       itineraryUndo.push({
         kind: 'delete',
-        label: `xóa "${dest.placeName}"`,
+        label: t('trip.undo.remove', { name: dest.placeName }),
         dayId: day.id,
         orderIds: (day.destinations || []).map(x => x.id),
         dest: {
@@ -889,7 +891,7 @@ const TripDetail = () => {
       fetchTripDetails();
       fetchExpenses();
     } catch (e) {
-      toast.error(getApiError(e, 'Không xóa được địa điểm. Vui lòng thử lại'));
+      toast.error(getApiError(e, t('trip.removePlaceFailed')));
     } finally {
       setDeletingDestId(null);
     }
@@ -945,9 +947,9 @@ const TripDetail = () => {
       const pages = wikiData.query.pages;
       const pageId = Object.keys(pages)[0];
       if (pageId !== "-1" && pages[pageId].extract) setPlaceInfo({ extract: pages[pageId].extract, loading: false });
-      else setPlaceInfo({ extract: `Không tìm thấy thông tin trên Wikipedia.`, loading: false });
+      else setPlaceInfo({ extract: t('trip.noWiki'), loading: false });
     } catch {
-      if (requestId === activeDestinationRequestRef.current) setPlaceInfo({ extract: 'Không thể tải thông tin lúc này.', loading: false });
+      if (requestId === activeDestinationRequestRef.current) setPlaceInfo({ extract: t('trip.infoFailed'), loading: false });
     }
 
   };
@@ -960,7 +962,7 @@ const TripDetail = () => {
     if (field === 'time') {
       const before = (trip.tripDays || []).flatMap(d => d.destinations || []).find(d => d.id === destId);
       if (before && (before.timeRange || '') !== (value || '')) {
-        undoUid = itineraryUndo.push({ kind: 'time', label: `đổi giờ "${before.placeName}"`, destId, prev: before.timeRange || '', next: value || '' });
+        undoUid = itineraryUndo.push({ kind: 'time', label: t('trip.undo.time', { name: before.placeName }), destId, prev: before.timeRange || '', next: value || '' });
       }
     }
 
@@ -984,7 +986,7 @@ const TripDetail = () => {
     } catch (error) {
       console.error("Lỗi cập nhật địa điểm:", error);
       itineraryUndo.discard(undoUid);
-      toast.error(getApiError(error, 'Không lưu được thay đổi. Dữ liệu sẽ được tải lại.'));
+      toast.error(getApiError(error, t('trip.saveFailedReload')));
       fetchTripDetails(); // rollback về dữ liệu thật từ server
     }
   };
@@ -1000,7 +1002,7 @@ const TripDetail = () => {
       setExpenseData(res.data);
       setExpensesError('');
     } catch (e) {
-      setExpensesError(getApiError(e, 'Không tải được danh sách chi phí.'));
+      setExpensesError(getApiError(e, t('trip.expensesFailed')));
     }
   };
   // Tải lại khi đổi chuyến đi hoặc thành viên thay đổi (danh sách người trả / người chia tiền)
@@ -1053,13 +1055,13 @@ const TripDetail = () => {
 
   const submitExpense = async () => {
     const amount = Number(expenseForm.amount);
-    if (!expenseForm.amount || !Number.isFinite(amount) || amount <= 0) { setExpenseError('Vui lòng nhập số tiền lớn hơn 0.'); return; }
-    if (amount > MAX_MONEY) { setExpenseError('Số tiền quá lớn.'); return; }
-    if (!expenseForm.destinationId && !expenseForm.category) { setExpenseError('Hãy chọn mục chi phí (địa điểm hoặc danh mục).'); return; }
-    if (!expenseForm.payerId) { setExpenseError('Vui lòng chọn người trả tiền.'); return; }
-    if (expenseForm.splitMode === 'equal' && expenseForm.splitUserIds.length === 0) { setExpenseError('Hãy chọn ít nhất 1 người để chia tiền.'); return; }
+    if (!expenseForm.amount || !Number.isFinite(amount) || amount <= 0) { setExpenseError(t('trip.expense.needAmount')); return; }
+    if (amount > MAX_MONEY) { setExpenseError(t('trip.expense.tooLarge')); return; }
+    if (!expenseForm.destinationId && !expenseForm.category) { setExpenseError(t('trip.expense.needItem')); return; }
+    if (!expenseForm.payerId) { setExpenseError(t('trip.expense.needPayer')); return; }
+    if (expenseForm.splitMode === 'equal' && expenseForm.splitUserIds.length === 0) { setExpenseError(t('trip.expense.needSplit')); return; }
 
-    if (expenseForm.date && expenseForm.date > maxExpenseDate) { setExpenseError('Ngày chi không được sau ngày kết thúc chuyến đi.'); return; }
+    if (expenseForm.date && expenseForm.date > maxExpenseDate) { setExpenseError(t('trip.expense.afterEnd')); return; }
 
     const payload = {
       title: selectedExpenseDest ? selectedExpenseDest.placeName : (selectedExpenseCategory ? selectedExpenseCategory.label : null),
@@ -1089,7 +1091,7 @@ const TripDetail = () => {
       await fetchExpenses();
       setExpenseDialog(null);
     } catch (e) {
-      setExpenseError(getApiError(e, 'Không lưu được khoản chi. Vui lòng thử lại'));
+      setExpenseError(getApiError(e, t('trip.expense.saveFailed')));
     } finally {
       setIsSavingExpense(false);
     }
@@ -1097,9 +1099,9 @@ const TripDetail = () => {
 
   const deleteExpense = async (expense) => {
     if (!(await confirmDialog({
-      title: 'Xóa khoản chi?',
-      message: `Khoản chi "${expense.title}" sẽ bị xóa khỏi chuyến đi.`,
-      tone: 'danger', icon: 'trash', confirmText: 'Xóa',
+      title: t('trip.expense.deleteTitle'),
+      message: t('trip.expense.deleteMessage', { title: expense.title }),
+      tone: 'danger', icon: 'trash', confirmText: t('trip.delete'),
     }))) return;
     try {
       const token = localStorage.getItem('token');
@@ -1108,7 +1110,7 @@ const TripDetail = () => {
       });
       await fetchExpenses();
     } catch (e) {
-      toast.error(getApiError(e, 'Không xóa được khoản chi. Vui lòng thử lại'));
+      toast.error(getApiError(e, t('trip.expense.deleteFailed')));
     }
   };
 
@@ -1121,14 +1123,14 @@ const TripDetail = () => {
       });
       setBalanceDialog({ loading: false, data: res.data, error: '' });
     } catch (e) {
-      setBalanceDialog({ loading: false, data: null, error: getApiError(e, 'Không tính được cân đối nhóm.') });
+      setBalanceDialog({ loading: false, data: null, error: getApiError(e, t('trip.expense.balanceFailed')) });
     }
   };
 
   const saveBudget = async () => {
     const amount = budgetInput === '' ? 0 : Number(budgetInput);
-    if (!Number.isFinite(amount) || amount < 0) { toast.error('Ngân sách phải là số không âm.'); return; }
-    if (amount > MAX_MONEY) { toast.error('Ngân sách quá lớn.'); return; }
+    if (!Number.isFinite(amount) || amount < 0) { toast.error(t('trip.budgetNegative')); return; }
+    if (amount > MAX_MONEY) { toast.error(t('trip.budgetTooLarge')); return; }
     try {
       setIsSavingBudget(true);
       const token = localStorage.getItem('token');
@@ -1138,7 +1140,7 @@ const TripDetail = () => {
       setTrip(prev => ({ ...prev, totalBudget: amount }));
       setBudgetDialogOpen(false);
     } catch (e) {
-      toast.error(getApiError(e, 'Không lưu được ngân sách. Vui lòng thử lại'));
+      toast.error(getApiError(e, t('trip.budgetSaveFailed')));
     } finally {
       setIsSavingBudget(false);
     }
@@ -1161,7 +1163,7 @@ const TripDetail = () => {
 
   const submitVisitReview = async () => {
     if (!visitDialog) return;
-    if (visitRating < 1) { setVisitError('Hãy chọn số sao trước khi lưu đánh giá.'); return; }
+    if (visitRating < 1) { setVisitError(t('trip.pickStars')); return; }
     const placeName = visitDialog.dest.placeName;
     try {
       setIsSubmittingVisit(true);
@@ -1184,7 +1186,7 @@ const TripDetail = () => {
       setInfoTab('reviews');
       setIsPanelOpen(true);
     } catch (e) {
-      setVisitError(getApiError(e, 'Không gửi được đánh giá. Vui lòng thử lại'));
+      setVisitError(getApiError(e, t('trip.reviewSendFailed')));
     } finally {
       setIsSubmittingVisit(false);
     }
@@ -1207,8 +1209,8 @@ const TripDetail = () => {
 
   const saveTime = (dayId, destId) => {
     const { start, end } = timeDraft;
-    if (!start) { toast.error('Vui lòng chọn giờ bắt đầu'); return; }
-    if (end && end <= start) { toast.error('Giờ kết thúc phải sau giờ bắt đầu'); return; }
+    if (!start) { toast.error(t('trip.needStart')); return; }
+    if (end && end <= start) { toast.error(t('trip.endAfterStart')); return; }
     handleUpdateDestProperty(dayId, destId, 'time', end ? `${start} - ${end}` : start);
     setActiveTimePickerDestId(null);
   };
@@ -1216,18 +1218,18 @@ const TripDetail = () => {
   // Thành viên (không phải chủ) tự rời chuyến đi
   const handleLeaveTrip = async () => {
     const ok = await confirmDialog({
-      title: 'Rời chuyến đi?',
-      message: `Bạn sẽ không còn xem hay chỉnh sửa "${trip?.title || 'chuyến đi'}". Muốn quay lại cần chủ chuyến đi mời lại.`,
-      tone: 'danger', confirmText: 'Rời chuyến đi',
+      title: t('trip.leaveTitle'),
+      message: t('trip.leaveMessage', { title: trip?.title || t('trip.thisTrip') }),
+      tone: 'danger', confirmText: t('trip.leave'),
     });
     if (!ok) return;
     try {
       await axios.post(`${API_BASE_URL}/api/trips/${tripId}/leave`, null, { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } });
-      toast.success('Bạn đã rời chuyến đi.');
+      toast.success(t('trip.left'));
       setMembersDialogOpen(false);
       navigate('/');
     } catch (err) {
-      toast.error(getApiError(err, 'Không rời được chuyến đi. Vui lòng thử lại.'));
+      toast.error(getApiError(err, t('trip.leaveFailed')));
     }
   };
 
@@ -1235,7 +1237,7 @@ const TripDetail = () => {
   // ĐÁNH GIÁ ĐỊA ĐIỂM (danh sách + thống kê: hooks/usePlaceReviews)
   const submitReview = async () => {
     if (!newReviewText.trim() && newReviewFiles.length === 0) {
-      toast.error('Hãy viết nội dung hoặc đính kèm ảnh/video trước khi đăng.');
+      toast.error(t('trip.needContent'));
       return;
     }
     try {
@@ -1258,7 +1260,7 @@ const TripDetail = () => {
       setShowReviewForm(false); // chỉ đóng form khi gửi thành công, lỗi thì giữ nguyên nội dung đã nhập
       placeReviews.load(activeDestination.placeName);
     } catch (e) {
-      toast.error(getApiError(e, "Lỗi kết nối đến máy chủ. Vui lòng thử lại"));
+      toast.error(getApiError(e, t('trip.connectionError')));
     } finally {
       setIsSubmittingReview(false);
     }
@@ -1270,7 +1272,7 @@ const TripDetail = () => {
     setReportTarget({
       type: 'PLACE_REVIEW',
       id: review.id,
-      label: `đánh giá của ${review.authorName || 'người dùng'}${place ? ` về ${place}` : ''}`,
+      label: place ? t('trip.reviewOfAbout', { name: review.authorName || t('trip.user'), place }) : t('trip.reviewOf', { name: review.authorName || t('trip.user') }),
     });
   };
 
@@ -1407,7 +1409,7 @@ const TripDetail = () => {
   const directionStops = useMemo(() => {
     const dayNumberById = new Map((trip?.tripDays || []).map(d => [d.id, d.dayNumber]));
     return routeDays.flatMap(d => d.stops.map(s => ({
-      id: s.id, name: s.dest?.placeName || 'Địa điểm', lat: s.lat, lng: s.lng, number: s.number,
+      id: s.id, name: s.dest?.placeName || t('trip.place'), lat: s.lat, lng: s.lng, number: s.number,
       dayNumber: dayNumberById.get(d.id),
     })));
   }, [routeDays, trip]);
@@ -1574,16 +1576,16 @@ const TripDetail = () => {
     };
   }, [loading, hasTrip]);
 
-  if (loading) return <div className="h-screen flex items-center justify-center font-bold text-slate-500">Đang tải hành trình...</div>;
+  if (loading) return <div className="h-screen flex items-center justify-center font-bold text-slate-500">{t('trip.loading')}</div>;
   if (!trip) {
     return (
       <div className="flex min-h-[70vh] items-center justify-center px-4">
         <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-sm">
-          <p className="text-lg font-bold text-slate-800">Không mở được chuyến đi</p>
-          <p className="mt-2 text-sm text-slate-500">{error || 'Chuyến đi không tồn tại hoặc bạn không có quyền xem.'}</p>
+          <p className="text-lg font-bold text-slate-800">{t('trip.cannotOpen')}</p>
+          <p className="mt-2 text-sm text-slate-500">{error || t('trip.notFound')}</p>
           <div className="mt-6 flex justify-center gap-3">
-            <button type="button" onClick={() => { setLoading(true); fetchTripDetails(); }} className="tp-btn-primary rounded-full px-5 py-2 text-sm">Thử lại</button>
-            <button type="button" onClick={() => navigate('/')} className="rounded-full border border-slate-200 px-5 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">Về trang chủ</button>
+            <button type="button" onClick={() => { setLoading(true); fetchTripDetails(); }} className="tp-btn-primary rounded-full px-5 py-2 text-sm">{t('trip.retry')}</button>
+            <button type="button" onClick={() => navigate('/')} className="rounded-full border border-slate-200 px-5 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">{t('trip.goHome')}</button>
           </div>
         </div>
       </div>
@@ -1622,7 +1624,7 @@ const TripDetail = () => {
   };
   // Gọi sau khi server đã áp dụng nhưng trước khi tải lại: `trip` vẫn là thứ tự cũ.
   const handleOptimizeApplied = ({ filledTimes } = {}) => {
-    itineraryUndo.push({ kind: 'order', label: 'tối ưu lộ trình', days: orderSnapshot(trip), filledTimes: filledTimes || {} });
+    itineraryUndo.push({ kind: 'order', label: t('trip.undo.optimize'), days: orderSnapshot(trip), filledTimes: filledTimes || {} });
     fetchTripDetails();
   };
 
@@ -1643,14 +1645,14 @@ const TripDetail = () => {
     <div className="tp-site h-screen w-full flex !bg-slate-50 overflow-hidden max-lg:h-dvh max-lg:flex-col">
       {/* 0. THANH TRÊN (màn hẹp): mở ngăn kéo các phần của chuyến đi */}
       <div className="z-30 flex h-14 shrink-0 items-center gap-2 border-b border-slate-200 bg-white px-3 lg:hidden">
-        <button type="button" onClick={() => setNavOpen(true)} aria-label="Mở các phần của chuyến đi" aria-expanded={navOpen}
+        <button type="button" onClick={() => setNavOpen(true)} aria-label={t('trip.openSections')} aria-expanded={navOpen}
           className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-slate-700 hover:bg-slate-100">
           <Menu className="h-5 w-5" />
         </button>
         <p className="min-w-0 flex-1 truncate text-sm font-bold text-slate-900">{trip.title}</p>
       </div>
       {navOpen && (
-        <button type="button" aria-label="Đóng" onClick={() => setNavOpen(false)} className="fixed inset-0 z-50 bg-black/40 lg:hidden" />
+        <button type="button" aria-label={t('trip.close')} onClick={() => setNavOpen(false)} className="fixed inset-0 z-50 bg-black/40 lg:hidden" />
       )}
 
       {/* 1. THANH BÊN */}
@@ -1659,9 +1661,12 @@ const TripDetail = () => {
           <div className="border-b border-slate-100 px-4 pb-4 pt-4">
             <div className="mb-3 flex items-center justify-between">
               <Link to="/home" className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 transition-colors hover:text-slate-900">
-                <ArrowLeft className="h-3.5 w-3.5" /> Trang chủ
+                <ArrowLeft className="h-3.5 w-3.5" /> {t('trip.home')}
               </Link>
-              <SiteThemeToggle className="tp-icon-button !h-8 !w-8" />
+              <span className="flex items-center gap-1.5">
+                <LanguageToggle className="tp-icon-button !h-8 !w-8" />
+                <SiteThemeToggle className="tp-icon-button !h-8 !w-8" />
+              </span>
             </div>
             <h2 className="line-clamp-2 text-base font-extrabold leading-snug text-slate-900">{trip.title}</h2>
             <p className="mt-1 flex items-center gap-1 text-xs font-medium text-slate-500">
@@ -1669,16 +1674,16 @@ const TripDetail = () => {
             </p>
           </div>
 
-          <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-3" aria-label="Các phần của chuyến đi">
-            <SidebarNavButton icon={LayoutDashboard} label="Tổng quan" active={activeSection === 'overview'} onClick={() => handleScrollToSection('overview')} />
+          <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-3" aria-label={t('trip.sections')}>
+            <SidebarNavButton icon={LayoutDashboard} label={t('trip.overview')} active={activeSection === 'overview'} onClick={() => handleScrollToSection('overview')} />
 
             <div>
               <div className="relative">
-                <SidebarNavButton icon={CalendarDays} label="Lịch trình" active={activeSection === 'itinerary'} onClick={() => handleScrollToSection('itinerary')} />
+                <SidebarNavButton icon={CalendarDays} label={t('trip.itinerary')} active={activeSection === 'itinerary'} onClick={() => handleScrollToSection('itinerary')} />
                 <button
                   type="button"
                   onClick={() => setIsItineraryExpanded((v) => !v)}
-                  aria-label={isItineraryExpanded ? 'Thu gọn danh sách ngày' : 'Mở danh sách ngày'}
+                  aria-label={isItineraryExpanded ? t('trip.collapseDays') : t('trip.expandDays')}
                   aria-expanded={isItineraryExpanded}
                   className="absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
                 >
@@ -1687,7 +1692,7 @@ const TripDetail = () => {
               </div>
               {isItineraryExpanded && (
                 <ol className="ml-5 mt-1 space-y-0.5 border-l border-slate-200 pl-2.5">
-                  {(trip.tripDays || []).length === 0 && <li className="px-3 py-1.5 text-xs text-slate-400">Chưa có ngày nào</li>}
+                  {(trip.tripDays || []).length === 0 && <li className="px-3 py-1.5 text-xs text-slate-400">{t('trip.noDays')}</li>}
                   {(trip.tripDays || []).map((day) => {
                     const isCurrent = activeSection === 'itinerary' && focusedDayId === day.id;
                     const count = (day.destinations || []).length;
@@ -1705,7 +1710,7 @@ const TripDetail = () => {
                         >
                           <span className="flex min-w-0 items-center gap-2 truncate">
                             <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: DAY_COLORS[(trip.tripDays || []).indexOf(day) % DAY_COLORS.length] }} />
-                            Ngày {day.dayNumber}{droppingDayId === day.id ? ' · đang thêm…' : ''}
+                            {t('trip.dayN', { n: day.dayNumber })}{droppingDayId === day.id ? t('trip.adding') : ''}
                             {formatDayDate(day.dayDate) && <span className={`ml-1.5 text-[11px] font-medium ${isCurrent ? 'text-[#FF5645]/70' : 'text-slate-400'}`}>{formatDayDate(day.dayDate)}</span>}
                           </span>
                           {count > 0 && (
@@ -1719,18 +1724,18 @@ const TripDetail = () => {
               )}
             </div>
 
-            <SidebarNavButton icon={Wallet} label="Ngân sách" active={activeSection === 'budget'} onClick={() => handleScrollToSection('budget')} />
+            <SidebarNavButton icon={Wallet} label={t('trip.budget')} active={activeSection === 'budget'} onClick={() => handleScrollToSection('budget')} />
           </nav>
 
           {/* Tóm tắt nhanh */}
           <div className="border-t border-slate-100 p-3">
             <div className="rounded-2xl bg-slate-50 p-3">
-              <p className="text-xs font-semibold text-slate-500">Tóm tắt</p>
+              <p className="text-xs font-semibold text-slate-500">{t('trip.summary')}</p>
               <p className="mt-1.5 text-xs font-semibold text-slate-600">
-                {(trip.tripDays || []).length} ngày · {allDestinations.length} địa điểm
+                {t('trip.daysPlaces', { days: (trip.tripDays || []).length, places: allDestinations.length })}
               </p>
               <div className="mt-2 flex items-baseline justify-between gap-2">
-                <span className="text-xs font-medium text-slate-500">Đã chi</span>
+                <span className="text-xs font-medium text-slate-500">{t('trip.spent')}</span>
                 <span className="text-sm font-extrabold text-slate-900">{formatVND(expenseStats.spent)}</span>
               </div>
               {expenseStats.budget > 0 && (
@@ -1741,7 +1746,7 @@ const TripDetail = () => {
                       style={{ width: `${Math.min(100, expenseStats.percent)}%` }}
                     />
                   </div>
-                  <p className="mt-1 text-[11px] font-medium text-slate-400">trên ngân sách {formatVND(expenseStats.budget)}</p>
+                  <p className="mt-1 text-[11px] font-medium text-slate-400">{t('trip.ofBudget', { amount: formatVND(expenseStats.budget) })}</p>
                 </>
               )}
             </div>
@@ -1755,8 +1760,8 @@ const TripDetail = () => {
         {/* --- PHẦN 1: TỔNG QUAN --- */}
         {membersError && (
           <div role="alert" className="m-4 flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800">
-            {membersError} Một số nút chỉnh sửa có thể bị ẩn.
-            <button type="button" onClick={() => setMembersReload((n) => n + 1)} className="tp-btn-ghost px-4 py-1.5 text-sm">Thử lại</button>
+            {membersError} {t('trip.someHidden')}
+            <button type="button" onClick={() => setMembersReload((n) => n + 1)} className="tp-btn-ghost px-4 py-1.5 text-sm">{t('trip.retry')}</button>
           </div>
         )}
         <section id="section-overview" ref={(el) => { sectionRefs.current.overview = el; }} className="shrink-0 pb-12">
@@ -1770,7 +1775,7 @@ const TripDetail = () => {
                   onClick={() => setCoverPickerOpen(true)}
                   className="absolute right-4 top-4 flex items-center gap-1.5 rounded-full bg-white/90 px-3.5 py-2 text-sm font-bold text-slate-700 shadow-md backdrop-blur transition-colors hover:bg-white"
                 >
-                  <Camera className="w-4 h-4" /> Đổi ảnh bìa
+                  <Camera className="w-4 h-4" /> {t('trip.changeCover')}
                 </button>
               )}
             </div>
@@ -1785,16 +1790,16 @@ const TripDetail = () => {
                         onClick={() => setEditTripOpen(true)}
                         className="mt-1 inline-flex shrink-0 items-center gap-1.5 rounded-full border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-600 transition-colors hover:bg-slate-50"
                       >
-                        <Pencil className="h-3.5 w-3.5" /> Sửa
+                        <Pencil className="h-3.5 w-3.5" /> {t('trip.edit')}
                       </button>
                     )}
                   </div>
-                  <div className="flex items-center text-sm font-semibold text-slate-500 gap-2"><Calendar className="w-4 h-4 shrink-0 text-slate-400"/> {formatFullDate(trip.startDate)} — {trip.endDate ? formatFullDate(trip.endDate) : 'Chưa có ngày kết thúc'}</div>
+                  <div className="flex items-center text-sm font-semibold text-slate-500 gap-2"><Calendar className="w-4 h-4 shrink-0 text-slate-400"/> {formatFullDate(trip.startDate)} — {trip.endDate ? formatFullDate(trip.endDate) : t('trip.noEndDate')}</div>
                 </div>
                 {/* Thành viên: tối đa 3 avatar + "+N". Chủ chuyến đi / người chỉnh sửa bấm vào để xem thành viên và lịch sử thao tác */}
                 <div className="flex flex-wrap items-center gap-3">
                   {isViewer && (
-                    <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-500">Chỉ xem</span>
+                    <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-500">{t('trip.viewOnlyBadge')}</span>
                   )}
                   <TripMembersStack members={stackMembers} canOpen={Boolean(myRole)} onOpen={() => setMembersDialogOpen(true)} />
                   {myRole === 'OWNER' && (
@@ -1803,7 +1808,7 @@ const TripDetail = () => {
                       onClick={() => setShareModalView('share')}
                       className="tp-btn-primary px-4 py-2 text-sm"
                     >
-                      <Share2 className="w-4 h-4" /> Chia sẻ
+                      <Share2 className="w-4 h-4" /> {t('trip.share')}
                     </button>
                   )}
                   {/* Đăng lịch trình lên Cộng đồng: bài lưu bản chụp lịch trình + chi phí, ai xem được bài thì sao chép được */}
@@ -1813,7 +1818,7 @@ const TripDetail = () => {
                       onClick={() => navigate('/community', { state: { attachTripId: trip.id } })}
                       className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-4 py-2 text-sm font-bold text-slate-700 transition-colors hover:bg-slate-50"
                     >
-                      <Megaphone className="w-4 h-4" /> Đăng lên cộng đồng
+                      <Megaphone className="w-4 h-4" /> {t('trip.postToCommunity')}
                     </button>
                   )}
                 </div>
@@ -1839,16 +1844,16 @@ const TripDetail = () => {
             <div className="w-full p-6 sm:p-8 relative">
               <div className="max-w-3xl mx-auto w-full">
                 <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-                  <h2 className="text-3xl font-extrabold text-slate-900">Lịch trình</h2>
+                  <h2 className="text-3xl font-extrabold text-slate-900">{t('trip.itinerary')}</h2>
                   <div className="flex flex-wrap items-center gap-2">
                     {canOptimizeTrip && (
                       <button
                         type="button"
                         onClick={() => openOptimize([])}
-                        title="Xếp lại thứ tự và giờ ghé theo quãng đường, giờ mở cửa, khung giờ đẹp và nơi ở"
+                        title={t('trip.optimizeHint')}
                         className="inline-flex items-center gap-2 rounded-full border border-[#FF5645]/30 bg-white px-4 py-2 text-sm font-bold text-[#FF5645] shadow-sm transition hover:bg-red-50"
                       >
-                        <Wand2 className="h-4 w-4" /> Tối ưu cả chuyến
+                        <Wand2 className="h-4 w-4" /> {t('trip.optimizeAll')}
                       </button>
                     )}
                   </div>
@@ -1883,13 +1888,13 @@ const TripDetail = () => {
         <section id="section-budget" ref={(el) => { sectionRefs.current.budget = el; }} className="shrink-0 min-h-[80vh] border-t border-slate-200/70">
           <div className="p-6 sm:p-10 max-w-3xl mx-auto">
             <div className="flex items-center justify-between gap-4 mb-6">
-              <h2 className="text-4xl font-extrabold text-slate-900">Ngân sách</h2>
+              <h2 className="text-4xl font-extrabold text-slate-900">{t('trip.budget')}</h2>
               {canEdit && (
                 <button
                   onClick={() => openExpenseDialog()}
                   className="tp-btn-primary px-5 py-3 text-sm"
                 >
-                  <Plus className="w-4 h-4" /> Thêm chi phí
+                  <Plus className="w-4 h-4" /> {t('trip.addExpense')}
                 </button>
               )}
             </div>
@@ -1899,7 +1904,7 @@ const TripDetail = () => {
               <div className="flex items-end justify-between gap-4 mb-3">
                 <p className="text-4xl font-extrabold text-slate-900">{formatVND(expenseStats.spent)}</p>
                 <p className="text-xs font-semibold text-slate-500 mb-1.5 text-right">
-                  {expenseStats.budget > 0 ? `Ngân sách: ${formatVND(expenseStats.budget)}` : 'Chưa đặt ngân sách'}
+                  {expenseStats.budget > 0 ? t('trip.budgetIs', { amount: formatVND(expenseStats.budget) }) : t('trip.noBudget')}
                 </p>
               </div>
               <div className="h-2 rounded-full bg-slate-300/70 overflow-hidden mb-1.5">
@@ -1913,8 +1918,8 @@ const TripDetail = () => {
               {expenseStats.budget > 0 && (
                 <p className={`text-xs font-semibold ${expenseStats.remaining < 0 ? 'text-rose-600' : 'text-slate-500'}`}>
                   {expenseStats.remaining < 0
-                    ? `Vượt ngân sách ${formatVND(-expenseStats.remaining)}`
-                    : `Đã dùng ${expenseStats.percent}% · còn lại ${formatVND(expenseStats.remaining)}`}
+                    ? t('trip.overBudget', { amount: formatVND(-expenseStats.remaining) })
+                    : t('trip.usedPercent', { percent: expenseStats.percent, amount: formatVND(expenseStats.remaining) })}
                 </p>
               )}
               <div className="flex flex-wrap gap-3 mt-5">
@@ -1923,37 +1928,37 @@ const TripDetail = () => {
                     onClick={() => { setBudgetInput(expenseStats.budget > 0 ? String(expenseStats.budget) : ''); setBudgetDialogOpen(true); }}
                     className="flex items-center gap-2 px-4 py-2.5 bg-slate-200/70 hover:bg-slate-200 text-slate-800 font-bold text-sm rounded-full transition-colors"
                   >
-                    <Pencil className="w-4 h-4" /> {expenseStats.budget > 0 ? 'Sửa ngân sách' : 'Đặt ngân sách'}
+                    <Pencil className="w-4 h-4" /> {expenseStats.budget > 0 ? t('trip.editBudget') : t('trip.setBudget')}
                   </button>
                 )}
                 <button
                   onClick={openBalanceDialog}
                   className="flex items-center gap-2 px-4 py-2.5 bg-slate-200/70 hover:bg-slate-200 text-slate-800 font-bold text-sm rounded-full transition-colors"
                 >
-                  <Users className="w-4 h-4" /> Cân đối nhóm
+                  <Users className="w-4 h-4" /> {t('trip.balance')}
                 </button>
                 <button
                   onClick={() => setBreakdownOpen(true)}
                   className="flex items-center gap-2 px-4 py-2.5 bg-slate-200/70 hover:bg-slate-200 text-slate-800 font-bold text-sm rounded-full transition-colors"
                 >
-                  <Receipt className="w-4 h-4" /> Phân tích chi tiêu
+                  <Receipt className="w-4 h-4" /> {t('trip.analysis')}
                 </button>
               </div>
             </div>
 
             {/* Danh sách chi phí */}
             <div className="flex items-center justify-between gap-4 mb-2">
-              <h3 className="text-2xl font-extrabold text-slate-900">Chi phí</h3>
+              <h3 className="text-2xl font-extrabold text-slate-900">{t('trip.expenses')}</h3>
               <label className="text-sm text-slate-600">
-                <span className="font-bold">Sắp xếp:</span>{' '}
+                <span className="font-bold">{t('trip.sortBy')}</span>{' '}
                 <select
                   value={expenseSort}
                   onChange={(e) => setExpenseSort(e.target.value)}
                   className="bg-transparent outline-none font-semibold cursor-pointer"
                 >
-                  <option value="newest">Ngày (mới nhất)</option>
-                  <option value="oldest">Ngày (cũ nhất)</option>
-                  <option value="amount">Số tiền (cao nhất)</option>
+                  <option value="newest">{t('trip.sortNewest')}</option>
+                  <option value="oldest">{t('trip.sortOldest')}</option>
+                  <option value="amount">{t('trip.sortAmount')}</option>
                 </select>
               </label>
             </div>
@@ -1962,8 +1967,8 @@ const TripDetail = () => {
             {expensesError && sortedExpenses.length === 0 ? null : sortedExpenses.length === 0 ? (
               <div className="py-14 text-center text-slate-400">
                 <Receipt className="w-12 h-12 mx-auto mb-3 text-slate-300" />
-                <p className="font-semibold">Chưa có khoản chi nào</p>
-                <p className="text-sm">{canEdit ? 'Bấm "Thêm chi phí" để bắt đầu theo dõi chi tiêu của chuyến đi.' : 'Các khoản chi của chuyến đi sẽ hiện ở đây.'}</p>
+                <p className="font-semibold">{t('trip.noExpenses')}</p>
+                <p className="text-sm">{canEdit ? t('trip.noExpensesEdit') : t('trip.noExpensesView')}</p>
               </div>
             ) : (
               sortedExpenses.map((exp) => {
@@ -1980,15 +1985,15 @@ const TripDetail = () => {
                         {exp.description ? ` • ${exp.description}` : ''}
                       </p>
                       <p className="text-xs text-slate-400 truncate">
-                        Trả bởi {exp.payerId === expenseData.currentUserId ? 'bạn' : exp.payerName}
-                        {exp.splits.length > 1 ? ` • chia ${exp.splits.length} người` : ''}
+                        {t('trip.paidBy', { name: exp.payerId === expenseData.currentUserId ? t('trip.you') : exp.payerName })}
+                        {exp.splits.length > 1 ? t('trip.splitN', { n: exp.splits.length }) : ''}
                       </p>
                     </div>
                     <p className="font-bold text-slate-900 shrink-0">{formatVND(exp.amount)}</p>
                     {canManageExpense(exp) && (
                       <button
                         onClick={() => openEditExpense(exp)}
-                        aria-label="Sửa khoản chi"
+                        aria-label={t('trip.editExpense')}
                         className="shrink-0 h-8 w-8 rounded-full text-slate-300 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center transition-colors"
                       >
                         <Pencil className="w-4 h-4" />
@@ -1997,7 +2002,7 @@ const TripDetail = () => {
                     {canManageExpense(exp) && (
                       <button
                         onClick={() => deleteExpense(exp)}
-                        aria-label="Xóa khoản chi"
+                        aria-label={t('trip.deleteExpense')}
                         className="shrink-0 h-8 w-8 rounded-full text-slate-300 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center transition-colors"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -2021,8 +2026,8 @@ const TripDetail = () => {
           <div
             role="separator"
             aria-orientation="vertical"
-            aria-label="Kéo để thay đổi chiều rộng bản đồ"
-            title="Kéo để thay đổi chiều rộng bản đồ · Nhấp đúp để đặt lại"
+            aria-label={t('trip.resizeMap')}
+            title={t('trip.resizeMapHint')}
             onPointerDown={(event) => {
               event.preventDefault();
               mapResizeStartRef.current = { x: event.clientX, width: mapPanelWidth };
@@ -2102,7 +2107,7 @@ const TripDetail = () => {
           onClick={() => setMobileView((v) => (v === 'map' ? 'list' : 'map'))}
           className="fixed bottom-6 left-1/2 z-40 inline-flex h-11 -translate-x-1/2 items-center gap-2 rounded-full bg-slate-900 px-5 text-sm font-bold text-white shadow-lg lg:hidden"
         >
-          {mobileView === 'map' ? <><ListTree className="h-4 w-4" /> Lịch trình</> : <><MapIcon className="h-4 w-4" /> Bản đồ</>}
+          {mobileView === 'map' ? <><ListTree className="h-4 w-4" /> {t('trip.itinerary')}</> : <><MapIcon className="h-4 w-4" /> {t('trip.map')}</>}
         </button>
       )}
 
@@ -2153,13 +2158,13 @@ const TripDetail = () => {
           >
             <button
               onClick={closeVisitDialog}
-              aria-label="Đóng"
+              aria-label={t('trip.close')}
               className="absolute top-4 right-4 h-8 w-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center hover:bg-slate-200 transition-colors"
             >
               <X className="w-4 h-4" />
             </button>
 
-            <h3 className="text-xl font-extrabold text-slate-900 text-center mb-6 px-8">Trải nghiệm của bạn tại đây</h3>
+            <h3 className="text-xl font-extrabold text-slate-900 text-center mb-6 px-8">{t('trip.yourExperience')}</h3>
 
             {/* Thẻ địa điểm + chip ngày/giờ */}
             <div className="bg-slate-100 rounded-2xl p-4 mb-5">
@@ -2192,11 +2197,11 @@ const TripDetail = () => {
 
             {/* Nội dung đánh giá */}
             <label className="block border border-slate-300 rounded-xl px-3 pt-2 pb-1 focus-within:border-slate-500 transition-colors">
-              <span className="text-xs font-bold text-slate-900 block">Đánh giá của bạn</span>
+              <span className="text-xs font-bold text-slate-900 block">{t('trip.yourReview')}</span>
               <textarea
                 value={visitNote}
                 onChange={(e) => setVisitNote(e.target.value)}
-                placeholder="Chia sẻ cảm nhận về chuyến thăm (không bắt buộc)..."
+                placeholder={t('trip.reviewPlaceholder')}
                 className="w-full bg-transparent outline-none text-sm text-slate-700 resize-none h-20 placeholder:text-slate-400"
               />
             </label>
@@ -2208,9 +2213,9 @@ const TripDetail = () => {
               disabled={isSubmittingVisit}
               className="tp-btn-primary w-full mt-6 py-4 rounded-full disabled:opacity-50"
             >
-              {isSubmittingVisit ? uploadLabel : 'Lưu đánh giá'}
+              {isSubmittingVisit ? uploadLabel : t('trip.saveReview')}
             </button>
-            <p className="text-center text-xs text-slate-400 mt-3">Bạn có thể bỏ qua, địa điểm vẫn được đánh dấu là đã đi.</p>
+            <p className="text-center text-xs text-slate-400 mt-3">{t('trip.skipHint')}</p>
           </div>
         </div>
       )}
@@ -2256,34 +2261,34 @@ const TripDetail = () => {
       {/* Thanh hoàn tác nổi: luôn thấy trên màn hình khi có thao tác lịch trình để quay lại */}
       {canEdit && itineraryUndo.count > 0 && (
         <div className="fixed bottom-6 left-1/2 z-[4800] flex -translate-x-1/2 items-center gap-1 rounded-full bg-slate-900/95 p-1.5 pl-4 text-white shadow-2xl ring-1 ring-white/10 backdrop-blur">
-          <span className="hidden max-w-[260px] truncate text-xs font-semibold text-white/70 sm:inline" title={`Vừa ${itineraryUndo.last?.label}`}>
-            Vừa {itineraryUndo.last?.label}
+          <span className="hidden max-w-[260px] truncate text-xs font-semibold text-white/70 sm:inline" title={t('trip.undo.last', { label: itineraryUndo.last?.label })}>
+            {t('trip.undo.last', { label: itineraryUndo.last?.label })}
           </span>
           <button
             type="button"
             onClick={itineraryUndo.undo}
             disabled={itineraryUndo.busy}
-            title="Hoàn tác thao tác vừa làm (Ctrl+Z)"
+            title={t('trip.undo.undoHint')}
             className="ml-2 inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-xs font-bold text-slate-900 transition hover:bg-slate-100 disabled:opacity-60"
           >
-            <Undo2 className="h-3.5 w-3.5" /> {itineraryUndo.busy ? 'Đang hoàn tác…' : 'Hoàn tác'}
+            <Undo2 className="h-3.5 w-3.5" /> {itineraryUndo.busy ? t('trip.undo.undoing') : t('trip.undo.undo')}
             <kbd className="ml-0.5 hidden rounded bg-slate-100 px-1 text-[10px] font-semibold text-slate-500 sm:inline">Ctrl+Z</kbd>
           </button>
           <button
             type="button"
             onClick={async () => {
               const confirmed = await confirmDialog({
-                title: 'Đặt lại lịch trình?',
-                message: `Lịch trình sẽ quay về như trước ${itineraryUndo.count} thao tác gần đây.`,
-                tone: 'warning', icon: 'reset', confirmText: 'Đặt lại',
+                title: t('trip.undo.resetTitle'),
+                message: t('trip.undo.resetMessage', { n: itineraryUndo.count }),
+                tone: 'warning', icon: 'reset', confirmText: t('trip.undo.reset'),
               });
               if (confirmed) itineraryUndo.reset();
             }}
             disabled={itineraryUndo.busy}
-            title="Quay về lịch trình trước tất cả các thao tác trong phiên này"
+            title={t('trip.undo.resetHint')}
             className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold text-white/90 transition hover:bg-white/10 disabled:opacity-60"
           >
-            <RotateCcw className="h-3.5 w-3.5" /> Đặt lại ({itineraryUndo.count})
+            <RotateCcw className="h-3.5 w-3.5" /> {t('trip.undo.resetN', { n: itineraryUndo.count })}
           </button>
         </div>
       )}

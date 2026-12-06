@@ -8,6 +8,7 @@ import { confirmDialog } from '../utils/dialog';
 import { avatarUrl } from '../utils/cover';
 import LoadError from './LoadError';
 import { getApiError } from '../api/axiosClient';
+import { t, getLocale } from '../i18n';
 
 const API = `${API_BASE_URL}/api/posts`;
 const PAGE_SIZE = 10;    // số bình luận gốc mỗi lần tải
@@ -32,14 +33,14 @@ const timeAgo = (value) => {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '';
   const seconds = Math.max(0, Math.floor((Date.now() - date.getTime()) / 1000));
-  if (seconds < 60) return 'vừa xong';
+  if (seconds < 60) return t('shared.time.justNow');
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes} phút trước`;
+  if (minutes < 60) return t('shared.time.minutesAgo', { n: minutes });
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} giờ trước`;
+  if (hours < 24) return t('shared.time.hoursAgo', { n: hours });
   const days = Math.floor(hours / 24);
-  if (days < 7) return `${days} ngày trước`;
-  return date.toLocaleDateString('vi-VN');
+  if (days < 7) return t('shared.time.daysAgo', { n: days, count: days });
+  return date.toLocaleDateString(getLocale());
 };
 
 // ---------------------------------------------------------------------------
@@ -78,29 +79,29 @@ const CommentItem = ({ comment, isReply = false, canInteract, reportedIds, onRep
       <div className="ml-2 mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-medium text-slate-500">
         <span title={new Date(comment.createdAt).toLocaleString('vi-VN')}>
           {timeAgo(comment.createdAt)}
-          {comment.edited && ' · đã chỉnh sửa'}
+          {comment.edited && t('community.comments.edited')}
         </span>
         {canInteract && (
           <button type="button" onClick={() => onReply(comment)} className="hover:text-slate-800">
-            Trả lời
+            {t('community.comments.reply')}
           </button>
         )}
         {comment.isMyComment && (
           <button type="button" onClick={() => onEdit(comment)} className="hover:text-slate-800">
-            Sửa
+            {t('community.comments.edit')}
           </button>
         )}
         {comment.canDelete && (
           <button type="button" onClick={() => onDelete(comment)} className="hover:text-red-600">
-            Xóa
+            {t('community.comments.delete')}
           </button>
         )}
         {canInteract && !comment.isMyComment && (
           reportedIds.has(comment.id) ? (
-            <span className="text-slate-400">Đã báo cáo</span>
+            <span className="text-slate-400">{t('community.reported')}</span>
           ) : (
             <button type="button" onClick={() => onReport(comment)} className="hover:text-red-600">
-              Báo cáo
+              {t('community.report')}
             </button>
           )
         )}
@@ -182,7 +183,7 @@ export default function CommentSection({ postId, currentUser, onCountChange }) {
     try {
       applyComments(await loadComments({ before: nextBefore }), true);
     } catch (error) {
-      setActionError('Không tải được bình luận cũ hơn: ' + errorMessage(error));
+      setActionError(t('community.comments.olderFailed', { error: errorMessage(error) }));
     } finally {
       setLoadingOlder(false);
     }
@@ -191,7 +192,7 @@ export default function CommentSection({ postId, currentUser, onCountChange }) {
   const retry = () => {
     setLoading(true);
     setLoadError('');
-    loadComments().then((data) => applyComments(data)).catch((error) => setLoadError(getApiError(error, 'Không tải được bình luận.'))).finally(() => setLoading(false));
+    loadComments().then((data) => applyComments(data)).catch((error) => setLoadError(getApiError(error, t('community.comments.loadFailed')))).finally(() => setLoading(false));
   };
 
   useEffect(() => {
@@ -203,7 +204,7 @@ export default function CommentSection({ postId, currentUser, onCountChange }) {
         if (!cancelled) applyComments(data);
       })
       .catch((error) => {
-        if (!cancelled) setLoadError(getApiError(error, 'Không tải được bình luận.'));
+        if (!cancelled) setLoadError(getApiError(error, t('community.comments.loadFailed')));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -252,11 +253,11 @@ export default function CommentSection({ postId, currentUser, onCountChange }) {
   const handleDelete = async (comment) => {
     const hasReplies = comment.replies?.length > 0;
     const confirmed = await confirmDialog({
-      title: 'Xóa bình luận?',
+      title: t('community.comments.deleteTitle'),
       message: hasReplies
-        ? 'Các trả lời bên dưới cũng sẽ bị xóa theo.'
-        : 'Bạn có chắc muốn xóa bình luận này?',
-      tone: 'danger', icon: 'trash', confirmText: 'Xóa',
+        ? t('community.comments.deleteWithReplies')
+        : t('community.comments.deleteConfirmText'),
+      tone: 'danger', icon: 'trash', confirmText: t('community.comments.delete'),
     });
     if (!confirmed) return;
 
@@ -266,7 +267,7 @@ export default function CommentSection({ postId, currentUser, onCountChange }) {
       if (editingId === comment.id) resetForm();
       await refreshComments();
     } catch (error) {
-      setActionError('Không thể xóa bình luận: ' + errorMessage(error));
+      setActionError(t('community.comments.deleteFailed', { error: errorMessage(error) }));
     }
   };
 
@@ -288,7 +289,7 @@ export default function CommentSection({ postId, currentUser, onCountChange }) {
   };
 
   const startReport = (comment) => {
-    setReportTarget({ type: 'POST_COMMENT', id: comment.id, label: 'bình luận này' });
+    setReportTarget({ type: 'POST_COMMENT', id: comment.id, label: t('community.thisComment') });
   };
 
   const handleReported = (target) => {
@@ -299,7 +300,7 @@ export default function CommentSection({ postId, currentUser, onCountChange }) {
     <div className="mt-4 border-t border-slate-100 pt-4">
       <div ref={listRef} className="mb-4 max-h-80 overflow-y-auto pr-2">
         {loading ? (
-          <p className="text-center text-sm text-slate-400">Đang tải bình luận...</p>
+          <p className="text-center text-sm text-slate-400">{t('community.comments.loading')}</p>
         ) : loadError ? (
           <LoadError compact message={loadError} onRetry={retry} />
         ) : total > 0 ? (
@@ -307,7 +308,7 @@ export default function CommentSection({ postId, currentUser, onCountChange }) {
             {nextBefore != null && (
               <button type="button" onClick={loadOlder} disabled={loadingOlder}
                 className="block text-sm font-semibold text-slate-500 hover:text-slate-800 disabled:opacity-60">
-                {loadingOlder ? 'Đang tải...' : 'Xem bình luận cũ hơn'}
+                {loadingOlder ? t('community.comments.loadingShort') : t('community.comments.older')}
               </button>
             )}
             {comments.map((comment) => (
@@ -325,7 +326,7 @@ export default function CommentSection({ postId, currentUser, onCountChange }) {
           </>
         ) : (
           <p className="text-center text-sm italic text-slate-400">
-            Chưa có bình luận nào. Hãy là người đầu tiên!
+            {t('community.comments.none')}
           </p>
         )}
       </div>
@@ -343,10 +344,10 @@ export default function CommentSection({ postId, currentUser, onCountChange }) {
               <span className="flex items-center gap-1 text-slate-600">
                 {replyingTo ? (
                   <>
-                    <CornerDownRight size={14} /> Đang trả lời <b>{replyingTo.name}</b>
+                    <CornerDownRight size={14} /> {t('community.comments.replyingTo')} <b>{replyingTo.name}</b>
                   </>
                 ) : (
-                  'Đang chỉnh sửa bình luận...'
+                  t('community.comments.editing')
                 )}
               </span>
               <button
@@ -354,7 +355,7 @@ export default function CommentSection({ postId, currentUser, onCountChange }) {
                 onClick={resetForm}
                 className="font-semibold text-slate-500 hover:text-slate-800"
               >
-                Hủy
+                {t('community.cancel')}
               </button>
             </div>
           )}
@@ -365,7 +366,7 @@ export default function CommentSection({ postId, currentUser, onCountChange }) {
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
               maxLength={MAX_LENGTH}
-              placeholder={replyingTo ? 'Viết câu trả lời...' : 'Thêm bình luận...'}
+              placeholder={replyingTo ? t('community.comments.writeReply') : t('community.comments.add')}
               className={`flex-1 rounded-full bg-slate-100 px-5 py-2.5 text-sm outline-none transition-all focus:ring-2 focus:ring-sky-100 ${
                 replyingTo || editingId ? 'rounded-tl-none rounded-tr-none border border-t-0 border-slate-200' : ''
               }`}
@@ -373,7 +374,7 @@ export default function CommentSection({ postId, currentUser, onCountChange }) {
             <button
               type="submit"
               disabled={!inputValue.trim() || submitting}
-              aria-label={editingId ? 'Lưu chỉnh sửa' : 'Gửi bình luận'}
+              aria-label={editingId ? t('community.comments.saveEdit') : t('community.comments.send')}
               className="flex h-10 w-10 items-center justify-center rounded-full bg-sky-500 text-white transition-colors hover:bg-sky-600 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Send size={16} className="-ml-0.5 mt-0.5" />
@@ -382,8 +383,8 @@ export default function CommentSection({ postId, currentUser, onCountChange }) {
         </>
       ) : (
         <p className="rounded-xl bg-slate-50 px-4 py-3 text-center text-sm text-slate-500">
-          <Link to="/login" className="font-bold text-[#FF5645] hover:underline">Đăng nhập</Link>
-          {' '}để bình luận và trả lời.
+          <Link to="/login" className="font-bold text-[#FF5645] hover:underline">{t('community.comments.login')}</Link>
+          {' '}{t('community.comments.loginTo')}
         </p>
       )}
 

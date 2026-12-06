@@ -17,10 +17,13 @@ import { getSafeRedirect, verifyEmailPath, withRedirect } from '../utils/redirec
 import { API_BASE_URL } from '../config/api';
 import SiteThemeToggle from './site/SiteThemeToggle';
 import { passwordError } from '../utils/password';
+import LanguageToggle from './LanguageToggle';
+import { useI18n } from '../i18n';
 
 const Register = () => {
   const navigate = useNavigate();
   const location = useLocation();
+  const { t } = useI18n();
   // Giữ lại địa chỉ cần quay về (vd: trang lời mời) để đăng nhập xong vào đúng chỗ
   const redirect = getSafeRedirect(location.search);
 
@@ -53,12 +56,12 @@ const Register = () => {
       return;
     }
     if (formData.password !== formData.confirmPassword) {
-      setErrorMessage('Mật khẩu xác nhận không khớp');
+      setErrorMessage(t('auth.password.mismatch'));
       return;
     }
 
     if (formData.phoneNumber.length < 10) {
-      setErrorMessage('Số điện thoại không hợp lệ');
+      setErrorMessage(t('auth.register.badPhone'));
       return;
     }
 
@@ -77,7 +80,7 @@ const Register = () => {
       // Tài khoản demo (email @example.com...): backend không gửi mã, đăng nhập được ngay
       if (data?.verificationRequired === false) {
         navigate(withRedirect('/login', redirect), {
-          state: { email: data?.email || email, notice: data?.message || 'Tạo tài khoản thành công, bạn có thể đăng nhập ngay.' },
+          state: { email: data?.email || email, notice: data?.message || t('auth.register.createdNotice') },
         });
         return;
       }
@@ -90,10 +93,10 @@ const Register = () => {
       if (error.response) {
         const data = error.response.data;
         setErrorMessage(
-          (typeof data === 'string' ? data.replace(/^Lỗi:\s*/, '') : data?.message) || 'Đăng ký thất bại. Vui lòng thử lại',
+          (typeof data === 'string' ? data.replace(/^(?:Lỗi|Error):\s*/, '') : data?.message) || t('auth.register.failed'),
         );
       } else {
-        setErrorMessage('Không thể kết nối đến máy chủ.');
+        setErrorMessage(t('common.error.cannotConnect'));
       }
     } finally {
       setIsLoading(false);
@@ -102,7 +105,10 @@ const Register = () => {
 
   return (
     <div className="tp-site relative min-h-screen w-full overflow-hidden !bg-[#070b0a] text-slate-800 antialiased">
-      <SiteThemeToggle className="tp-icon-button absolute right-5 top-5 z-20" />
+      <div className="absolute right-5 top-5 z-20 flex items-center gap-2">
+        <LanguageToggle className="tp-icon-button" />
+        <SiteThemeToggle className="tp-icon-button" />
+      </div>
       {/* ================= NỀN: ẢNH DU LỊCH LÀM MỜ ================= */}
       <div
         className="absolute inset-0 scale-110 bg-cover bg-center blur-md"
@@ -129,7 +135,7 @@ const Register = () => {
             type="button"
             onClick={() => navigate('/')}
             className="absolute right-5 top-5 text-slate-400 transition-colors hover:text-slate-600"
-            title="Đóng"
+            title={t('common.action.close')}
           >
             <X className="h-5 w-5" />
           </button>
@@ -137,11 +143,10 @@ const Register = () => {
           {/* Tiêu đề */}
           <div className="mb-7 text-center">
             <h2 className="text-2xl font-bold tracking-tight text-slate-900">
-              Tạo tài khoản
+              {t('auth.register.title')}
             </h2>
             <p className="mt-1.5 text-sm text-slate-500">
-              Gia nhập cộng đồng du lịch tự túc và bắt đầu thiết kế chuyến đi
-              của riêng bạn.
+              {t('auth.register.subtitle')}
             </p>
           </div>
 
@@ -157,7 +162,7 @@ const Register = () => {
             {/* Họ và tên */}
             <div>
               <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                Họ và tên
+                {t('auth.register.fullName')}
               </label>
               <div className="relative">
                 <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
@@ -169,7 +174,7 @@ const Register = () => {
                   required
                   value={formData.fullName}
                   onChange={handleChange}
-                  placeholder="VD: Nguyễn Văn A"
+                  placeholder={t('auth.register.fullNamePlaceholder')}
                   className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm text-slate-800 placeholder-slate-400 transition-all focus:border-[#FF5645] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#FF5645]/25"
                 />
               </div>
@@ -178,7 +183,7 @@ const Register = () => {
             {/* Số điện thoại */}
             <div>
               <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                Số điện thoại
+                {t('auth.register.phone')}
               </label>
               <div className="relative">
                 <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
@@ -190,7 +195,7 @@ const Register = () => {
                   required
                   value={formData.phoneNumber}
                   onChange={handleChange}
-                  placeholder="VD: 0987654321"
+                  placeholder={t('auth.register.phonePlaceholder')}
                   className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm text-slate-800 placeholder-slate-400 transition-all focus:border-[#FF5645] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#FF5645]/25"
                 />
               </div>
@@ -221,7 +226,7 @@ const Register = () => {
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                  Mật khẩu
+                  {t('auth.register.password')}
                 </label>
                 <div className="relative">
                   <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
@@ -233,14 +238,14 @@ const Register = () => {
                     required
                     value={formData.password}
                     onChange={handleChange}
-                    placeholder="Ít nhất 8 ký tự"
+                    placeholder={t('auth.password.placeholder')}
                     className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm text-slate-800 placeholder-slate-400 transition-all focus:border-[#FF5645] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#FF5645]/25"
                   />
                 </div>
               </div>
               <div>
                 <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                  Xác nhận MK
+                  {t('auth.register.confirm')}
                 </label>
                 <div className="relative">
                   <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
@@ -259,6 +264,7 @@ const Register = () => {
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
                     className="absolute inset-y-0 right-0 flex items-center pr-3.5 text-slate-400 transition-colors hover:text-slate-600"
+                    title={showPassword ? t('auth.password.hide') : t('auth.password.show')}
                   >
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
@@ -277,11 +283,11 @@ const Register = () => {
                     <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                     <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
                   </svg>
-                  <span>Đang xử lý...</span>
+                  <span>{t('auth.register.processing')}</span>
                 </>
               ) : (
                 <>
-                  <span>Đăng ký ngay</span>
+                  <span>{t('auth.register.submit')}</span>
                   <ArrowRight className="h-4 w-4" />
                 </>
               )}
@@ -291,12 +297,12 @@ const Register = () => {
           {/* Điều hướng đến Đăng nhập */}
           <div className="mt-7 border-t border-slate-100 pt-5 text-center">
             <p className="text-xs text-slate-500 sm:text-sm">
-              Đã có tài khoản?{' '}
+              {t('auth.register.haveAccount')}{' '}
               <Link
                 to={withRedirect('/login', redirect)}
                 className="font-semibold text-[#E04B3B] transition-colors hover:text-[#c43d2f] hover:underline"
               >
-                Đăng nhập
+                {t('auth.register.login')}
               </Link>
             </p>
           </div>

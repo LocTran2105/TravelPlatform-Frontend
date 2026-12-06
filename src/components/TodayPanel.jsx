@@ -7,6 +7,7 @@ import axiosClient, { getApiError } from '../api/axiosClient';
 import { buildGoogleMapsUrl } from '../utils/directions';
 import { toast } from '../utils/toast';
 import WeatherCard, { WeatherGlyph } from './WeatherCard';
+import { t, getLocale, formatNumber } from '../i18n';
 
 /**
  * Chế độ "Đang đi" (Today view) trong trang chuyến đi.
@@ -23,13 +24,13 @@ const TRAVEL_MODE = { MOTORBIKE: 'two-wheeler', CAR: 'driving', WALK: 'walking' 
 const readFlag = (key) => { try { return localStorage.getItem(key) === '1'; } catch { return false; } };
 const writeFlag = (key, on) => { try { localStorage.setItem(key, on ? '1' : '0'); } catch { /* bỏ qua */ } };
 
-const formatDate = (iso) => (iso ? new Date(`${iso}T00:00:00`).toLocaleDateString('vi-VN', { weekday: 'short', day: '2-digit', month: '2-digit' }) : '');
+const formatDate = (iso) => (iso ? new Date(`${iso}T00:00:00`).toLocaleDateString(getLocale(), { weekday: 'short', day: '2-digit', month: '2-digit' }) : '');
 // Trễ: so giờ đến dự kiến với giờ đã đặt. Đến sớm quá 1 tiếng thì không nhắc (chỉ là chờ tới giờ).
 const lateText = (minutes) => {
   if (minutes == null || minutes < -60) return null;
-  if (minutes >= 5) return { text: `trễ ${minutes} phút`, tone: minutes >= 15 ? 'bg-red-50 text-red-700' : 'bg-amber-50 text-amber-700' };
-  if (minutes <= -5) return { text: `sớm ${-minutes} phút`, tone: 'bg-emerald-50 text-emerald-700' };
-  return { text: 'đúng giờ', tone: 'bg-emerald-50 text-emerald-700' };
+  if (minutes >= 5) return { text: t('tripExtras.today.late', { n: minutes }), tone: minutes >= 15 ? 'bg-red-50 text-red-700' : 'bg-amber-50 text-amber-700' };
+  if (minutes <= -5) return { text: t('tripExtras.today.early', { n: -minutes }), tone: 'bg-emerald-50 text-emerald-700' };
+  return { text: t('tripExtras.today.onTime'), tone: 'bg-emerald-50 text-emerald-700' };
 };
 const pad2 = (n) => String(n).padStart(2, '0');
 /**
@@ -92,7 +93,7 @@ export default function TodayPanel({ tripId, trip, canEdit, transport, onArrived
     let cancelled = false;
     axiosClient.post(`/api/trips/${tripId}/itinerary/today`, body)
       .then((res) => { if (!cancelled) setResult({ key: requestKey, data: res.data, error: '' }); })
-      .catch((err) => { if (!cancelled) setResult((prev) => ({ key: requestKey, data: prev.data, error: getApiError(err, 'Không tải được chế độ Đang đi.') })); });
+      .catch((err) => { if (!cancelled) setResult((prev) => ({ key: requestKey, data: prev.data, error: getApiError(err, t('tripExtras.today.loadFailed')) })); });
     return () => { cancelled = true; };
   }, [requestKey]); // eslint-disable-line react-hooks/exhaustive-deps -- requestKey đã gồm tripId + body + tick
 
@@ -114,11 +115,11 @@ export default function TodayPanel({ tripId, trip, canEdit, transport, onArrived
   }, [preview?.time]);
 
   const locate = () => {
-    if (!navigator.geolocation) { toast.error('Trình duyệt không hỗ trợ định vị.'); return; }
+    if (!navigator.geolocation) { toast.error(t('tripExtras.today.noGeo')); return; }
     setLocating(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => { setCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude }); setLocating(false); },
-      () => { setLocating(false); setUseLocation(false); writeFlag(LOCATION_KEY, false); toast.info('Không lấy được vị trí. Đang tính từ điểm vừa đến / nơi ở.'); },
+      () => { setLocating(false); setUseLocation(false); writeFlag(LOCATION_KEY, false); toast.info(t('tripExtras.today.noPosition')); },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
     );
   };
@@ -145,16 +146,16 @@ export default function TodayPanel({ tripId, trip, canEdit, transport, onArrived
         signature: data.signature,
         days: [{ dayId: data.dayId, destinationIds: data.replan.proposedOrder, times }],
       });
-      toast.success('Đã sắp xếp lại các điểm còn lại. Nhấn "Hoàn tác" nếu muốn quay lại.');
+      toast.success(t('tripExtras.today.reordered'));
       setShowReplan(false);
       onApplied?.({ filledTimes: times });
     } catch (err) {
       if (err?.response?.status === 409) {
-        toast.info('Lịch trình vừa được thay đổi nên đề xuất cũ không còn đúng. Đã tính lại, hãy xem rồi áp dụng.');
+        toast.info(t('tripExtras.today.stale'));
         onApplied?.({ filledTimes: {} });
         setTick((n) => n + 1);
       } else {
-        toast.error(getApiError(err, 'Không áp dụng được thứ tự mới.'));
+        toast.error(getApiError(err, t('tripExtras.today.applyFailed')));
       }
     } finally {
       setApplying(false);
@@ -172,7 +173,7 @@ export default function TodayPanel({ tripId, trip, canEdit, transport, onArrived
     return loading && !result.error ? null : result.error ? (
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600">
         {result.error}
-        <button type="button" onClick={() => setTick((n) => n + 1)} className="tp-btn-ghost px-3 py-1.5 text-xs">Thử lại</button>
+        <button type="button" onClick={() => setTick((n) => n + 1)} className="tp-btn-ghost px-3 py-1.5 text-xs">{t('tripExtras.today.retry')}</button>
       </div>
     ) : null;
   }
@@ -186,12 +187,12 @@ export default function TodayPanel({ tripId, trip, canEdit, transport, onArrived
     return (
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm">
         <p className="flex items-center gap-2 text-sm font-semibold text-slate-600">
-          <CalendarClock className="h-4 w-4 text-[#FF5645]" /> {data.message || 'Chế độ Đang đi sẽ tự bật vào ngày đi.'}
+          <CalendarClock className="h-4 w-4 text-[#FF5645]" /> {data.message || t('tripExtras.today.autoOn')}
         </p>
         {data.days?.length > 0 && (
           <button type="button" onClick={startPreview}
             className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 hover:border-slate-400">
-            <Sparkles className="h-3.5 w-3.5" /> Xem thử chế độ Đang đi
+            <Sparkles className="h-3.5 w-3.5" /> {t('tripExtras.today.tryIt')}
           </button>
         )}
       </div>
@@ -212,11 +213,11 @@ export default function TodayPanel({ tripId, trip, canEdit, transport, onArrived
   }) : null;
 
   return (
-    <section className="mb-6 overflow-hidden rounded-3xl border border-[#FF5645]/25 bg-white shadow-sm" aria-label="Chế độ Đang đi">
+    <section className="mb-6 overflow-hidden rounded-3xl border border-[#FF5645]/25 bg-white shadow-sm" aria-label={t('tripExtras.today.mode')}>
       {/* Đầu thẻ */}
       <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 bg-orange-50 px-5 py-4">
         {preview ? (
-          <span className="rounded-full bg-slate-900 px-2 py-0.5 text-[11px] font-bold text-white">Xem thử</span>
+          <span className="rounded-full bg-slate-900 px-2 py-0.5 text-[11px] font-bold text-white">{t('tripExtras.today.preview')}</span>
         ) : (
           <span className="relative flex h-2.5 w-2.5">
             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#FF5645] opacity-60" />
@@ -225,10 +226,10 @@ export default function TodayPanel({ tripId, trip, canEdit, transport, onArrived
         )}
         <div className="min-w-0">
           <p className="text-sm font-extrabold text-slate-900">
-            {preview ? 'Chế độ Đang đi' : 'Đang đi'} · Ngày {data.dayNumber}{data.date ? ` · ${formatDate(data.date)}` : ''}
+            {preview ? t('tripExtras.today.mode') : t('tripExtras.today.onTheGo')} · {t('tripExtras.today.dayN', { n: data.dayNumber })}{data.date ? ` · ${formatDate(data.date)}` : ''}
           </p>
           <p className="text-xs font-semibold text-slate-500">
-            <Clock className="mr-1 inline h-3 w-3" />{data.now}{data.simulated && ' (xem thử)'} · Đã đến {data.visitedCount}/{data.totalCount}
+            <Clock className="mr-1 inline h-3 w-3" />{data.now}{data.simulated && t('tripExtras.today.previewSuffix')} · {t('tripExtras.today.visited', { done: data.visitedCount, total: data.totalCount })}
           </p>
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-1.5">
@@ -238,31 +239,31 @@ export default function TodayPanel({ tripId, trip, canEdit, transport, onArrived
                 const dayId = Number(e.target.value);
                 setPreview({ dayId, time: defaultPreviewTime(trip, dayId) });
               }}
-                className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-700" aria-label="Chọn ngày xem thử">
-                {(data.days || []).map((d) => <option key={d.dayId} value={d.dayId}>Ngày {d.dayNumber}</option>)}
+                className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-700" aria-label={t('tripExtras.today.pickDay')}>
+                {(data.days || []).map((d) => <option key={d.dayId} value={d.dayId}>{t('tripExtras.today.dayN', { n: d.dayNumber })}</option>)}
               </select>
               <input type="time" value={preview.time || ''} onChange={(e) => setPreview((p) => ({ ...p, time: e.target.value }))}
-                className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-700" aria-label="Giả lập giờ hiện tại" />
+                className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-700" aria-label={t('tripExtras.today.simulateTime')} />
             </>
           )}
           {/* Xem thử: tính từ nơi ở / điểm vừa đến như lúc đang đi thật, không dùng vị trí hiện tại của máy */}
           {!preview && (
             <button type="button" onClick={toggleLocation} aria-pressed={useLocation}
-              title={useLocation ? 'Đang tính từ vị trí của bạn (bấm để tắt)' : 'Tính giờ đến từ vị trí hiện tại của bạn'}
+              title={useLocation ? t('tripExtras.today.locationOn') : t('tripExtras.today.locationOff')}
               className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold transition ${useLocation ? 'bg-sky-600 text-white' : 'border border-slate-200 text-slate-600 hover:border-slate-400'}`}>
-              {locating ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Crosshair className="h-3.5 w-3.5" />} Vị trí
+              {locating ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Crosshair className="h-3.5 w-3.5" />} {t('tripExtras.today.location')}
             </button>
           )}
-          <button type="button" onClick={() => setTick((n) => n + 1)} title="Tính lại" className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100">
+          <button type="button" onClick={() => setTick((n) => n + 1)} title={t('tripExtras.today.recalc')} className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100">
             <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
           </button>
-          <button type="button" onClick={() => setCollapsed((c) => !c)} title={collapsed ? 'Mở rộng' : 'Thu gọn'} className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100">
+          <button type="button" onClick={() => setCollapsed((c) => !c)} title={collapsed ? t('tripExtras.today.expand') : t('tripExtras.today.collapse')} className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100">
             {collapsed ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
           </button>
           {preview && (
             <button type="button" onClick={() => setPreview(null)}
               className="inline-flex items-center gap-1 rounded-full bg-slate-900 px-3 py-1 text-xs font-bold text-white hover:bg-slate-700">
-              <X className="h-3.5 w-3.5" /> Thoát xem thử
+              <X className="h-3.5 w-3.5" /> {t('tripExtras.today.exitPreview')}
             </button>
           )}
         </div>
@@ -276,13 +277,13 @@ export default function TodayPanel({ tripId, trip, canEdit, transport, onArrived
           {result.error && <p className="rounded-xl bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">{result.error}</p>}
 
           {data.status !== 'DONE' && !next ? (
-            <p className="rounded-2xl bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-600">{data.message || 'Chưa có điểm nào để đi.'}</p>
+            <p className="rounded-2xl bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-600">{data.message || t('tripExtras.today.nothingToDo')}</p>
           ) : data.status === 'DONE' || !next ? (
             <div className="flex items-center gap-3 rounded-2xl bg-emerald-50 px-4 py-4 text-emerald-800">
               <PartyPopper className="h-6 w-6 shrink-0" />
               <div>
-                <p className="font-bold">{data.message || 'Bạn đã đến hết các điểm hôm nay.'}</p>
-                {data.end && <p className="text-sm">Kết thúc ngày ở {data.end.name}</p>}
+                <p className="font-bold">{data.message || t('tripExtras.today.allDone')}</p>
+                {data.end && <p className="text-sm">{t('tripExtras.today.endAt', { name: data.end.name })}</p>}
               </div>
             </div>
           ) : (
@@ -298,38 +299,38 @@ export default function TodayPanel({ tripId, trip, canEdit, transport, onArrived
                   <p className="flex items-center gap-2 text-sm font-bold text-amber-800">
                     <AlertTriangle className="h-4 w-4" />
                     {data.nextLateMinutes >= 15
-                      ? `Bạn đang trễ khoảng ${data.nextLateMinutes} phút so với kế hoạch.`
-                      : (data.warnings?.[0] || 'Lịch còn lại đang khá dày so với thời gian.')}
+                      ? t('tripExtras.today.runningLate', { n: data.nextLateMinutes })
+                      : (data.warnings?.[0] || t('tripExtras.today.tight'))}
                   </p>
                   {data.replan ? (
                     <button type="button" onClick={() => setShowReplan((s) => !s)}
                       className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-amber-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-amber-700">
-                      <Route className="h-3.5 w-3.5" /> {showReplan ? 'Ẩn đề xuất' : 'Xem cách sắp xếp lại phần còn lại'}
+                      <Route className="h-3.5 w-3.5" /> {showReplan ? t('tripExtras.today.hideReplan') : t('tripExtras.today.showReplan')}
                     </button>
                   ) : (
-                    <p className="mt-1 text-xs text-amber-700">Thứ tự hiện tại đã hợp lý nhất; cân nhắc bỏ bớt hoặc chuyển một điểm sang ngày khác.</p>
+                    <p className="mt-1 text-xs text-amber-700">{t('tripExtras.today.alreadyBest')}</p>
                   )}
                 </div>
               )}
 
               {/* Điểm kế tiếp */}
               <div className="rounded-2xl border border-slate-200 p-4">
-                <p className="text-[11px] font-medium text-[#FF5645]">Điểm kế tiếp</p>
+                <p className="text-[11px] font-medium text-[#FF5645]">{t('tripExtras.today.next')}</p>
                 <div className="mt-1 flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
                     <h3 className="text-xl font-extrabold text-slate-900">{next.name}</h3>
                     <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-600">
-                      <span className="font-bold text-slate-900">Đến khoảng {next.arrive}</span>
+                      <span className="font-bold text-slate-900">{t('tripExtras.today.arriveAround', { time: next.arrive })}</span>
                       {next.travelMinutesFromPrev > 0 && (
-                        <span>· {next.travelMinutesFromPrev} phút · {String(next.distanceKmFromPrev).replace('.', ',')} km{data.origin ? ` từ ${data.origin.kind === 'CURRENT' ? 'vị trí của bạn' : data.origin.name}` : ''}</span>
+                        <span>{t('tripExtras.today.travel', { min: next.travelMinutesFromPrev, km: formatNumber(next.distanceKmFromPrev, { maximumFractionDigits: 1 }) })}{data.origin ? (data.origin.kind === 'CURRENT' ? t('tripExtras.today.fromYou') : t('tripExtras.today.fromPlace', { name: data.origin.name })) : ''}</span>
                       )}
                     </p>
                     <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
-                      {next.currentTime && <span className="rounded-full bg-slate-100 px-2 py-0.5 font-semibold text-slate-600">Lịch: {next.currentTime}</span>}
+                      {next.currentTime && <span className="rounded-full bg-slate-100 px-2 py-0.5 font-semibold text-slate-600">{t('tripExtras.today.scheduled', { time: next.currentTime })}</span>}
                       {nextLate && <span className={`rounded-full px-2 py-0.5 font-bold ${nextLate.tone}`}>{nextLate.text}</span>}
                       {next.purposeLabel && <span className="rounded-full bg-sky-50 px-2 py-0.5 font-semibold text-sky-700">{next.purposeLabel}</span>}
-                      {next.hours && <span className="rounded-full bg-slate-100 px-2 py-0.5 font-semibold text-slate-600">{next.hoursEstimated ? 'Giờ ước tính ' : 'Mở cửa '}{next.hours}</span>}
-                      {next.start !== next.arrive && <span className="rounded-full bg-slate-100 px-2 py-0.5 font-semibold text-slate-600">Bắt đầu {next.start}</span>}
+                      {next.hours && <span className="rounded-full bg-slate-100 px-2 py-0.5 font-semibold text-slate-600">{next.hoursEstimated ? t('tripExtras.today.estimatedHours') : t('tripExtras.today.openHours')}{next.hours}</span>}
+                      {next.start !== next.arrive && <span className="rounded-full bg-slate-100 px-2 py-0.5 font-semibold text-slate-600">{t('tripExtras.today.startAt', { time: next.start })}</span>}
                     </div>
                     {(next.warnings || []).map((w) => <p key={w} className="mt-1.5 text-xs font-semibold text-amber-700">{w}</p>)}
                     <WeatherCard weather={weather[String(next.destinationId)]} />
@@ -338,13 +339,13 @@ export default function TodayPanel({ tripId, trip, canEdit, transport, onArrived
                     {directionsUrl && (
                       <a href={directionsUrl} target="_blank" rel="noopener noreferrer"
                         className="inline-flex items-center justify-center gap-1.5 rounded-full bg-slate-900 px-4 py-2 text-sm font-bold text-white hover:bg-slate-700">
-                        <Navigation className="h-4 w-4" /> Chỉ đường
+                        <Navigation className="h-4 w-4" /> {t('tripExtras.today.directions')}
                       </a>
                     )}
                     {canEdit && nextDay && nextDest && (
                       <button type="button" onClick={() => onArrived?.(nextDay, nextDest)}
                         className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#FF5645] px-4 py-2 text-sm font-bold text-white hover:bg-[#e94a3a]">
-                        <CheckCircle2 className="h-4 w-4" /> Đã đến
+                        <CheckCircle2 className="h-4 w-4" /> {t('tripExtras.today.arrived')}
                       </button>
                     )}
                   </div>
@@ -356,8 +357,8 @@ export default function TodayPanel({ tripId, trip, canEdit, transport, onArrived
                 <div className="rounded-2xl border border-sky-200 bg-sky-50/60 p-4">
                   <p className="text-sm font-bold text-sky-900">{data.replan.summary}</p>
                   <p className="mt-0.5 text-xs text-sky-800">
-                    Xong ngày khoảng <strong>{data.replan.finishAfter}</strong> thay vì {data.replan.finishBefore}
-                    {data.replan.savedMinutes > 0 ? ` (sớm hơn ${data.replan.savedMinutes} phút)` : ''}.
+                    {t('tripExtras.today.finishAround')} <strong>{data.replan.finishAfter}</strong> {t('tripExtras.today.insteadOf', { time: data.replan.finishBefore })}
+                    {data.replan.savedMinutes > 0 ? t('tripExtras.today.earlierBy', { n: data.replan.savedMinutes }) : ''}.
                   </p>
                   <ol className="mt-3 space-y-1.5">
                     {data.replan.stops.map((s, i) => (
@@ -365,17 +366,17 @@ export default function TodayPanel({ tripId, trip, canEdit, transport, onArrived
                         <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-sky-600 text-[11px] font-bold text-white">{i + 1}</span>
                         <span className="w-12 shrink-0 font-semibold tabular-nums text-slate-700">{s.arrive}</span>
                         <span className="min-w-0 flex-1 truncate font-semibold text-slate-900">{s.name}</span>
-                        {s.fixedTime && <span className="text-[11px] font-semibold text-slate-500">giữ giờ hẹn</span>}
+                        {s.fixedTime && <span className="text-[11px] font-semibold text-slate-500">{t('tripExtras.today.keepTime')}</span>}
                       </li>
                     ))}
                   </ol>
                   {canEdit ? (
                     <button type="button" onClick={applyReplan} disabled={applying}
                       className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-sky-600 px-4 py-2 text-xs font-bold text-white hover:bg-sky-700 disabled:opacity-60">
-                      {applying ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />} Áp dụng thứ tự mới
+                      {applying ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />} {t('tripExtras.today.applyOrder')}
                     </button>
                   ) : (
-                    <p className="mt-2 text-xs text-slate-500">Chỉ chủ chuyến đi / người chỉnh sửa mới áp dụng được.</p>
+                    <p className="mt-2 text-xs text-slate-500">{t('tripExtras.today.ownerOnly')}</p>
                   )}
                 </div>
               )}
@@ -383,7 +384,7 @@ export default function TodayPanel({ tripId, trip, canEdit, transport, onArrived
               {/* Các điểm sau đó */}
               {rest.length > 0 && (
                 <div>
-                  <p className="mb-2 text-xs font-bold text-slate-500">Tiếp theo</p>
+                  <p className="mb-2 text-xs font-bold text-slate-500">{t('tripExtras.today.upNext')}</p>
                   <ol className="space-y-1.5">
                     {shownRest.map((s) => (
                       <li key={s.destinationId} className="flex items-center gap-2 text-sm">
@@ -391,7 +392,7 @@ export default function TodayPanel({ tripId, trip, canEdit, transport, onArrived
                         <span className="w-12 shrink-0 font-semibold tabular-nums text-slate-700">{s.arrive}</span>
                         <span className="min-w-0 flex-1 truncate text-slate-800">{s.name}</span>
                         {weather[String(s.destinationId)]?.available && (
-                          <span title={`${weather[String(s.destinationId)].label} lúc ${weather[String(s.destinationId)].time}`}
+                          <span title={t('tripExtras.today.weatherAt', { label: weather[String(s.destinationId)].label, time: weather[String(s.destinationId)].time })}
                             className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500">
                             <WeatherGlyph weather={weather[String(s.destinationId)]} className="h-3.5 w-3.5" />
                             {weather[String(s.destinationId)].temperature != null ? `${Math.round(weather[String(s.destinationId)].temperature)}°` : ''}
@@ -403,7 +404,7 @@ export default function TodayPanel({ tripId, trip, canEdit, transport, onArrived
                   </ol>
                   {rest.length > 3 && (
                     <button type="button" onClick={() => setShowAll((v) => !v)} className="mt-1.5 text-xs font-bold text-slate-500 hover:text-slate-800">
-                      {showAll ? 'Thu gọn' : `Xem thêm ${rest.length - 3} điểm`}
+                      {showAll ? t('tripExtras.today.collapse') : t('tripExtras.today.showMore', { n: rest.length - 3 })}
                     </button>
                   )}
                 </div>
@@ -411,12 +412,12 @@ export default function TodayPanel({ tripId, trip, canEdit, transport, onArrived
 
               {data.finishAt && (
                 <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-500">
-                  <Flag className="h-3.5 w-3.5" /> {data.end ? `Về ${data.end.name} khoảng ${data.finishAt}` : `Xong lịch khoảng ${data.finishAt}`}
-                  {data.matrixSource === 'ESTIMATE' && ' · thời gian di chuyển ước lượng'}
+                  <Flag className="h-3.5 w-3.5" /> {data.end ? t('tripExtras.today.returnTo', { name: data.end.name, time: data.finishAt }) : t('tripExtras.today.finishAt', { time: data.finishAt })}
+                  {data.matrixSource === 'ESTIMATE' && t('tripExtras.today.estimated')}
                 </p>
               )}
               {(data.unplaced || []).length > 0 && (
-                <p className="text-xs text-slate-500">Chưa tính: {data.unplaced.map((u) => u.name).join(', ')} (chưa có vị trí trên bản đồ).</p>
+                <p className="text-xs text-slate-500">{t('tripExtras.today.unplaced', { names: data.unplaced.map((u) => u.name).join(', ') })}</p>
               )}
             </>
           )}

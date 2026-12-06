@@ -4,6 +4,7 @@ import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
 import { Search, MapPin, Loader2, ExternalLink } from 'lucide-react';
 import ResilientTileLayer from './ResilientTileLayer';
+import { t } from '../i18n';
 
 // Cùng nguồn với bản đồ ở trang chi tiết chuyến đi: tìm địa điểm bằng Photon (OpenStreetMap) ngay trên trình duyệt.
 const PHOTON_URL = 'https://photon.komoot.io/api/';
@@ -114,7 +115,7 @@ export default function HomePlaceMap() {
 
   const search = async (raw) => {
     const q = String(raw ?? '').trim();
-    if (q.length < 2) { setError('Hãy nhập ít nhất 2 ký tự, ví dụ: Hồ Xuân Hương.'); setStatus('error'); return; }
+    if (q.length < 2) { setError(t('home.map.minChars')); setStatus('error'); return; }
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
@@ -133,7 +134,7 @@ export default function HomePlaceMap() {
     } catch (e) {
       if (e?.name === 'AbortError') return; // bị hủy do tìm kiếm mới hơn
       setPlaces([]); setListOpen(false); setStatus('error');
-      setError('Không tìm được địa điểm lúc này. Vui lòng thử lại sau ít phút.');
+      setError(t('home.map.failed'));
     }
   };
 
@@ -143,8 +144,8 @@ export default function HomePlaceMap() {
   return (
     <section className="mx-auto max-w-7xl px-4 pb-16 pt-6 sm:px-6 lg:px-8">
       <div className="mb-5 flex flex-col gap-1">
-        <h2 className="text-2xl font-bold text-slate-900">Tra cứu địa điểm</h2>
-        <p className="text-sm text-slate-500">Tìm một địa điểm, quán ăn hay khách sạn để xem vị trí trên bản đồ.</p>
+        <h2 className="text-2xl font-bold text-slate-900">{t('home.map.title')}</h2>
+        <p className="text-sm text-slate-500">{t('home.map.sub')}</p>
       </div>
 
       <div ref={searchBoxRef} className="relative mb-4">
@@ -158,8 +159,8 @@ export default function HomePlaceMap() {
               onChange={(ev) => setQuery(ev.target.value)}
               onFocus={() => { if (places.length > 1) setListOpen(true); }}
               onClick={() => { if (places.length > 1) setListOpen(true); }}
-              placeholder="Tìm địa điểm, ví dụ: Hồ Xuân Hương, Đà Lạt"
-              aria-label="Tìm địa điểm"
+              placeholder={t('home.map.placeholder')}
+              aria-label={t('home.map.label')}
               className="w-full rounded-full border border-slate-200 bg-white py-3 pl-10 pr-4 text-sm font-medium outline-none transition focus:border-[#FF5645] focus:ring-2 focus:ring-[#FF5645]/20"
             />
           </div>
@@ -169,12 +170,12 @@ export default function HomePlaceMap() {
             className="tp-btn-primary px-6 py-3 text-sm disabled:opacity-70"
           >
             {status === 'loading' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
-            Tìm kiếm
+            {t('home.map.search')}
           </button>
         </form>
 
         {listOpen && places.length > 1 && (
-          <ul role="listbox" aria-label="Kết quả tìm kiếm" className="absolute left-0 right-0 top-full z-30 mt-2 max-h-80 overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-xl sm:right-auto sm:w-[28rem]">
+          <ul role="listbox" aria-label={t('home.map.results')} className="absolute left-0 right-0 top-full z-30 mt-2 max-h-80 overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-xl sm:right-auto sm:w-[28rem]">
             {places.map((p, i) => (
               <li key={p.key} role="option" aria-selected={selectedKey === p.key}>
                 <button
@@ -195,13 +196,13 @@ export default function HomePlaceMap() {
       </div>
 
       <p className="mb-3 min-h-5 text-sm" aria-live="polite">
-        {status === 'loading' && <span className="text-slate-500">Đang tìm “{searchedFor}”...</span>}
+        {status === 'loading' && <span className="text-slate-500">{t('home.map.searching', { q: searchedFor })}</span>}
         {status === 'error' && <span role="alert" className="font-medium text-red-600">{error}</span>}
         {status === 'done' && places.length === 0 && (
-          <span className="text-slate-500">Không tìm thấy địa điểm phù hợp với “{searchedFor}”. Hãy thử từ khóa khác.</span>
+          <span className="text-slate-500">{t('home.map.none', { q: searchedFor })}</span>
         )}
         {status === 'done' && places.length > 0 && (
-          <span className="text-slate-500">Tìm thấy {places.length} địa điểm cho “{searchedFor}”. Bấm vào điểm trên bản đồ để xem chi tiết.</span>
+          <span className="text-slate-500">{t('home.map.found', { n: places.length, q: searchedFor })}</span>
         )}
       </p>
 
@@ -230,7 +231,7 @@ export default function HomePlaceMap() {
                       rel="noopener noreferrer"
                       className="mt-1.5 inline-flex items-center gap-1 text-xs font-bold text-[#FF5645] hover:underline"
                     >
-                      Xem trên OpenStreetMap <ExternalLink className="h-3 w-3" />
+                      {t('home.map.osm')} <ExternalLink className="h-3 w-3" />
                     </a>
                   )}
                 </div>
@@ -239,7 +240,7 @@ export default function HomePlaceMap() {
           ))}
         </MapContainer>
       </div>
-      <p className="mt-2 text-xs text-slate-400">Dữ liệu địa điểm: Photon / © OpenStreetMap contributors.</p>
+      <p className="mt-2 text-xs text-slate-400">{t('home.map.attribution')}</p>
     </section>
   );
 }

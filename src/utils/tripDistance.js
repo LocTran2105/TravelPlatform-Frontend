@@ -1,4 +1,5 @@
 import { confirmDialog } from './dialog';
+import { formatNumber, t } from '../i18n';
 
 // Xa hơn mức này so với điểm đến của chuyến thì hỏi lại trước khi thêm.
 // 100 km vẫn cho các chuyến đi trong ngày quen thuộc (Đà Nẵng – Hội An 25 km, Huế – Đà Nẵng ~80 km).
@@ -55,14 +56,13 @@ export async function confirmIfFarFromTrip(trip, place) {
   if (!center) return true;
   const km = distanceKm(center, { lat, lng });
   if (km < FAR_FROM_DESTINATION_KM) return true;
-  const destination = trip.destination || 'điểm đến của chuyến đi';
+  const destination = trip.destination || t('shared.far.defaultDestination');
   return confirmDialog({
-    title: 'Địa điểm này ở xa điểm đến',
-    message: `"${place?.name || 'Địa điểm'}" cách ${destination} khoảng ${Math.round(km).toLocaleString('vi-VN')} km. `
-      + `Chuyến đi của bạn đang ở ${destination}, bạn có chắc muốn thêm không?`,
+    title: t('shared.far.title'),
+    message: t('shared.far.message', { place: place?.name || t('shared.far.place'), destination, km: formatNumber(Math.round(km)) }),
     tone: 'warning',
     icon: 'warning',
-    confirmText: 'Vẫn thêm',
-    cancelText: 'Chọn lại',
+    confirmText: t('shared.far.confirm'),
+    cancelText: t('shared.far.cancel'),
   });
 }

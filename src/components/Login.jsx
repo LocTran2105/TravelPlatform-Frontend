@@ -19,10 +19,13 @@ import { toast } from '../utils/toast';
 import { API_BASE_URL } from '../config/api';
 import SiteThemeToggle from './site/SiteThemeToggle';
 import { clearAuthNotice, readAuthNotice } from '../api/axiosClient';
+import LanguageToggle from './LanguageToggle';
+import { useI18n } from '../i18n';
 
 const Login = () => {
   const navigate = useNavigate();
   const location = useLocation();
+  const { t, lang } = useI18n();
   // Địa chỉ cần quay lại sau khi đăng nhập (vd: trang chấp nhận lời mời từ email)
   const redirect = getSafeRedirect(location.search);
 
@@ -60,13 +63,13 @@ const Login = () => {
     // Kiểm tra tính hợp lệ cơ bản
     const trimmedEmail = email.trim();
     if (!trimmedEmail || !password) {
-      setErrorMessage('Vui lòng nhập đầy đủ địa chỉ email và mật khẩu.');
+      setErrorMessage(t('auth.login.missingFields'));
       return;
     }
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(trimmedEmail)) {
-      setErrorMessage('Địa chỉ email không đúng định dạng. Vui lòng kiểm tra lại.');
+      setErrorMessage(t('auth.login.badEmail'));
       return;
     }
 
@@ -96,7 +99,7 @@ const Login = () => {
         const userInfo = {
           id: data.id,
           email: data.email || trimmedEmail,
-          fullName: data.fullName || 'Khách du lịch',
+          fullName: data.fullName || t('common.defaultTraveller'),
           role,
         };
 
@@ -110,7 +113,7 @@ const Login = () => {
         localStorage.removeItem('saved_travel_email');
       }
 
-      setSuccessMessage('Đăng nhập thành công! Đang chuyển hướng vào hệ thống...');
+      setSuccessMessage(t('auth.login.success'));
 
       const targetPath = redirect || getHomePathForRole(data.role);
 
@@ -129,14 +132,14 @@ const Login = () => {
         if (serverMsg) {
           setErrorMessage(serverMsg);
         } else if (error.response.status === 401 || error.response.status === 400) {
-          setErrorMessage('Email hoặc mật khẩu không chính xác. Vui lòng thử lại');
+          setErrorMessage(t('auth.login.wrongCredentials'));
         } else {
-          setErrorMessage(`Máy chủ phản hồi lỗi (${error.response.status}). Vui lòng thử lại sau.`);
+          setErrorMessage(t('auth.login.serverError', { status: error.response.status }));
         }
       } else if (error.request) {
-        setErrorMessage(`Không thể kết nối tới máy chủ backend (${API_BASE_URL}). Hãy đảm bảo Backend đang chạy.`);
+        setErrorMessage(t('auth.login.backendDown', { url: API_BASE_URL }));
       } else {
-        setErrorMessage('Đã xảy ra sự cố ngoài ý muốn. Vui lòng thử lại.');
+        setErrorMessage(t('auth.login.unexpected'));
       }
     } finally {
       setIsLoading(false);
@@ -160,7 +163,7 @@ const Login = () => {
 
       // Kiểm tra token
       if (!token) {
-        throw new Error('Backend không trả về token đăng nhập.');
+        throw new Error(t('auth.login.noToken'));
       }
 
       localStorage.setItem('token', token);
@@ -172,7 +175,7 @@ const Login = () => {
         const userInfo = {
           id: data.id,
           email: data.email,
-          fullName: data.fullName || 'Khách du lịch',
+          fullName: data.fullName || t('common.defaultTraveller'),
           role: role,
         };
 
@@ -187,7 +190,7 @@ const Login = () => {
       console.error('Lỗi gửi token xuống Backend:', error);
 
       setErrorMessage(
-        error.message || 'Đăng nhập Google thất bại. Vui lòng thử lại.'
+        error.message || t('auth.login.googleFailed')
       );
     }
   };
@@ -203,7 +206,7 @@ const Login = () => {
   const handleForgotSubmit = async (e) => {
     e.preventDefault();
     if (!forgotEmail.trim()) {
-      setForgotStatus({ loading: false, sent: false, error: 'Vui lòng nhập địa chỉ email.' });
+      setForgotStatus({ loading: false, sent: false, error: t('auth.forgot.emptyEmail') });
       return;
     }
     setForgotStatus({ loading: true, sent: false, error: '' });
@@ -220,14 +223,17 @@ const Login = () => {
       });
     } catch (error) {
       const data = error.response?.data;
-      const msg = (typeof data === 'string' && data) || data?.message || 'Không thể gửi email. Vui lòng thử lại sau.';
+      const msg = (typeof data === 'string' && data) || data?.message || t('auth.forgot.sendFailed');
       setForgotStatus({ loading: false, sent: false, error: msg });
     }
   };
 
   return (
     <div className="tp-site relative min-h-screen w-full overflow-hidden !bg-[#070b0a] text-slate-800 antialiased">
-      <SiteThemeToggle className="tp-icon-button absolute right-5 top-5 z-20" />
+      <div className="absolute right-5 top-5 z-20 flex items-center gap-2">
+        <LanguageToggle className="tp-icon-button" />
+        <SiteThemeToggle className="tp-icon-button" />
+      </div>
       {/* ================= NỀN: ẢNH DU LỊCH LÀM MỜ ================= */}
       <div
         className="absolute inset-0 scale-110 bg-cover bg-center blur-md"
@@ -254,7 +260,7 @@ const Login = () => {
             type="button"
             onClick={() => navigate('/')}
             className="absolute right-5 top-5 text-slate-400 transition-colors hover:text-slate-600"
-            title="Đóng"
+            title={t('common.action.close')}
           >
             <X className="h-5 w-5" />
           </button>
@@ -262,11 +268,10 @@ const Login = () => {
           {/* Tiêu đề */}
           <div className="mb-7 text-center">
             <h2 className="text-2xl font-bold tracking-tight text-slate-900">
-              Đăng nhập
+              {t('auth.login.title')}
             </h2>
             <p className="mt-1.5 text-sm text-slate-500">
-              Chào mừng bạn trở lại! Sẵn sàng cho những chuyến đi mới cùng
-              TravelPlatform.
+              {t('auth.login.subtitle')}
             </p>
           </div>
 
@@ -275,7 +280,7 @@ const Login = () => {
             <div className="mb-5 flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-sm text-rose-700">
               <AlertCircle className="mt-0.5 h-5 w-5 flex-shrink-0 text-rose-500" />
               <div className="flex-1">
-                <p className="font-medium text-rose-800">Đăng nhập chưa thành công</p>
+                <p className="font-medium text-rose-800">{t('auth.login.failedTitle')}</p>
                 <p className="mt-0.5 text-xs leading-relaxed text-rose-600 sm:text-sm">
                   {errorMessage}
                 </p>
@@ -284,7 +289,7 @@ const Login = () => {
                 type="button"
                 onClick={() => setErrorMessage('')}
                 className="p-0.5 text-rose-400 hover:text-rose-600"
-                title="Đóng thông báo"
+                title={t('auth.login.closeNotice')}
               >
                 <X className="h-4 w-4" />
               </button>
@@ -303,7 +308,8 @@ const Login = () => {
           <div className="mb-6 flex w-full justify-center">
             <GoogleLogin
               onSuccess={handleGoogleSuccess}
-              onError={() => setErrorMessage('Đăng nhập Google thất bại')}
+              onError={() => setErrorMessage(t('auth.login.googleFailed'))}
+              locale={lang}
               useOneTap
               theme="outline"
               size="large"
@@ -319,7 +325,7 @@ const Login = () => {
             </div>
             <div className="relative flex justify-center text-xs">
               <span className="bg-white px-3 font-medium tracking-wider text-slate-400">
-                Hoặc bằng tài khoản
+                {t('auth.login.orAccount')}
               </span>
             </div>
           </div>
@@ -328,7 +334,7 @@ const Login = () => {
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="mb-1.5 block text-xs font-semibold text-slate-700">
-                Địa chỉ Email
+                {t('auth.login.email')}
               </label>
               <div className="relative">
                 <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400">
@@ -352,7 +358,7 @@ const Login = () => {
             <div>
               <div className="mb-1.5 flex items-center justify-between">
                 <label className="block text-xs font-semibold text-slate-700">
-                  Mật khẩu
+                  {t('auth.login.password')}
                 </label>
                 <button
                   type="button"
@@ -362,7 +368,7 @@ const Login = () => {
                   }}
                   className="text-xs font-medium text-[#E04B3B] transition-colors hover:text-[#c43d2f] hover:underline"
                 >
-                  Quên mật khẩu?
+                  {t('auth.login.forgot')}
                 </button>
               </div>
               <div className="relative">
@@ -385,7 +391,7 @@ const Login = () => {
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
                   className="absolute inset-y-0 right-0 flex items-center pr-3.5 text-slate-400 transition-colors hover:text-slate-600 focus:outline-none"
-                  title={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                  title={showPassword ? t('auth.password.hide') : t('auth.password.show')}
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
@@ -400,16 +406,16 @@ const Login = () => {
                   onChange={(e) => setRememberMe(e.target.checked)}
                   className="h-4 w-4 cursor-pointer rounded border-slate-300 accent-[#FF5645] text-[#FF5645] focus:ring-[#FF5645]"
                 />
-                <span className="text-xs font-medium text-slate-600">Ghi nhớ tài khoản này</span>
+                <span className="text-xs font-medium text-slate-600">{t('auth.login.remember')}</span>
               </label>
 
               <button
                 type="button"
                 onClick={handleQuickFillDemo}
                 className="flex items-center gap-1 text-xs font-medium text-slate-500 transition-colors hover:text-[#E04B3B]"
-                title="Tự động điền tài khoản mẫu để trải nghiệm nhanh"
+                title={t('auth.login.demoHint')}
               >
-                <span>Điền mẫu demo</span>
+                <span>{t('auth.login.demo')}</span>
               </button>
             </div>
 
@@ -424,11 +430,11 @@ const Login = () => {
                     <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                     <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
                   </svg>
-                  <span>Đang kiểm tra thông tin...</span>
+                  <span>{t('auth.login.checking')}</span>
                 </>
               ) : (
                 <>
-                  <span>Bắt đầu hành trình</span>
+                  <span>{t('auth.login.submit')}</span>
                   <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
                 </>
               )}
@@ -438,12 +444,12 @@ const Login = () => {
           {/* Điều hướng đến Đăng ký tài khoản */}
           <div className="mt-7 border-t border-slate-100 pt-5 text-center">
             <p className="text-xs text-slate-500 sm:text-sm">
-              Bạn chưa có tài khoản?{' '}
+              {t('auth.login.noAccount')}{' '}
               <Link
                 to={withRedirect('/register', redirect)}
                 className="font-semibold text-[#E04B3B] transition-colors hover:text-[#c43d2f] hover:underline"
               >
-                Đăng ký ngay miễn phí
+                {t('auth.login.registerFree')}
               </Link>
             </p>
           </div>
@@ -468,9 +474,9 @@ const Login = () => {
               <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-orange-50 text-[#E04B3B]">
                 <Lock className="h-6 w-6" />
               </div>
-              <h3 className="text-lg font-bold text-slate-900">Khôi phục mật khẩu</h3>
+              <h3 className="text-lg font-bold text-slate-900">{t('auth.forgot.title')}</h3>
               <p className="mt-1 text-xs text-slate-500 sm:text-sm">
-                Nhập địa chỉ email đăng ký để nhận liên kết đặt lại mật khẩu của bạn.
+                {t('auth.forgot.subtitle')}
               </p>
             </div>
 
@@ -479,11 +485,9 @@ const Login = () => {
                 <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
                   <CheckCircle2 className="h-7 w-7" />
                 </div>
-                <h4 className="text-base font-semibold text-slate-900">Đã gửi hướng dẫn</h4>
+                <h4 className="text-base font-semibold text-slate-900">{t('auth.forgot.sentTitle')}</h4>
                 <p className="mx-auto mt-1 max-w-xs text-xs text-slate-500">
-                  Nếu <strong className="text-slate-800">{forgotEmail}</strong> đã đăng ký tài khoản,
-                  thư hướng dẫn khôi phục mật khẩu sẽ tới trong vài phút. Vui lòng kiểm tra
-                  hộp thư (bao gồm cả thư rác). Liên kết có hiệu lực 15 phút.
+                  {t('auth.forgot.sentBefore')} <strong className="text-slate-800">{forgotEmail}</strong> {t('auth.forgot.sentAfter')}
                 </p>
                 <button
                   type="button"
@@ -493,7 +497,7 @@ const Login = () => {
                   }}
                   className="tp-btn-primary mt-5 w-full px-4 py-2.5 text-sm"
                 >
-                  Đã hiểu & Quay lại
+                  {t('auth.forgot.gotIt')}
                 </button>
               </div>
             ) : (
@@ -505,7 +509,7 @@ const Login = () => {
                 )}
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
-                    Email của bạn
+                    {t('auth.forgot.yourEmail')}
                   </label>
                   <div className="relative">
                     <Mail className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
@@ -526,14 +530,14 @@ const Login = () => {
                     onClick={() => setShowForgotModal(false)}
                     className="w-1/2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-50"
                   >
-                    Hủy bỏ
+                    {t('auth.forgot.cancel')}
                   </button>
                   <button
                     type="submit"
                     disabled={forgotStatus.loading}
                     className="tp-btn-primary w-1/2 px-4 py-2.5 text-sm disabled:opacity-60"
                   >
-                    {forgotStatus.loading ? <span>Đang gửi...</span> : <span>Gửi yêu cầu</span>}
+                    {forgotStatus.loading ? <span>{t('auth.forgot.sending')}</span> : <span>{t('auth.forgot.send')}</span>}
                   </button>
                 </div>
               </form>

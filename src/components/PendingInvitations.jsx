@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { Mail, MapPin, Calendar } from 'lucide-react';
 import { API_BASE_URL } from '../config/api';
+import { t } from '../i18n';
 
 const API = API_BASE_URL;
 
@@ -51,7 +52,7 @@ const PendingInvitations = ({ onJoined }) => {
       }
     } catch (err) {
       const data = err.response?.data;
-      setError(typeof data === 'string' && data ? data : 'Không thể xử lý lời mời, vui lòng thử lại.');
+      setError(typeof data === 'string' && data ? data : t('home.invites.failed'));
       // Lời mời đã hết hiệu lực thì bỏ khỏi danh sách
       if ([404, 410].includes(err.response?.status)) {
         setItems((prev) => prev.filter((item) => item.id !== invitation.id));
@@ -71,10 +72,10 @@ const PendingInvitations = ({ onJoined }) => {
   }
 
   return (
-    <section className="mb-8 rounded-2xl border border-amber-200 bg-amber-50/60 p-4 sm:p-5" aria-label="Lời mời tham gia chuyến đi">
+    <section className="mb-8 rounded-2xl border border-amber-200 bg-amber-50/60 p-4 sm:p-5" aria-label={t('home.invites.title')}>
       <h2 className="mb-3 flex items-center gap-2 text-base font-extrabold text-slate-900">
         <Mail className="h-5 w-5 text-amber-600" />
-        Lời mời tham gia chuyến đi
+        {t('home.invites.title')}
         <span className="rounded-full bg-amber-500 px-2 py-0.5 text-xs font-bold text-white">{items.length}</span>
       </h2>
 
@@ -90,7 +91,7 @@ const PendingInvitations = ({ onJoined }) => {
           >
             <div className="min-w-0">
               <p className="text-sm text-slate-500">
-                <span className="font-bold text-slate-800">{item.inviterName}</span> mời bạn tham gia
+                <span className="font-bold text-slate-800">{item.inviterName}</span> {t('home.invites.invitesYou')}
               </p>
               <p className="truncate text-base font-extrabold text-slate-900">{item.tripTitle}</p>
               <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-medium text-slate-500">
@@ -107,7 +108,7 @@ const PendingInvitations = ({ onJoined }) => {
                     {item.endDate && item.endDate !== item.startDate ? ` - ${formatDate(item.endDate)}` : ''}
                   </span>
                 )}
-                <span>{item.role === 'VIEWER' ? 'Chỉ xem' : 'Xem và chỉnh sửa'}</span>
+                <span>{item.role === 'VIEWER' ? t('home.invites.viewOnly') : t('home.invites.viewEdit')}</span>
               </div>
             </div>
 
@@ -118,7 +119,7 @@ const PendingInvitations = ({ onJoined }) => {
                 disabled={busyId !== null}
                 className="rounded-full border border-slate-200 px-4 py-2 text-sm font-bold text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-50"
               >
-                Từ chối
+                {t('home.invites.decline')}
               </button>
               <button
                 type="button"
@@ -126,7 +127,7 @@ const PendingInvitations = ({ onJoined }) => {
                 disabled={busyId !== null}
                 className="tp-btn-primary rounded-full px-5 py-2 text-sm disabled:opacity-60"
               >
-                {busyId === item.id ? 'Đang xử lý...' : 'Tham gia'}
+                {busyId === item.id ? t('home.invites.processing') : t('home.invites.join')}
               </button>
             </div>
           </li>

@@ -7,6 +7,7 @@ import { API_BASE_URL } from '../config/api';
 import { getApiError } from '../api/axiosClient';
 import { toast } from '../utils/toast';
 import { avatarUrl } from '../utils/cover';
+import { t } from '../i18n';
 
 const FollowListModal = ({ isOpen, onClose, title, type, list, total = 0, onLoadMore, currentUser, profileUsername, onListUpdate }) => {
   const navigate = useNavigate();
@@ -37,7 +38,7 @@ const FollowListModal = ({ isOpen, onClose, title, type, list, total = 0, onLoad
       );
       if (onListUpdate) onListUpdate('remove_follower', followerId);
     } catch (error) {
-      toast.error(getApiError(error, 'Không xóa được người theo dõi.'));
+      toast.error(getApiError(error, t('community.follow.removeFailed')));
     } finally {
       setLoadingIds(prev => prev.filter(id => id !== followerId));
     }
@@ -56,7 +57,7 @@ const FollowListModal = ({ isOpen, onClose, title, type, list, total = 0, onLoad
       );
       if (onListUpdate) onListUpdate('toggle_following', targetId);
     } catch (error) {
-      toast.error(getApiError(error, 'Không hủy theo dõi được.'));
+      toast.error(getApiError(error, t('community.follow.unfollowFailed')));
     } finally {
       setLoadingIds(prev => prev.filter(id => id !== targetId));
     }
@@ -86,7 +87,7 @@ const FollowListModal = ({ isOpen, onClose, title, type, list, total = 0, onLoad
             <Search className="w-4 h-4 text-slate-500 shrink-0" />
             <input 
               type="text" 
-              placeholder="Tìm kiếm"
+              placeholder={t('community.follow.search')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full bg-transparent pl-2 text-sm text-slate-900 outline-none placeholder:text-slate-500 font-medium"
@@ -98,7 +99,7 @@ const FollowListModal = ({ isOpen, onClose, title, type, list, total = 0, onLoad
         <div className="flex-1 overflow-y-auto p-2 scrollbar-thin scrollbar-thumb-slate-200">
           {filteredList.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-full text-slate-500 space-y-2">
-              <p className="text-sm font-medium">Không tìm thấy người dùng nào.</p>
+              <p className="text-sm font-medium">{t('community.follow.noUsers')}</p>
             </div>
           ) : (
             filteredList.map((u) => (
@@ -132,7 +133,7 @@ const FollowListModal = ({ isOpen, onClose, title, type, list, total = 0, onLoad
                                 disabled={loadingIds.includes(u.id)}
                                 className="px-4 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-900 text-sm font-bold rounded-lg transition-colors disabled:opacity-50"
                             >
-                                {loadingIds.includes(u.id) ? '...' : 'Xóa'}
+                                {loadingIds.includes(u.id) ? '...' : t('community.follow.remove')}
                             </button>
                         ) : type === 'following' && isMyProfileView ? (
                             // Nút Đang theo dõi trong danh sách Following
@@ -141,7 +142,7 @@ const FollowListModal = ({ isOpen, onClose, title, type, list, total = 0, onLoad
                                 disabled={loadingIds.includes(u.id)}
                                 className="px-4 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-900 text-sm font-bold rounded-lg transition-colors disabled:opacity-50"
                             >
-                                {loadingIds.includes(u.id) ? '...' : 'Đang theo dõi'}
+                                {loadingIds.includes(u.id) ? '...' : t('community.follow.following')}
                             </button>
                         ) : (
                             // Tái sử dụng Component FollowButton ĐÃ SỬA:
@@ -164,7 +165,7 @@ const FollowListModal = ({ isOpen, onClose, title, type, list, total = 0, onLoad
               onClick={async () => { setLoadingMore(true); await onLoadMore(); setLoadingMore(false); }}
               className="w-full rounded-xl py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-60"
             >
-              {loadingMore ? 'Đang tải...' : 'Xem thêm'}
+              {loadingMore ? t('community.follow.loadingMore') : t('community.follow.more')}
             </button>
           )}
         </div>

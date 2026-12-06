@@ -5,6 +5,7 @@ import { MapPin, Calendar, UserRound, ShieldCheck, Eye, MailWarning, Loader2 } f
 import { withRedirect } from '../utils/redirect';
 import { API_BASE_URL } from '../config/api';
 import SiteHeader from './site/SiteHeader';
+import { t } from '../i18n';
 
 const API = API_BASE_URL;
 
@@ -28,7 +29,7 @@ const readStoredUser = () => {
 const errorText = (error, fallback) => {
   const data = error?.response?.data;
   if (typeof data === 'string' && data.trim()) return data;
-  if (!error?.response) return 'Không thể kết nối tới máy chủ. Vui lòng thử lại.';
+  if (!error?.response) return t('misc.share.cannotConnect');
   return fallback;
 };
 
@@ -59,7 +60,7 @@ const SharePage = () => {
       })
       .catch((error) => {
         if (cancelled) return;
-        setLoadError(errorText(error, 'Không thể mở link này.'));
+        setLoadError(errorText(error, t('misc.share.openFailed')));
         setPhase('error');
       });
     return () => {
@@ -91,7 +92,7 @@ const SharePage = () => {
         localStorage.removeItem('user');
         setHasToken(false);
       }
-      setActionError(errorText(error, 'Không thể tham gia chuyến đi, vui lòng thử lại.'));
+      setActionError(errorText(error, t('misc.share.joinFailed')));
     } finally {
       setJoining(false);
     }
@@ -108,7 +109,7 @@ const SharePage = () => {
           {phase === 'loading' && (
             <div className="flex flex-col items-center gap-3 py-10 text-slate-500" role="status">
               <Loader2 className="h-8 w-8 animate-spin text-[#FF5645]" />
-              <p className="text-sm font-medium">Đang mở link...</p>
+              <p className="text-sm font-medium">{t('misc.share.opening')}</p>
             </div>
           )}
 
@@ -117,13 +118,13 @@ const SharePage = () => {
               <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-red-50 text-red-500">
                 <MailWarning className="h-7 w-7" />
               </div>
-              <h1 className="text-xl font-extrabold">Không mở được link</h1>
+              <h1 className="text-xl font-extrabold">{t('misc.share.cannotOpen')}</h1>
               <p className="mt-2 text-sm leading-relaxed text-slate-500">{loadError}</p>
               <Link
                 to="/"
                 className="mt-6 inline-flex rounded-full bg-slate-900 px-6 py-2.5 text-sm font-bold text-white hover:bg-slate-800"
               >
-                Về trang chủ
+                {t('misc.share.home')}
               </Link>
             </div>
           )}
@@ -131,7 +132,7 @@ const SharePage = () => {
           {phase === 'ready' && info && (
             <>
               <p className="text-center text-sm text-slate-500">
-                <span className="font-bold text-slate-800">{info.ownerName}</span> chia sẻ với bạn chuyến đi
+                <span className="font-bold text-slate-800">{info.ownerName}</span> {t('misc.share.sharesWithYou')}
               </p>
               <h1 className="mt-1 text-center text-2xl font-extrabold leading-snug tracking-tight">{info.tripTitle}</h1>
 
@@ -154,14 +155,14 @@ const SharePage = () => {
                   ) : (
                     <ShieldCheck className="h-4 w-4 shrink-0 text-slate-400" />
                   )}
-                  <span>{isViewer ? 'Quyền: chỉ xem' : 'Quyền: xem và chỉnh sửa'}</span>
+                  <span>{isViewer ? t('misc.share.roleViewer') : t('misc.share.roleEditor')}</span>
                 </div>
               </div>
 
               {!hasToken ? (
                 <div className="mt-6">
                   <p className="text-center text-xs leading-relaxed text-slate-500">
-                    Hãy đăng nhập hoặc tạo tài khoản để tham gia chuyến đi này.
+                    {t('misc.share.signInHint')}
                   </p>
                   {actionError && (
                     <p className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-center text-sm text-red-600" role="alert">
@@ -173,13 +174,13 @@ const SharePage = () => {
                       to={withRedirect('/login', returnPath)}
                       className="tp-btn-primary rounded-full px-6 py-3 text-center text-sm"
                     >
-                      Đăng nhập để tham gia
+                      {t('misc.share.signInJoin')}
                     </Link>
                     <Link
                       to={withRedirect('/register', returnPath)}
                       className="rounded-full border border-slate-200 px-6 py-3 text-center text-sm font-bold text-slate-700 transition-colors hover:bg-slate-50"
                     >
-                      Tạo tài khoản mới
+                      {t('misc.share.newAccount')}
                     </Link>
                   </div>
                 </div>
@@ -188,7 +189,7 @@ const SharePage = () => {
                   {user?.email && (
                     <p className="flex items-center justify-center gap-1.5 text-xs text-slate-500">
                       <UserRound className="h-3.5 w-3.5" />
-                      Đang đăng nhập: <strong className="text-slate-700">{user.email}</strong>
+                      {t('misc.share.signedInAs')} <strong className="text-slate-700">{user.email}</strong>
                     </p>
                   )}
                   {actionError && (
@@ -203,14 +204,14 @@ const SharePage = () => {
                     className="tp-btn-primary mt-4 flex w-full items-center justify-center gap-2 rounded-full px-4 py-3 text-sm disabled:opacity-70"
                   >
                     {joining && <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />}
-                    {joining ? 'Đang tham gia...' : 'Tham gia chuyến đi'}
+                    {joining ? t('misc.share.joining') : t('misc.share.join')}
                   </button>
                   <button
                     type="button"
                     onClick={switchAccount}
                     className="mt-4 block w-full text-center text-xs font-medium text-slate-400 hover:text-slate-600 hover:underline"
                   >
-                    Không phải bạn? Đăng nhập tài khoản khác
+                    {t('misc.share.notYou')}
                   </button>
                 </div>
               )}

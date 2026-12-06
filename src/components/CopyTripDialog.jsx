@@ -6,6 +6,7 @@ import { copyTripFromPost } from '../api/postTripApi';
 import { getApiError } from '../api/axiosClient';
 import { toast } from '../utils/toast';
 import { toLocalIsoDate } from '../utils/date';
+import { t } from '../i18n';
 
 const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), a[href]';
 const MAX_TITLE = 255;
@@ -37,7 +38,7 @@ export default function CopyTripDialog({ postId, trip, onClose }) {
   const today = toInputDate(new Date());
   const dayCount = Math.max(1, Number(trip?.dayCount) || 1);
 
-  const [title, setTitle] = useState(`Bản sao của: ${trip?.title || 'Chuyến đi'}`.slice(0, MAX_TITLE));
+  const [title, setTitle] = useState(t('tripDialogs.copy.defaultTitle', { title: trip?.title || t('tripDialogs.copy.trip') }).slice(0, MAX_TITLE));
   const [keepDates, setKeepDates] = useState(false);
   const [startDate, setStartDate] = useState(addDays(today, 7));
   const [submitting, setSubmitting] = useState(false);
@@ -87,14 +88,14 @@ export default function CopyTripDialog({ postId, trip, onClose }) {
         title: title.trim() || null,
         startDate: keepDates ? null : startDate,
       });
-      toast.success('Đã sao chép lịch trình vào chuyến đi của bạn.');
+      toast.success(t('tripDialogs.copy.done'));
       onClose();
       navigate(`/trips/${result.tripId}`);
     } catch (e) {
       const status = e.response?.status;
-      if (status === 403) setError('Lịch trình này đang ở chế độ riêng tư, bạn không thể sao chép.');
-      else if (status === 404) setError('Bài viết hoặc lịch trình không còn khả dụng.');
-      else setError(getApiError(e, 'Không sao chép được lịch trình. Vui lòng thử lại.'));
+      if (status === 403) setError(t('tripDialogs.copy.private'));
+      else if (status === 404) setError(t('tripDialogs.copy.gone'));
+      else setError(getApiError(e, t('tripDialogs.copy.failed')));
     } finally {
       setSubmitting(false);
     }
@@ -118,7 +119,7 @@ export default function CopyTripDialog({ postId, trip, onClose }) {
           type="button"
           onClick={onClose}
           disabled={submitting}
-          aria-label="Đóng"
+          aria-label={t('tripDialogs.copy.close')}
           className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100"
         >
           <X className="h-5 w-5" />
@@ -126,19 +127,19 @@ export default function CopyTripDialog({ postId, trip, onClose }) {
 
         <form onSubmit={submit}>
           <h2 id="copy-trip-title" className="flex items-center gap-2 pr-8 text-lg font-extrabold text-slate-900">
-            <Copy className="h-5 w-5 text-[#FF5645]" /> Sao chép lịch trình
+            <Copy className="h-5 w-5 text-[#FF5645]" /> {t('tripDialogs.copy.title')}
           </h2>
           <p className="mt-1 text-sm text-slate-500">
-            Toàn bộ {dayCount} ngày và các địa điểm sẽ được chép thành chuyến đi riêng tư của bạn. Bạn có thể chỉnh sửa thoải mái mà không ảnh hưởng tới lịch trình gốc.
+            {t('tripDialogs.copy.intro', { n: dayCount })}
           </p>
           <p className="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500">
             {Number(trip?.totalBudget) > 0
-              ? 'Ngân sách của chuyến đi được giữ lại. '
+              ? t('tripDialogs.copy.budgetKept')
               : ''}
-            Các khoản chi thực tế của tác giả không được chép sang chuyến đi của bạn.
+            {t('tripDialogs.copy.expensesNotCopied')}
           </p>
 
-          <label htmlFor="copy-trip-name" className="mt-4 block text-sm font-semibold text-slate-700">Tên chuyến đi</label>
+          <label htmlFor="copy-trip-name" className="mt-4 block text-sm font-semibold text-slate-700">{t('tripDialogs.copy.name')}</label>
           <input
             id="copy-trip-name"
             type="text"
@@ -148,7 +149,7 @@ export default function CopyTripDialog({ postId, trip, onClose }) {
             className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm outline-none focus:border-[#FF5645] focus:ring-2 focus:ring-red-100"
           />
 
-          <label htmlFor="copy-trip-start" className="mt-4 block text-sm font-semibold text-slate-700">Ngày bắt đầu</label>
+          <label htmlFor="copy-trip-start" className="mt-4 block text-sm font-semibold text-slate-700">{t('tripDialogs.copy.start')}</label>
           <div className="mt-1 flex items-center gap-2">
             <CalendarDays className="h-4 w-4 shrink-0 text-slate-400" />
             <input
@@ -163,7 +164,7 @@ export default function CopyTripDialog({ postId, trip, onClose }) {
           </div>
           {!keepDates && startDate && (
             <p className="mt-1 text-xs text-slate-500">
-              Kết thúc: {viDate(addDays(startDate, dayCount - 1))} ({dayCount} ngày)
+              {t('tripDialogs.copy.endsOn', { date: viDate(addDays(startDate, dayCount - 1)), n: dayCount })}
             </p>
           )}
           <label className="mt-3 flex cursor-pointer items-center gap-2 text-sm text-slate-600">
@@ -173,7 +174,7 @@ export default function CopyTripDialog({ postId, trip, onClose }) {
               onChange={(e) => setKeepDates(e.target.checked)}
               className="h-4 w-4 accent-[#FF5645]"
             />
-            Giữ nguyên ngày của lịch trình gốc
+            {t('tripDialogs.copy.keepDates')}
           </label>
 
           {error && <p role="alert" className="mt-3 text-sm font-medium text-red-600">{error}</p>}
@@ -185,14 +186,14 @@ export default function CopyTripDialog({ postId, trip, onClose }) {
               disabled={submitting}
               className="rounded-full px-5 py-2.5 text-sm font-bold text-slate-600 hover:bg-slate-100"
             >
-              Hủy
+              {t('tripDialogs.copy.cancel')}
             </button>
             <button
               type="submit"
               disabled={!canSubmit}
               className="tp-btn-primary px-5 py-2.5 text-sm disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {submitting ? 'Đang sao chép...' : <><Copy className="h-4 w-4" /> Sao chép</>}
+              {submitting ? t('tripDialogs.copy.copying') : <><Copy className="h-4 w-4" /> {t('tripDialogs.copy.copy')}</>}
             </button>
           </div>
         </form>

@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Heart } from 'lucide-react';
 import { cloudinaryFit } from '../utils/cover';
+import { t } from '../i18n';
 
 const SWIPE_THRESHOLD = 40; // px
 
@@ -47,7 +48,7 @@ export default function MediaGallery({ media, showHeart = false, onDoubleClick }
       {item.type === 'VIDEO' ? (
         <video key={current} src={item.url} controls playsInline preload="metadata" className="h-full w-full object-contain" />
       ) : (
-        <img key={current} src={cloudinaryFit(item.url, 1600)} alt={`Ảnh ${current + 1} của bài viết`} className="h-full w-full object-contain" />
+        <img key={current} src={cloudinaryFit(item.url, 1600)} alt={t('community.photoNOfPost', { n: current + 1 })} className="h-full w-full object-contain" />
       )}
 
       {multiple && (
@@ -59,7 +60,7 @@ export default function MediaGallery({ media, showHeart = false, onDoubleClick }
             type="button"
             onClick={() => go(-1)}
             onDoubleClick={stop}
-            aria-label="Ảnh trước"
+            aria-label={t('community.prevPhoto')}
             className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full bg-white/80 p-1.5 text-slate-800 shadow transition-colors hover:bg-white"
           >
             <ChevronLeft className="h-5 w-5" />
@@ -68,7 +69,7 @@ export default function MediaGallery({ media, showHeart = false, onDoubleClick }
             type="button"
             onClick={() => go(1)}
             onDoubleClick={stop}
-            aria-label="Ảnh sau"
+            aria-label={t('community.nextPhoto')}
             className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-white/80 p-1.5 text-slate-800 shadow transition-colors hover:bg-white"
           >
             <ChevronRight className="h-5 w-5" />

@@ -2,6 +2,7 @@ import {
   Cloud, CloudFog, CloudLightning, CloudRain, CloudSun, Droplets, Moon, Snowflake, Sun, Tornado, Wind,
 } from 'lucide-react';
 import { forecastConfidence, isBadWeather, weatherAdvice, weatherWhen } from '../utils/weather';
+import { t } from '../i18n';
 
 /** Biểu tượng + màu nền theo loại thời tiết (dùng chung cho thẻ và danh sách). */
 const STYLE = {
@@ -47,7 +48,7 @@ export default function WeatherCard({ weather }) {
             {weather.windSpeed != null && (
               <span className="inline-flex items-center gap-1"><Wind className="h-3 w-3" />{Math.round(weather.windSpeed)} km/h</span>
             )}
-            <span>Dự báo {weatherWhen(weather)} · {weather.source}</span>
+            <span>{t('place.hover.forecast', { when: weatherWhen(weather), source: weather.source })}</span>
             {forecastConfidence(weather) && <span className={forecastConfidence(weather).tone}>{forecastConfidence(weather).text}</span>}
           </p>
         </div>

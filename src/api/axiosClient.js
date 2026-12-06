@@ -2,6 +2,7 @@
 import axios from 'axios';
 import { API_BASE_URL } from '../config/api';
 import { requestFinished, requestStarted } from '../utils/loadingBus';
+import { getLang, t } from '../i18n';
 
 const axiosClient = axios.create({
   baseURL: API_BASE_URL,
@@ -16,9 +17,11 @@ axiosClient.interceptors.request.use(
   (config) => {
     requestStarted();
     const token = localStorage.getItem('token');
+    config.headers = config.headers || {};
+    // Backend trả thông báo theo ngôn ngữ đang chọn
+    config.headers['Accept-Language'] = getLang();
 
     if (token) {
-      config.headers = config.headers || {};
       config.headers.Authorization = `Bearer ${token}`;
     }
 
@@ -33,7 +36,6 @@ axiosClient.interceptors.request.use(
 
 /** Lời nhắn cho trang đăng nhập sau khi bị đăng xuất (đọc bằng readAuthNotice). */
 export const AUTH_NOTICE_KEY = 'auth-notice';
-const EXPIRED_NOTICE = 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
 let endingSession = false;
 
 export function readAuthNotice() {
@@ -81,9 +83,9 @@ function handleAuthFailure(error, alwaysOn401) {
   const { response, config } = error || {};
   if (!response || !isBackendRequest(config)) return;
   if (response.status === 403 && response.data?.code === 'ACCOUNT_LOCKED') {
-    endSession(response.data.message || 'Tài khoản của bạn đã bị khóa.');
+    endSession(response.data.message || t('common.error.accountLocked'));
   } else if (response.status === 401 && (alwaysOn401 || sentToken(config))) {
-    endSession(EXPIRED_NOTICE);
+    endSession(t('common.error.sessionExpired'));
   }
 }
 
@@ -98,6 +100,15 @@ axiosClient.interceptors.response.use(
 
 // Các trang còn gọi axios trực tiếp (chưa qua axiosClient) cũng được xử lý giống nhau.
 // File này được import ở main.jsx nên interceptor luôn được gắn.
+axios.interceptors.request.use((config) => {
+  // Chỉ gắn cho backend của mình (không gửi sang Photon, Overpass, Cloudinary...)
+  if (isBackendRequest(config)) {
+    config.headers = config.headers || {};
+    config.headers['Accept-Language'] = getLang();
+  }
+  return config;
+});
+
 axios.interceptors.response.use(
   (response) => response,
   (error) => {
@@ -109,7 +120,7 @@ axios.interceptors.response.use(
 // Chuẩn hóa thông báo lỗi API
 export function getApiError(
   error,
-  fallback = 'Đã xảy ra lỗi. Vui lòng thử lại.'
+  fallback = t('common.error.generic')
 ) {
   const data = error?.response?.data;
 
@@ -121,11 +132,11 @@ export function getApiError(
   if (data?.error) return data.error;
 
   if (error?.code === 'ECONNABORTED') {
-    return 'Kết nối đến máy chủ quá thời gian chờ.';
+    return t('common.error.timeout');
   }
 
   if (!error?.response) {
-    return 'Không kết nối được máy chủ. Hãy kiểm tra mạng rồi thử lại.';
+    return t('common.error.network');
   }
 
   return fallback;

@@ -6,9 +6,11 @@ import axiosClient from '../api/axiosClient';
 import useAsyncData from '../utils/useAsyncData';
 import { roleLabel } from '../utils/moderation';
 import SiteThemeToggle from '../components/site/SiteThemeToggle';
+import LanguageToggle from '../components/LanguageToggle';
 import PageLoader from '../components/site/PageLoader';
 import ErrorBoundary from '../components/ErrorBoundary';
 import useStoredUser from '../hooks/useStoredUser';
+import { t } from '../i18n';
 
 const STATS_REFRESH_MS = 60 * 1000;
 
@@ -50,37 +52,38 @@ export default function ModeratorLayout() {
           <div className="flex items-center gap-2.5">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FF5645] text-white"><ShieldCheck className="h-5 w-5" /></span>
             <div>
-              <p className="text-sm font-extrabold leading-tight text-slate-900">Kiểm duyệt</p>
-              <p className="text-[11px] font-medium text-slate-500">Quản lý nội dung cộng đồng</p>
+              <p className="text-sm font-extrabold leading-tight text-slate-900">{t('moderation.layout.title')}</p>
+              <p className="text-[11px] font-medium text-slate-500">{t('moderation.layout.subtitle')}</p>
             </div>
-            <SiteThemeToggle className="tp-icon-button ml-auto !h-8 !w-8" />
+            <LanguageToggle className="tp-icon-button ml-auto !h-8 !w-8" />
+            <SiteThemeToggle className="tp-icon-button !h-8 !w-8" />
           </div>
         </div>
 
-        <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4" aria-label="Điều hướng kiểm duyệt">
+        <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4" aria-label={t('moderation.layout.nav')}>
           <NavLink to="/moderation" end className={({ isActive }) => navClass(isActive)}>
-            {({ isActive }) => (<><SidePill show={isActive} /><LayoutDashboard className="h-[18px] w-[18px] shrink-0" /> Tổng quan</>)}
+            {({ isActive }) => (<><SidePill show={isActive} /><LayoutDashboard className="h-[18px] w-[18px] shrink-0" /> {t('moderation.layout.overview')}</>)}
           </NavLink>
           <NavLink to="/moderation/queue" className={() => navClass(inQueue)}>
             <SidePill show={inQueue} />
             <ListChecks className="h-[18px] w-[18px] shrink-0" />
-            <span className="flex-1">Hàng đợi</span>
+            <span className="flex-1">{t('moderation.layout.queue')}</span>
             {pending > 0 && (
-              <span aria-label={`${pending} nội dung chờ xử lý`} className="rounded-full bg-[#FF5645] px-2 py-0.5 text-[11px] font-bold text-white">{pending > 99 ? '99+' : pending}</span>
+              <span aria-label={t('moderation.layout.pendingCount', { count: pending })} className="rounded-full bg-[#FF5645] px-2 py-0.5 text-[11px] font-bold text-white">{pending > 99 ? '99+' : pending}</span>
             )}
           </NavLink>
           <NavLink to="/moderation/history" className={({ isActive }) => navClass(isActive)}>
-            {({ isActive }) => (<><SidePill show={isActive} /><History className="h-[18px] w-[18px] shrink-0" /> Lịch sử xử lý</>)}
+            {({ isActive }) => (<><SidePill show={isActive} /><History className="h-[18px] w-[18px] shrink-0" /> {t('moderation.layout.history')}</>)}
           </NavLink>
         </nav>
 
         <div className="space-y-1 border-t border-slate-100 p-3">
-          <Link to="/home" className={navClass(false)}><Home className="h-[18px] w-[18px] shrink-0" /> Về trang chủ</Link>
-          {isAdmin && <Link to="/admin" className={navClass(false)}><ShieldAlert className="h-[18px] w-[18px] shrink-0" /> Khu quản trị</Link>}
+          <Link to="/home" className={navClass(false)}><Home className="h-[18px] w-[18px] shrink-0" /> {t('moderation.layout.home')}</Link>
+          {isAdmin && <Link to="/admin" className={navClass(false)}><ShieldAlert className="h-[18px] w-[18px] shrink-0" /> {t('moderation.layout.admin')}</Link>}
           <NavLink to="/moderation/settings" className={({ isActive }) => navClass(isActive)}>
-            {({ isActive }) => (<><SidePill show={isActive} /><KeyRound className="h-[18px] w-[18px] shrink-0" /> Tài khoản của tôi</>)}
+            {({ isActive }) => (<><SidePill show={isActive} /><KeyRound className="h-[18px] w-[18px] shrink-0" /> {t('moderation.layout.account')}</>)}
           </NavLink>
-          <button type="button" onClick={logout} className={navClass(false)}><LogOut className="h-[18px] w-[18px] shrink-0" /> Đăng xuất</button>
+          <button type="button" onClick={logout} className={navClass(false)}><LogOut className="h-[18px] w-[18px] shrink-0" /> {t('moderation.layout.logout')}</button>
           {user && (
             <div className="mt-2 rounded-xl bg-slate-50 px-3 py-2.5">
               <p className="truncate text-sm font-bold text-slate-800">{user.fullName || user.email}</p>

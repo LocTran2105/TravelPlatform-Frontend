@@ -10,9 +10,11 @@ import { getDestPlaceId } from '../utils/place';
 import { getPartnerProfile } from '../api/placeApi';
 import { avatarUrl, cloudinaryFit } from '../utils/cover';
 import LoadError from './LoadError';
+import { t, translate, LANGUAGES } from '../i18n';
 
 // Câu TripDetail hiển thị khi Wikipedia không có bài: ẩn đi nếu đã có thông tin Partner.
-const WIKI_EMPTY_MESSAGES = new Set(['Không tìm thấy thông tin trên Wikipedia.', 'Không thể tải thông tin lúc này.']);
+// Thông báo "không có thông tin" do TripDetail đặt vào extract (so khớp cả hai ngôn ngữ vì người dùng có thể đổi ngôn ngữ sau khi tải)
+const isWikiEmptyMessage = (text) => ['trip.noWiki', 'trip.infoFailed'].some((k) => LANGUAGES.some((code) => translate(k, undefined, code) === text));
 
 // Panel chi tiết địa điểm nổi trên bản đồ của TripDetail. Chỉ hiển thị: state và handler nằm ở TripDetail.
 
@@ -31,11 +33,11 @@ const validateMediaFiles = (current, incoming) => {
   for (const f of incoming) {
     const isImage = f.type.startsWith('image/');
     const isVideo = f.type.startsWith('video/');
-    if (!isImage && !isVideo) { error = `"${f.name}" không phải ảnh hoặc video.`; continue; }
-    if (current.length + accepted.length >= MAX_MEDIA_FILES) { error = `Tối đa ${MAX_MEDIA_FILES} tệp cho mỗi đánh giá.`; break; }
+    if (!isImage && !isVideo) { error = t('place.media.notMedia', { name: f.name }); continue; }
+    if (current.length + accepted.length >= MAX_MEDIA_FILES) { error = t('place.media.maxFiles', { n: MAX_MEDIA_FILES }); break; }
     const limitMB = isVideo ? MAX_VIDEO_MB : MAX_IMAGE_MB;
-    if (f.size > limitMB * 1024 * 1024) { error = `"${f.name}" vượt quá ${limitMB}MB.`; continue; }
-    if (total + f.size > MAX_TOTAL_MB * 1024 * 1024) { error = `Tổng dung lượng tối đa ${MAX_TOTAL_MB}MB.`; continue; }
+    if (f.size > limitMB * 1024 * 1024) { error = t('place.media.fileTooBig', { name: f.name, mb: limitMB }); continue; }
+    if (total + f.size > MAX_TOTAL_MB * 1024 * 1024) { error = t('place.media.totalTooBig', { mb: MAX_TOTAL_MB }); continue; }
     accepted.push(f);
     total += f.size;
   }
@@ -81,7 +83,7 @@ export const MediaPicker = ({ files, onChange, disabled }) => {
               type="button"
               disabled={disabled}
               onClick={() => onChange(files.filter(f => f !== p.file))}
-              aria-label="Xoá tệp"
+              aria-label={t('place.media.remove')}
               className="absolute top-1 right-1 h-5 w-5 rounded-full bg-black/60 text-white flex items-center justify-center hover:bg-black/80 disabled:opacity-50"
             >
               <X className="w-3 h-3" />
@@ -96,12 +98,12 @@ export const MediaPicker = ({ files, onChange, disabled }) => {
             className="w-20 h-20 rounded-xl border border-dashed border-slate-300 bg-white text-slate-400 hover:text-slate-600 hover:border-slate-400 flex flex-col items-center justify-center gap-1 transition-colors disabled:opacity-50"
           >
             <Plus className="w-5 h-5" />
-            <span className="text-[10px] font-semibold">Ảnh/Video</span>
+            <span className="text-[10px] font-semibold">{t('place.media.add')}</span>
           </button>
         )}
       </div>
       <input ref={inputRef} type="file" multiple accept="image/*,video/*" className="hidden" onChange={handleSelect} />
-      <p className="text-[11px] text-slate-400 mt-2">Tối đa {MAX_MEDIA_FILES} tệp · ảnh ≤ {MAX_IMAGE_MB}MB · video ≤ {MAX_VIDEO_MB}MB</p>
+      <p className="text-[11px] text-slate-400 mt-2">{t('place.media.limits', { n: MAX_MEDIA_FILES, img: MAX_IMAGE_MB, video: MAX_VIDEO_MB })}</p>
       {error && <p className="text-xs text-rose-600 font-medium mt-1">{error}</p>}
     </div>
   );
@@ -109,7 +111,7 @@ export const MediaPicker = ({ files, onChange, disabled }) => {
 
 // Lưới ảnh/video dưới mỗi đánh giá trong tab Đánh giá.
 // Bấm vào ảnh sẽ mở trình xem ảnh (lightbox) ngay trong app; video phát trực tiếp trong lưới.
-const ReviewMediaGrid = ({ media, alt = 'Ảnh đánh giá' }) => {
+const ReviewMediaGrid = ({ media, alt = t('place.info.reviewPhoto') }) => {
   const [viewerIndex, setViewerIndex] = useState(null);
   const images = useMemo(() => (media || []).filter(m => m.type !== 'VIDEO'), [media]);
   const isOpen = viewerIndex !== null;
@@ -159,7 +161,7 @@ const ReviewMediaGrid = ({ media, alt = 'Ảnh đánh giá' }) => {
         >
           <button
             onClick={closeViewer}
-            aria-label="Đóng"
+            aria-label={t('place.info.close')}
             className="absolute top-4 right-4 h-10 w-10 rounded-full bg-white/10 text-white flex items-center justify-center hover:bg-white/20 transition-colors"
           >
             <X className="w-5 h-5" />
@@ -168,7 +170,7 @@ const ReviewMediaGrid = ({ media, alt = 'Ảnh đánh giá' }) => {
           {images.length > 1 && (
             <button
               onClick={(e) => { e.stopPropagation(); step(-1); }}
-              aria-label="Ảnh trước"
+              aria-label={t('place.info.prevPhoto')}
               className="absolute left-4 top-1/2 -translate-y-1/2 h-11 w-11 rounded-full bg-white/10 text-white flex items-center justify-center hover:bg-white/20 transition-colors"
             >
               <ChevronLeft className="w-6 h-6" />
@@ -186,7 +188,7 @@ const ReviewMediaGrid = ({ media, alt = 'Ảnh đánh giá' }) => {
             <>
               <button
                 onClick={(e) => { e.stopPropagation(); step(1); }}
-                aria-label="Ảnh sau"
+                aria-label={t('place.info.nextPhoto')}
                 className="absolute right-4 top-1/2 -translate-y-1/2 h-11 w-11 rounded-full bg-white/10 text-white flex items-center justify-center hover:bg-white/20 transition-colors"
               >
                 <ChevronRight className="w-6 h-6" />
@@ -244,7 +246,7 @@ const ReviewMenu = ({ review, reported, onReport }) => {
       <button
         type="button"
         onClick={toggle}
-        aria-label="Tuỳ chọn đánh giá"
+        aria-label={t('place.info.reviewOptions')}
         aria-haspopup="menu"
         aria-expanded={open}
         className="text-slate-400 hover:bg-slate-100 p-1 rounded-full"
@@ -263,7 +265,7 @@ const ReviewMenu = ({ review, reported, onReport }) => {
             }`}
           >
             <Flag className="w-4 h-4 shrink-0" />
-            {reported ? 'Đã báo cáo' : 'Báo cáo đánh giá'}
+            {reported ? t('place.info.reported') : t('place.info.reportReview')}
           </button>
         </div>
       )}
@@ -295,7 +297,7 @@ const PlaceInfoPanel = ({
   }, [placeId, isPanelOpen]);
   const profile = placeId && partner.placeId === placeId ? partner.data : null;
   const status = openStatusOf(profile);
-  const wikiText = placeInfo.extract && !(profile && WIKI_EMPTY_MESSAGES.has(placeInfo.extract)) ? placeInfo.extract : '';
+  const wikiText = placeInfo.extract && !(profile && isWikiEmptyMessage(placeInfo.extract)) ? placeInfo.extract : '';
 
   return (
     <div className={`absolute top-4 left-4 bottom-4 w-[400px] max-w-[calc(100%-2rem)] bg-white rounded-3xl shadow-2xl z-[1000] border border-slate-100 flex flex-col overflow-hidden transition-transform duration-500 ease-in-out ${activeDestination && isPanelOpen ? 'translate-x-0 opacity-100 pointer-events-auto' : '-translate-x-[120%] opacity-0 pointer-events-none'}`}>
@@ -305,7 +307,7 @@ const PlaceInfoPanel = ({
           <div className="relative h-56 bg-slate-800 flex-shrink-0">
                                 <img 
                   src={coverImage || `https://images.unsplash.com/photo-1559592413-7cec4d0cae2b?q=80&w=800&auto=format&fit=crop`} 
-                  alt="Ảnh bìa" 
+                  alt={t('place.info.cover')} 
                   className="w-full h-full object-cover opacity-90 transition-opacity" 
                   onError={(e) => {
                     // Nếu ảnh hỏng hoặc lỗi mạng, tự động fallback về ảnh mặc định an toàn
@@ -319,7 +321,7 @@ const PlaceInfoPanel = ({
                 <span className="bg-[#FF5645] text-white text-xs font-bold px-2.5 py-0.5 rounded-full shadow-sm">{activeDestination.index}</span>
                 {profile && (
                   <span className="flex items-center gap-1 rounded-full bg-sky-500 px-2.5 py-0.5 text-xs font-bold text-white shadow-sm">
-                    <BadgeCheck className="h-3.5 w-3.5" /> Đã xác minh
+                    <BadgeCheck className="h-3.5 w-3.5" /> {t('place.info.verified')}
                   </span>
                 )}
                 {status && (
@@ -334,12 +336,12 @@ const PlaceInfoPanel = ({
 
           {/* Tabs Menu */}
           <div className="flex border-b border-slate-100 flex-shrink-0 bg-white">
-            <button onClick={() => setInfoTab('intro')} className={`flex-1 py-3.5 text-sm font-bold border-b-2 transition-colors ${infoTab === 'intro' ? 'border-[#FF5645] text-[#FF5645]' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>Giới thiệu</button>
+            <button onClick={() => setInfoTab('intro')} className={`flex-1 py-3.5 text-sm font-bold border-b-2 transition-colors ${infoTab === 'intro' ? 'border-[#FF5645] text-[#FF5645]' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>{t('place.info.intro')}</button>
             <button onClick={() => setInfoTab('reviews')} className={`flex-1 py-3.5 text-sm font-bold border-b-2 transition-colors flex items-center justify-center gap-1.5 ${infoTab === 'reviews' ? 'border-[#FF5645] text-[#FF5645]' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>
-              Đánh giá <span className="bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded-md text-[10px]">{reviewStats.total}</span>
+              {t('place.info.reviews')} <span className="bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded-md text-[10px]">{reviewStats.total}</span>
             </button>
             <button onClick={() => setInfoTab('posts')} className={`flex-1 py-3.5 text-sm font-bold border-b-2 transition-colors flex items-center justify-center gap-1.5 ${infoTab === 'posts' ? 'border-[#FF5645] text-[#FF5645]' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>
-              Bài đăng <span className="bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded-md text-[10px]">{placePosts.length}</span>
+              {t('place.info.posts')} <span className="bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded-md text-[10px]">{placePosts.length}</span>
             </button>
           </div>
 
@@ -354,7 +356,7 @@ const PlaceInfoPanel = ({
                     profile={profile}
                     gallery={profile.media?.length > 0 && (
                       <ReviewMediaGrid
-                        alt={`Ảnh ${profile.name}`}
+                        alt={t('place.info.photoOf', { name: profile.name })}
                         media={profile.media.map(m => ({ url: m.url, type: 'IMAGE' }))}
                       />
                     )}
@@ -364,7 +366,7 @@ const PlaceInfoPanel = ({
                   <div className="animate-pulse space-y-3"><div className="h-4 bg-slate-200 rounded w-3/4"></div><div className="h-4 bg-slate-200 rounded w-full"></div></div>
                 ) : wikiText && (
                   <div className="space-y-1.5">
-                    {profile && <p className="text-xs font-bold text-slate-400">Từ Wikipedia</p>}
+                    {profile && <p className="text-xs font-bold text-slate-400">{t('place.info.fromWikipedia')}</p>}
                     <p className="text-slate-600 text-[15px] leading-relaxed font-medium">{wikiText}</p>
                   </div>
                 )}
@@ -377,7 +379,7 @@ const PlaceInfoPanel = ({
                 
                 {/* KHU VỰC 1: TÓM TẮT ĐÁNH GIÁ (Google Maps Style) */}
                 <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-100">
-                  <h4 className="font-bold text-slate-900 mb-4">Tóm tắt bài đánh giá</h4>
+                  <h4 className="font-bold text-slate-900 mb-4">{t('place.info.reviewSummary')}</h4>
                   
                   <div className="flex gap-6 items-center mb-6">
                     {/* Cột trái: Thanh tiến trình */}
@@ -404,7 +406,7 @@ const PlaceInfoPanel = ({
                           <Star key={s} className={`w-3 h-3 ${s <= Math.round(reviewStats.avg) ? 'fill-amber-400 text-amber-400' : 'fill-slate-100 text-slate-200'}`} />
                         ))}
                       </div>
-                      <span className="text-xs font-medium text-sky-700">{reviewStats.total} đánh giá</span>
+                      <span className="text-xs font-medium text-sky-700">{t('place.info.reviewCount', { n: reviewStats.total, count: reviewStats.total })}</span>
                     </div>
                   </div>
 
@@ -415,7 +417,7 @@ const PlaceInfoPanel = ({
                         onClick={() => setShowReviewForm(true)}
                         className="bg-cyan-50 text-cyan-700 font-medium text-sm px-6 py-2 rounded-full flex items-center gap-2 hover:bg-cyan-100 transition-colors"
                       >
-                        <MessageSquare className="w-4 h-4" /> Viết bài đánh giá
+                        <MessageSquare className="w-4 h-4" /> {t('place.info.writeReview')}
                       </button>
                     </div>
                   )}
@@ -425,7 +427,7 @@ const PlaceInfoPanel = ({
                 {showReviewForm && (
                   <div className="bg-white p-4 rounded-2xl border border-cyan-100 shadow-sm relative animate-fade-in">
                     <button onClick={() => setShowReviewForm(false)} className="absolute top-2 right-2 p-1 text-slate-400 hover:bg-slate-100 rounded-full"><X className="w-4 h-4"/></button>
-                    <h4 className="text-sm font-bold text-slate-800 mb-2 text-center">Trải nghiệm của bạn?</h4>
+                    <h4 className="text-sm font-bold text-slate-800 mb-2 text-center">{t('place.info.yourExperience')}</h4>
                     <div className="flex gap-1.5 mb-3 justify-center">
                       {[1, 2, 3, 4, 5].map((star) => (
                         <Star key={star} onClick={() => setNewReviewRating(star)} className={`w-8 h-8 cursor-pointer transition-colors ${star <= newReviewRating ? 'text-amber-400 fill-amber-400' : 'text-slate-200'}`} />
@@ -435,13 +437,13 @@ const PlaceInfoPanel = ({
                       <textarea 
                         value={newReviewText} 
                         onChange={(e) => setNewReviewText(e.target.value)} 
-                        placeholder="Chia sẻ thêm chi tiết (không bắt buộc)..." 
+                        placeholder={t('place.info.detailsPlaceholder')} 
                         className="w-full bg-slate-50 rounded-xl px-4 py-3 text-sm outline-none focus:bg-white focus:ring-2 focus:ring-cyan-500/20 border border-slate-200 transition-all resize-none h-20" 
                       />
                       <MediaPicker files={newReviewFiles} onChange={setNewReviewFiles} disabled={isSubmittingReview} />
                       <div className="flex justify-end mt-1">
                          <button onClick={submitReview} disabled={isSubmittingReview} className="bg-cyan-600 text-white font-bold text-sm px-5 py-2 rounded-full hover:bg-cyan-700 transition-colors disabled:opacity-50 flex items-center gap-2">
-                          {isSubmittingReview ? uploadLabel : <><Send className="w-4 h-4" /> Đăng</>}
+                          {isSubmittingReview ? uploadLabel : <><Send className="w-4 h-4" /> {t('place.info.post')}</>}
                         </button>
                       </div>
                     </div>
@@ -450,14 +452,14 @@ const PlaceInfoPanel = ({
 
                 {/* KHU VỰC 3: DANH SÁCH ĐÁNH GIÁ (Có Xem thêm) */}
                 <div className="space-y-0">
-                  <h4 className="mb-4 font-bold text-slate-900 text-lg">Tất cả các bài đánh giá</h4>
+                  <h4 className="mb-4 font-bold text-slate-900 text-lg">{t('place.info.allReviews')}</h4>
 
                   {placeReviews.error && placeReviews.items.length === 0 ? (
                     <LoadError compact message={placeReviews.error} onRetry={placeReviews.retry} />
                   ) : placeReviews.loading && placeReviews.items.length === 0 ? (
-                    <p className="text-center text-sm text-slate-500 py-6">Đang tải đánh giá...</p>
+                    <p className="text-center text-sm text-slate-500 py-6">{t('place.info.loadingReviews')}</p>
                   ) : placeReviews.items.length === 0 ? (
-                    <p className="text-center text-sm text-slate-500 py-6">Chưa có đánh giá nào.</p>
+                    <p className="text-center text-sm text-slate-500 py-6">{t('place.info.noReviews')}</p>
                   ) : (
                     <div className="space-y-4">
                       {placeReviews.items.map(review => (
@@ -498,7 +500,7 @@ const PlaceInfoPanel = ({
                           <div className="flex items-center gap-6 pt-1">
                             <button onClick={() => placeReviews.toggleLike(review.id)} className={`flex items-center gap-1.5 text-xs font-semibold transition-colors ${review.likedByMe ? 'text-cyan-600' : 'text-slate-600 hover:text-slate-900'}`}>
                               <svg className={`w-4 h-4 ${review.likedByMe ? 'fill-cyan-600' : 'fill-none stroke-current'}`} viewBox="0 0 24 24" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"></path></svg>
-                              Thích {review.likesCount > 0 ? `(${review.likesCount})` : ''}
+                              {t('place.info.like')} {review.likesCount > 0 ? `(${review.likesCount})` : ''}
                             </button>
                           </div>
                         </div>
@@ -512,7 +514,7 @@ const PlaceInfoPanel = ({
                           disabled={placeReviews.loading}
                           className="w-full py-3 mt-2 rounded-full border border-slate-200 text-sm font-semibold text-cyan-700 hover:bg-slate-50 transition-colors"
                         >
-                          {placeReviews.loading ? 'Đang tải...' : 'Xem thêm bài đánh giá'}
+                          {placeReviews.loading ? t('place.info.loading') : t('place.info.moreReviews')}
                         </button>
                       )}
                     </div>
@@ -525,12 +527,12 @@ const PlaceInfoPanel = ({
             {infoTab === 'posts' && (
               <div>
                 {placePostsError ? (
-                  <LoadError compact message="Không tải được bài đăng của địa điểm này." onRetry={onRetryPosts} />
+                  <LoadError compact message={t('place.info.postsFailed')} onRetry={onRetryPosts} />
                 ) : placePosts.length === 0 ? (
                   <div className="text-center py-8 text-slate-400">
                     <ImageIcon className="w-12 h-12 mx-auto mb-3 opacity-50" />
-                    <p className="text-sm font-medium">Chưa có bài check-in nào.</p>
-                    <p className="mt-1 text-xs">Đăng bài ở Cộng đồng và gắn địa điểm này để bài hiện ở đây.</p>
+                    <p className="text-sm font-medium">{t('place.info.noCheckins')}</p>
+                    <p className="mt-1 text-xs">{t('place.info.checkinHint')}</p>
                   </div>
                 ) : (
                   <div className="grid grid-cols-2 gap-3">
@@ -554,7 +556,7 @@ const PlaceInfoPanel = ({
                       }
                       return (
                         <div key={post.id} className="relative aspect-[4/5] rounded-2xl overflow-hidden group cursor-pointer shadow-sm border border-slate-200">
-                          <img src={cloudinaryFit(post.imageUrls[0], 500)} loading="lazy" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" alt="Ảnh check-in" />
+                          <img src={cloudinaryFit(post.imageUrls[0], 500)} loading="lazy" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" alt={t('place.info.checkinPhoto')} />
                           <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex flex-col justify-end p-3 text-white">
                             <span className="text-xs font-bold truncate drop-shadow-md">@{post.authorName}</span>
                           </div>

@@ -2,6 +2,7 @@ import { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { X } from 'lucide-react';
+import { t } from '../../i18n';
 
 /**
  * Hộp thoại của portal: mở/đóng có chuyển động, Esc hoặc bấm nền để đóng (trừ khi `busy`),
@@ -59,7 +60,7 @@ export default function Modal({ open, onClose, title, description, width = 640, 
                 <h2 id={titleId}>{title}</h2>
                 {description && <p>{description}</p>}
               </div>
-              <button type="button" className="portal-icon-button" onClick={onClose} disabled={busy} aria-label="Đóng">
+              <button type="button" className="portal-icon-button" onClick={onClose} disabled={busy} aria-label={t('moderation.portal.close')}>
                 <X size={18} />
               </button>
             </div>

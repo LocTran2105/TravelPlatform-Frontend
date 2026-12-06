@@ -1,5 +1,6 @@
 import { Users } from 'lucide-react';
 import { avatarUrl } from '../utils/cover';
+import { t } from '../i18n';
 
 const MAX_VISIBLE = 3;
 
@@ -37,7 +38,7 @@ const TripMembersStack = ({ members, canOpen, onOpen }) => {
         ))}
         {extra > 0 && (
           <span
-            title={`${extra} thành viên khác`}
+            title={t('misc.stack.others', { n: extra, count: extra })}
             className="relative flex h-10 min-w-[2.5rem] items-center justify-center rounded-full border-2 border-white bg-slate-800 px-1.5 text-xs font-bold text-white shadow-sm"
           >
             +{extra}
@@ -54,7 +55,7 @@ const TripMembersStack = ({ members, canOpen, onOpen }) => {
 
   if (!canOpen) {
     return (
-      <div className="flex items-center" aria-label={`${list.length} thành viên`} data-testid="members-stack">
+      <div className="flex items-center" aria-label={t('misc.stack.members', { n: list.length, count: list.length })} data-testid="members-stack">
         {body}
       </div>
     );
@@ -64,7 +65,7 @@ const TripMembersStack = ({ members, canOpen, onOpen }) => {
     <button
       type="button"
       onClick={onOpen}
-      aria-label={`Xem ${list.length} thành viên của chuyến đi`}
+      aria-label={t('misc.stack.view', { n: list.length })}
       data-testid="members-stack"
       className="flex items-center rounded-full p-0.5 transition-colors hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF5645]/50"
     >

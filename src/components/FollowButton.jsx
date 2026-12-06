@@ -2,6 +2,7 @@ import { useState } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 import { API_BASE_URL } from '../config/api';
+import { t } from '../i18n';
 
 /**
  * Nút theo dõi.
@@ -62,22 +63,22 @@ const FollowButton = ({ targetUsername, initialIsFollowing = false, isFollowingM
         navigate('/login');
         return;
       }
-      setErrorMsg(typeof error.response?.data === 'string' ? error.response.data : 'Không thể thực hiện, vui lòng thử lại.');
+      setErrorMsg(typeof error.response?.data === 'string' ? error.response.data : t('community.follow.failed'));
     } finally {
       setIsLoading(false);
     }
   };
 
-  let label = 'Theo dõi';
+  let label = t('community.follow.follow');
   let tone = 'primary';
   if (isFollowing && isFollowingMe) {
-    label = 'Bạn bè';
+    label = t('community.follow.friends');
     tone = 'neutral';
   } else if (isFollowing) {
-    label = 'Đang theo dõi';
+    label = t('community.follow.following');
     tone = 'neutral';
   } else if (isFollowingMe) {
-    label = 'Theo dõi lại';
+    label = t('community.follow.followBack');
   }
 
   const toneClass =
@@ -91,7 +92,7 @@ const FollowButton = ({ targetUsername, initialIsFollowing = false, isFollowingM
         type="button"
         onClick={handleToggleFollow}
         disabled={isLoading}
-        title={isFollowing ? 'Bấm để hủy theo dõi' : undefined}
+        title={isFollowing ? t('community.follow.unfollowHint') : undefined}
         className={`px-5 py-2 rounded-full font-bold text-sm transition-all duration-300 flex items-center justify-center min-w-[120px] ${toneClass} ${
           isLoading ? 'opacity-50 cursor-not-allowed' : 'active:scale-95'
         }`}
@@ -102,7 +103,7 @@ const FollowButton = ({ targetUsername, initialIsFollowing = false, isFollowingM
               <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
               <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
             </svg>
-            Xử lý...
+            {t('community.follow.working')}
           </span>
         ) : (
           label

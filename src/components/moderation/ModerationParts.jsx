@@ -1,6 +1,7 @@
 import { AlertTriangle, ChevronLeft, ChevronRight, EyeOff, Loader2, Play, Trash2 } from 'lucide-react';
 import { typeLabel, reasonLabel, roleLabel } from '../../utils/moderation';
 import { avatarUrl } from '../../utils/cover';
+import { t } from '../../i18n';
 
 // Các phần giao diện nhỏ dùng chung trong khu kiểm duyệt.
 
@@ -21,12 +22,12 @@ export const StatusBadges = ({ hidden, unavailable }) => (
   <>
     {unavailable && (
       <span className="inline-flex items-center gap-1 rounded-full bg-slate-200 px-2.5 py-0.5 text-xs font-bold text-slate-600">
-        <Trash2 className="h-3 w-3" /> Đã bị xóa
+        <Trash2 className="h-3 w-3" /> {t('moderation.parts.deleted')}
       </span>
     )}
     {hidden && !unavailable && (
       <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-0.5 text-xs font-bold text-rose-600">
-        <EyeOff className="h-3 w-3" /> Đã ẩn
+        <EyeOff className="h-3 w-3" /> {t('moderation.parts.hidden')}
       </span>
     )}
   </>
@@ -57,7 +58,7 @@ export const Avatar = ({ author, size = 'h-9 w-9' }) => {
 };
 
 export const AuthorCell = ({ author }) => {
-  if (!author) return <span className="text-sm text-slate-400">Không rõ tác giả</span>;
+  if (!author) return <span className="text-sm text-slate-400">{t('moderation.parts.unknownAuthor')}</span>;
   const staff = author.role === 'ROLE_ADMIN' || author.role === 'ROLE_MODERATOR';
   return (
     <div className="flex min-w-0 items-center gap-2.5">
@@ -86,7 +87,7 @@ export const MediaGrid = ({ media }) => {
           </div>
         ) : (
           <a key={`${i}-${m.url}`} href={m.url} target="_blank" rel="noreferrer" className="block aspect-square overflow-hidden rounded-xl bg-slate-100">
-            <img src={m.url} alt="Ảnh đính kèm" loading="lazy" className="h-full w-full object-cover transition-transform hover:scale-105" />
+            <img src={m.url} alt={t('moderation.parts.attachment')} loading="lazy" className="h-full w-full object-cover transition-transform hover:scale-105" />
           </a>
         )
       ))}
@@ -94,7 +95,7 @@ export const MediaGrid = ({ media }) => {
   );
 };
 
-export const Spinner = ({ label = 'Đang tải...' }) => (
+export const Spinner = ({ label = t('moderation.parts.loading') }) => (
   <div className="flex items-center justify-center gap-2 py-16 text-sm font-semibold text-slate-500" role="status">
     <Loader2 className="h-5 w-5 animate-spin" /> {label}
   </div>
@@ -107,7 +108,7 @@ export const ErrorBox = ({ message, onRetry }) => (
       <p className="font-semibold">{message}</p>
       {onRetry && (
         <button type="button" onClick={onRetry} className="mt-2 rounded-full bg-white px-3 py-1 text-xs font-bold text-rose-700 ring-1 ring-rose-200 hover:bg-rose-100">
-          Thử lại
+          {t('moderation.parts.retry')}
         </button>
       )}
     </div>
@@ -127,23 +128,23 @@ export const Pagination = ({ page, size, total, onChange }) => {
   const pages = Math.max(1, Math.ceil(total / size));
   if (pages <= 1) return null;
   return (
-    <nav className="mt-6 flex items-center justify-between text-sm" aria-label="Phân trang">
+    <nav className="mt-6 flex items-center justify-between text-sm" aria-label={t('moderation.parts.pagination')}>
       <button
         type="button"
         onClick={() => onChange(page - 1)}
         disabled={page <= 0}
         className="flex items-center gap-1 rounded-full border border-slate-200 bg-white px-4 py-2 font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
       >
-        <ChevronLeft className="h-4 w-4" /> Trước
+        <ChevronLeft className="h-4 w-4" /> {t('moderation.parts.prev')}
       </button>
-      <span className="font-semibold text-slate-500">Trang {page + 1} / {pages}</span>
+      <span className="font-semibold text-slate-500">{t('moderation.parts.pageOf', { page: page + 1, total: pages })}</span>
       <button
         type="button"
         onClick={() => onChange(page + 1)}
         disabled={page >= pages - 1}
         className="flex items-center gap-1 rounded-full border border-slate-200 bg-white px-4 py-2 font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
       >
-        Sau <ChevronRight className="h-4 w-4" />
+        {t('moderation.parts.next')} <ChevronRight className="h-4 w-4" />
       </button>
     </nav>
   );

@@ -4,6 +4,7 @@ import axios from 'axios';
 import { Search } from 'lucide-react';
 import { API_BASE_URL } from '../config/api';
 import { avatarUrl } from '../utils/cover';
+import { t } from '../i18n';
 
 const API_BASE = API_BASE_URL;
 
@@ -55,8 +56,8 @@ const UserSearchBox = () => {
         setResults([]);
         setError(
           err.response?.status === 401
-            ? 'Phiên đăng nhập đã hết hạn, hãy đăng nhập lại.'
-            : 'Không thể tìm kiếm lúc này, vui lòng thử lại.'
+            ? t('community.search.expired')
+            : t('community.search.failed')
         );
         setLoading(false);
       }
@@ -131,10 +132,10 @@ const UserSearchBox = () => {
           }}
           onFocus={() => setOpen(true)}
           onKeyDown={handleKeyDown}
-          placeholder="Tìm người dùng"
+          placeholder={t('community.search.placeholder')}
           autoComplete="off"
           maxLength={50}
-          aria-label="Tìm người dùng theo tên hoặc username"
+          aria-label={t('community.search.label')}
           className="w-full bg-transparent text-sm text-slate-700 placeholder-slate-400 focus:outline-none"
         />
         {loading && (
@@ -147,17 +148,17 @@ const UserSearchBox = () => {
           {!isLoggedIn ? (
             <p className="px-4 py-3 text-sm text-slate-500">
               <Link to="/login" className="font-bold text-[#FF5645] hover:underline">
-                Đăng nhập
+                {t('community.search.login')}
               </Link>{' '}
-              để tìm kiếm người dùng.
+              {t('community.search.loginTo')}
             </p>
           ) : error ? (
             <p className="px-4 py-3 text-sm text-rose-600">{error}</p>
           ) : !hasFreshResults ? (
-            <p className="px-4 py-3 text-sm text-slate-400">Đang tìm...</p>
+            <p className="px-4 py-3 text-sm text-slate-400">{t('community.search.searching')}</p>
           ) : results.length === 0 ? (
             <p className="px-4 py-3 text-sm text-slate-500">
-              Không tìm thấy người dùng nào cho &ldquo;{keyword}&rdquo;.
+              {t('community.search.none', { q: keyword })}
             </p>
           ) : (
             <ul role="listbox">

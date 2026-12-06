@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { TileLayer, useMap } from 'react-leaflet';
 import L from 'leaflet';
+import { t } from '../i18n';
 
 const OSM_ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
-const ESRI_ATTRIBUTION = 'Ảnh vệ tinh &copy; Esri, Maxar, Earthstar Geographics, GIS User Community';
 
 /**
  * LƯU Ý BẢN QUYỀN NỀN BẢN ĐỒ (đồ án/demo):
@@ -32,7 +32,7 @@ const OSM_PROVIDERS = [
   },
   {
     id: 'carto-voyager',
-    label: 'CARTO (dữ liệu OSM)',
+    get label() { return t('misc.tiles.carto'); },
     url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
     attribution: `${OSM_ATTRIBUTION} &copy; <a href="https://carto.com/attributions">CARTO</a>`,
     subdomains: 'abcd',
@@ -52,7 +52,7 @@ const OSM_PROVIDERS = [
 const SATELLITE_PROVIDERS = [
   {
     id: 'google-hybrid',
-    label: 'Vệ tinh Google',
+    get label() { return t('misc.tiles.googleSat'); },
     url: 'https://mt{s}.google.com/vt/lyrs=y&hl=vi&x={x}&y={y}&z={z}', // y = ảnh vệ tinh + nhãn
     attribution: '&copy; Google Maps',
     subdomains: '0123',
@@ -60,9 +60,9 @@ const SATELLITE_PROVIDERS = [
   },
   {
     id: 'esri-imagery',
-    label: 'Vệ tinh Esri',
+    get label() { return t('misc.tiles.esriSat'); },
     url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-    attribution: ESRI_ATTRIBUTION,
+    get attribution() { return t('misc.tiles.esriAttribution'); },
     maxZoom: 20,
     maxNativeZoom: 18, // nhiều vùng ở Việt Nam chỉ có ảnh tới ~z18, phóng to hơn thì kéo giãn ảnh z18
     overlays: [
@@ -76,7 +76,7 @@ const envUrl = import.meta.env?.VITE_MAP_TILE_URL;
 const CUSTOM_PROVIDERS = envUrl
   ? [{
     id: 'custom',
-    label: 'Tùy chỉnh',
+    get label() { return t('misc.tiles.custom'); },
     url: envUrl,
     attribution: import.meta.env?.VITE_MAP_TILE_ATTRIBUTION || OSM_ATTRIBUTION,
     maxZoom: 19,
@@ -167,8 +167,8 @@ function BaseModeToggle({ mode, onChange }) {
         className="leaflet-control"
         style={{ display: 'flex', overflow: 'hidden', borderRadius: 10, boxShadow: '0 1px 4px rgba(0,0,0,0.3)' }}
       >
-        {button('satellite', 'Vệ tinh')}
-        {button('map', 'Bản đồ')}
+        {button('satellite', t('misc.tiles.satellite'))}
+        {button('map', t('misc.tiles.map'))}
       </div>
     </div>
   );
@@ -285,14 +285,14 @@ function ProviderChain({ mode, preset }) {
       {allFailed && (
         <div className="leaflet-top leaflet-left" style={{ left: '50%', transform: 'translateX(-50%)', pointerEvents: 'none' }}>
           <div className="leaflet-control" style={{ marginTop: 12, padding: '6px 12px', borderRadius: 10, background: '#fff7ed', border: '1px solid #fdba74', fontSize: 12, color: '#9a3412', boxShadow: '0 2px 6px rgba(0,0,0,0.15)' }}>
-            Không tải được nền bản đồ từ mọi nguồn. Mạng hiện tại có thể đang chặn máy chủ bản đồ.
+            {t('misc.tiles.allFailed')}
           </div>
         </div>
       )}
       {isFallback && !allFailed && (
         <div className="leaflet-bottom leaflet-left" style={{ pointerEvents: 'none' }}>
           <div className="leaflet-control" style={{ margin: '0 0 6px 8px', padding: '2px 8px', borderRadius: 8, background: 'rgba(255,255,255,0.9)', fontSize: 11, color: '#475569', boxShadow: '0 1px 3px rgba(0,0,0,0.15)' }}>
-            {fellBackToRoadmap ? 'Không tải được ảnh vệ tinh, đang dùng' : 'Nguồn dự phòng:'} {provider.label}
+            {fellBackToRoadmap ? t('misc.tiles.satFallback') : t('misc.tiles.fallback')} {provider.label}
           </div>
         </div>
       )}

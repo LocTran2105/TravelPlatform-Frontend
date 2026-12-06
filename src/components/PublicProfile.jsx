@@ -15,6 +15,7 @@ import { toast } from '../utils/toast';
 import LoadError from './LoadError';
 import PageLoader from './site/PageLoader';
 import { API_BASE_URL } from '../config/api';
+import { t } from '../i18n';
 
 const POSTS_PAGE_SIZE = 12;
 const FOLLOW_PAGE_SIZE = 20; // khớp FollowController
@@ -232,7 +233,7 @@ const PublicProfile = () => {
       });
       setPostsCursor(page.hasMore ? page.nextCursor : null);
     } catch {
-      toast.error('Không tải thêm được bài viết. Vui lòng thử lại.');
+      toast.error(t('misc.profile.morePostsFailed'));
     } finally {
       setLoadingMorePosts(false);
     }
@@ -251,7 +252,7 @@ const PublicProfile = () => {
         return [...prev, ...(data.content || []).filter((f) => !seen.has(f.id))];
       });
     } catch {
-      toast.error('Không tải thêm được danh sách. Vui lòng thử lại.');
+      toast.error(t('misc.profile.moreListFailed'));
     }
   };
 
@@ -262,12 +263,12 @@ const PublicProfile = () => {
         <SiteHeader />
         <main className="mx-auto max-w-xl px-6 py-20 text-center">
           {profileError ? (
-            <LoadError message="Không tải được trang cá nhân này." onRetry={() => setAttempt((n) => n + 1)} />
+            <LoadError message={t('misc.profile.loadFailed')} onRetry={() => setAttempt((n) => n + 1)} />
           ) : (
             <>
-              <h1 className="text-2xl font-bold text-slate-900">Không tìm thấy người dùng</h1>
-              <p className="mt-2 text-sm text-slate-600">Tài khoản @{username} không tồn tại hoặc đã đổi username.</p>
-              <Link to="/community" className="tp-btn-primary mt-6 px-5 py-2.5 text-sm">Về trang Cộng đồng</Link>
+              <h1 className="text-2xl font-bold text-slate-900">{t('misc.profile.notFound')}</h1>
+              <p className="mt-2 text-sm text-slate-600">{t('misc.profile.notFoundText', { username })}</p>
+              <Link to="/community" className="tp-btn-primary mt-6 px-5 py-2.5 text-sm">{t('misc.profile.toCommunity')}</Link>
             </>
           )}
         </main>
@@ -284,7 +285,7 @@ const PublicProfile = () => {
         <aside className="tp-rise w-full md:w-[280px] shrink-0 h-fit rounded-3xl border border-slate-200 bg-white p-6 text-center shadow-sm md:sticky md:top-24">
           <div className="tp-avatar-ring mx-auto flex h-32 w-32 items-center justify-center overflow-hidden rounded-full bg-slate-100">
             {profileUser.avatar ? (
-              <img src={profileUser.avatar} alt="Ảnh đại diện" className="h-full w-full object-cover" />
+              <img src={profileUser.avatar} alt={t('misc.profile.avatar')} className="h-full w-full object-cover" />
             ) : (
               <span className="text-4xl font-bold text-slate-400">{profileUser.fullName.charAt(0).toUpperCase()}</span>
             )}
@@ -295,17 +296,17 @@ const PublicProfile = () => {
           <div className="flex justify-center gap-8 mb-6 border-y border-slate-100 py-4">
             <div className="cursor-pointer group" onClick={() => openFollowModal('followers')}>
               <div className="text-lg font-black group-hover:text-[#FF5645] transition-colors">{followerCount}</div>
-              <div className="text-[11px] font-bold text-slate-400">Người theo dõi</div>
+              <div className="text-[11px] font-bold text-slate-400">{t('misc.profile.followers')}</div>
             </div>
             <div className="cursor-pointer group" onClick={() => openFollowModal('following')}>
               <div className="text-lg font-black group-hover:text-[#FF5645] transition-colors">{followingCount}</div>
-              <div className="text-[11px] font-bold text-slate-400">Đang theo dõi</div>
+              <div className="text-[11px] font-bold text-slate-400">{t('misc.profile.following')}</div>
             </div>
           </div>
 
           {isMyProfile ? (
             <Link to="/settings" className="flex items-center justify-center gap-2 w-full rounded-full bg-slate-100 py-3 text-sm font-bold text-slate-800 hover:bg-slate-200 transition-colors">
-              <Pencil className="h-4 w-4" /> Chỉnh sửa hồ sơ
+              <Pencil className="h-4 w-4" /> {t('misc.profile.edit')}
             </Link>
           ) : (
             <div className="w-full">
@@ -349,14 +350,14 @@ const PublicProfile = () => {
               className={`flex items-center gap-2 pb-3 font-bold transition-all relative ${activeTab === 'trips' ? 'text-[#FF5645]' : 'text-slate-500 hover:text-slate-800'}`}
               onClick={() => setActiveTab('trips')}
             >
-              <Compass className="h-4.5 w-4.5" /> Kế hoạch chuyến đi
+              <Compass className="h-4.5 w-4.5" /> {t('misc.profile.trips')}
               {activeTab === 'trips' && <motion.div layoutId="tp-profile-tab" className="tp-tab-underline" />}
             </button>
             <button 
               className={`flex items-center gap-2 pb-3 font-bold transition-all relative ${activeTab === 'posts' ? 'text-[#FF5645]' : 'text-slate-500 hover:text-slate-800'}`}
               onClick={() => setActiveTab('posts')}
             >
-              <FileText className="h-4.5 w-4.5" /> Bài viết
+              <FileText className="h-4.5 w-4.5" /> {t('misc.profile.posts')}
               {activeTab === 'posts' && <motion.div layoutId="tp-profile-tab" className="tp-tab-underline" />}
             </button>
           </div>
@@ -364,10 +365,10 @@ const PublicProfile = () => {
           {activeTab === 'trips' ? (
              <div className="tp-card-grid grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
                 {tripsError ? (
-                    <LoadError className="col-span-full" message="Không tải được danh sách chuyến đi." onRetry={() => setAttempt((n) => n + 1)} />
+                    <LoadError className="col-span-full" message={t('misc.profile.tripsFailed')} onRetry={() => setAttempt((n) => n + 1)} />
                 ) : trips.length === 0 ? (
                     <div className="col-span-full py-20 text-center">
-                        <p className="text-slate-500 font-medium">Chưa có chuyến đi nào.</p>
+                        <p className="text-slate-500 font-medium">{t('misc.profile.noTrips')}</p>
                     </div>
                 ) : (
                     trips.map(trip => (
@@ -388,11 +389,11 @@ const PublicProfile = () => {
           ) : (
              <div className="tp-card-grid grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
                 {postsError ? (
-                    <LoadError className="col-span-full" message="Không tải được bài viết." onRetry={reloadPosts} />
+                    <LoadError className="col-span-full" message={t('misc.profile.postsFailed')} onRetry={reloadPosts} />
                 ) : posts.length === 0 ? (
                     <div className="col-span-full py-20 text-center">
                         <FileText className="w-12 h-12 text-slate-300 mx-auto mb-4" />
-                        <p className="text-slate-500 font-medium">Người dùng chưa có bài viết nào.</p>
+                        <p className="text-slate-500 font-medium">{t('misc.profile.noPosts')}</p>
                     </div>
                 ) : (
                     posts.map(post => (
@@ -407,7 +408,7 @@ const PublicProfile = () => {
                 {postsCursor && (
                     <div className="col-span-full flex justify-center">
                         <button type="button" onClick={loadMorePosts} disabled={loadingMorePosts} className="tp-btn-ghost px-6 py-2.5 text-sm disabled:opacity-60">
-                          {loadingMorePosts ? 'Đang tải...' : 'Xem thêm bài viết'}
+                          {loadingMorePosts ? t('misc.profile.loading') : t('misc.profile.morePosts')}
                         </button>
                     </div>
                 )}
@@ -419,7 +420,7 @@ const PublicProfile = () => {
       <FollowListModal 
         isOpen={isFollowModalOpen} 
         onClose={() => setIsFollowModalOpen(false)} 
-        title={modalType === 'followers' ? 'Người theo dõi' : 'Đang theo dõi'}
+        title={modalType === 'followers' ? t('misc.profile.followers') : t('misc.profile.following')}
         type={modalType}           // BỔ SUNG DÒNG NÀY
         list={modalType === 'followers' ? followers : following}
         total={modalType === 'followers' ? followerCount : followingCount}

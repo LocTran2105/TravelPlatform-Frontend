@@ -6,6 +6,7 @@ import {
 import { DAY_COLORS, formatFullDate, formatVND } from '../utils/tripDetail';
 import { DAY_LABELS, checkVisitTime, formatDayHours, isoWeekday, visitWarning } from '../utils/openingHours';
 import { getDestPlaceId } from '../utils/place';
+import { t, getLocale } from '../i18n';
 
 // Khối một ngày trong phần Lịch trình của TripDetail. Chỉ hiển thị: state và handler nằm ở TripDetail.
 
@@ -15,15 +16,15 @@ const TIME_OPTIONS = Array.from({ length: 48 }, (_, i) =>
 );
 
 const formatDistance = (m) => (m >= 1000
-  ? `${(m / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} km`
+  ? `${(m / 1000).toLocaleString(getLocale(), { maximumFractionDigits: 1 })} km`
   : `${Math.round(m)} m`);
 
 const formatDuration = (s) => {
   const minutes = Math.max(1, Math.round(s / 60));
-  if (minutes < 60) return `${minutes} phút`;
+  if (minutes < 60) return t('place.day.minutes', { n: minutes });
   const h = Math.floor(minutes / 60);
   const mm = minutes % 60;
-  return mm ? `${h} giờ ${mm} phút` : `${h} giờ`;
+  return mm ? t('place.day.hoursMinutes', { h, m: mm }) : t('place.day.hours', { h });
 };
 
 // Chip "12,4 km · 25 phút" hiện dưới mỗi địa điểm (tới điểm kế tiếp trong ngày)
@@ -32,11 +33,11 @@ const LegChip = ({ leg }) => {
   return (
     <div
       className="flex items-center gap-1.5 mt-3 text-[12px] font-semibold text-slate-400"
-      title={leg.approx ? 'Không tìm được đường bộ, hiển thị khoảng cách đường thẳng' : 'Quãng đường và thời gian lái xe ước tính (chưa tính kẹt xe)'}
+      title={leg.approx ? t('place.day.approxHint') : t('place.day.driveHint')}
     >
       <Car className="w-3.5 h-3.5" />
       {leg.approx
-        ? `≈ ${formatDistance(leg.distance)} · đường thẳng`
+        ? `≈ ${formatDistance(leg.distance)} · ${t('place.day.straightLine')}`
         : `${formatDistance(leg.distance)} · ${formatDuration(leg.duration)}`}
     </div>
   );
@@ -59,28 +60,28 @@ const ItineraryDay = ({
     <div data-day-id={day.id} ref={dayRef} {...getDayDropProps(day)} style={{ '--day': dayColor }}
       data-focused={dropDayId !== day.id && focusedDayId === day.id}
       className={`tp-day-card bg-white border rounded-3xl p-6 shadow-sm transition-all duration-300 ${dropDayId === day.id ? 'border-indigo-400 ring-4 ring-indigo-100 bg-indigo-50/30' : 'border-slate-200'}`}>
-      <h3 className="font-bold text-slate-800 text-lg flex flex-wrap items-center gap-3 mb-6"><span className="tp-day-badge shrink-0 whitespace-nowrap">Ngày {day.dayNumber}</span><span className="text-slate-500">{formatFullDate(day.dayDate)}</span>
-        {dropDayId === day.id && <span className="ml-auto text-xs font-bold text-indigo-600">Thả để thêm vào Ngày {day.dayNumber}</span>}
-        {droppingDayId === day.id && <span className="ml-auto text-xs font-bold text-slate-500">Đang thêm địa điểm…</span>}
+      <h3 className="font-bold text-slate-800 text-lg flex flex-wrap items-center gap-3 mb-6"><span className="tp-day-badge shrink-0 whitespace-nowrap">{t('place.day.dayN', { n: day.dayNumber })}</span><span className="text-slate-500">{formatFullDate(day.dayDate)}</span>
+        {dropDayId === day.id && <span className="ml-auto text-xs font-bold text-indigo-600">{t('place.day.dropHere', { n: day.dayNumber })}</span>}
+        {droppingDayId === day.id && <span className="ml-auto text-xs font-bold text-slate-500">{t('place.day.addingPlace')}</span>}
         {dropDayId !== day.id && droppingDayId !== day.id && dayHasStops(day.id) && (
           <span className="ml-auto flex shrink-0 items-center gap-2 whitespace-nowrap">
             {openOptimize && (day.destinations || []).length >= 2 && (
               <button
                 type="button"
                 onClick={() => openOptimize([day.id])}
-                title="Xếp lại thứ tự và giờ ghé theo quãng đường, giờ mở cửa và khung giờ đẹp"
+                title={t('place.day.optimizeHint')}
                 className="inline-flex items-center gap-1.5 rounded-full border border-[#FF5645]/30 px-3 py-1.5 text-xs font-bold normal-case text-[#FF5645] transition hover:bg-red-50"
               >
-                <Wand2 className="h-3.5 w-3.5" /> Tối ưu
+                <Wand2 className="h-3.5 w-3.5" /> {t('place.day.optimize')}
               </button>
             )}
             <button
               type="button"
               onClick={() => openDayDirections(day.id)}
-              title="Mở chỉ đường cho cả ngày trên Google Maps"
+              title={t('place.day.directionsHint')}
               className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 px-3 py-1.5 text-xs font-bold normal-case text-slate-600 transition hover:border-[#FF5645] hover:text-[#FF5645]"
             >
-              <Navigation className="h-3.5 w-3.5" /> Chỉ đường
+              <Navigation className="h-3.5 w-3.5" /> {t('place.day.directions')}
             </button>
           </span>
         )}
@@ -89,7 +90,7 @@ const ItineraryDay = ({
         const stay = startStayOfDay?.(day);
         return stay ? (
           <p className="-mt-3 mb-5 inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-700">
-            <BedDouble className="h-3.5 w-3.5" /> Xuất phát từ {stay.name}
+            <BedDouble className="h-3.5 w-3.5" /> {t('place.day.startFrom', { name: stay.name })}
           </p>
         ) : null;
       })()}
@@ -98,7 +99,7 @@ const ItineraryDay = ({
         {(!day.destinations || day.destinations.length === 0) ? (
           <div className={`text-center py-6 border-2 border-dashed rounded-2xl ${draggingDestId != null && reorderTarget?.dayId === day.id ? 'border-[#FF5645] bg-red-50/40' : 'border-slate-100'}`}>
             <CheckSquare className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-            <p className="text-sm text-slate-400 font-medium">Bạn chưa thêm địa điểm nào.</p>
+            <p className="text-sm text-slate-400 font-medium">{t('place.day.empty')}</p>
           </div>
         ) : (
           day.destinations.map((dest, idx) => {
@@ -121,7 +122,7 @@ const ItineraryDay = ({
                   if (e.target.closest('button') || e.target.closest('input')) return;
                   selectDestination(dest, idx);
                 }} 
-                title={canEdit ? 'Kéo để sắp xếp lại hoặc chuyển sang ngày khác' : undefined}
+                title={canEdit ? t('place.day.dragHint') : undefined}
                 style={{ animationDelay: `${Math.min(idx, 8) * 60}ms` }}
                 className={`tp-stop-row flex gap-3 items-start group cursor-pointer p-2 -ml-2 rounded-xl transition-all ${draggingDestId === dest.id ? 'opacity-40' : ''} ${isActive ? 'bg-white shadow-sm ring-1 ring-slate-200' : 'hover:bg-slate-50'}`}
               >
@@ -151,7 +152,7 @@ const ItineraryDay = ({
                     <div className="relative shrink-0">
                       <button
                         type="button"
-                        aria-label={`Tùy chọn cho ${dest.placeName}`}
+                        aria-label={t('place.day.optionsFor', { name: dest.placeName })}
                         aria-haspopup="menu"
                         aria-expanded={destMenuId === dest.id}
                         onClick={(e) => { e.stopPropagation(); setDestMenuId(id => (id === dest.id ? null : dest.id)); }}
@@ -167,18 +168,18 @@ const ItineraryDay = ({
                             <button type="button" role="menuitem" disabled={idx === 0 || savingOrder}
                               onClick={() => { setDestMenuId(null); moveDestination(dest.id, day.id, idx - 1); }}
                               className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-40">
-                              <ArrowUp className="w-4 h-4" /> Di chuyển lên
+                              <ArrowUp className="w-4 h-4" /> {t('place.day.moveUp')}
                             </button>
                             <button type="button" role="menuitem" disabled={idx === day.destinations.length - 1 || savingOrder}
                               onClick={() => { setDestMenuId(null); moveDestination(dest.id, day.id, idx + 2); }}
                               className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-40">
-                              <ArrowDown className="w-4 h-4" /> Di chuyển xuống
+                              <ArrowDown className="w-4 h-4" /> {t('place.day.moveDown')}
                             </button>
                             {(tripDays || []).filter(d => d.id !== day.id).map(other => (
                               <button key={other.id} type="button" role="menuitem" disabled={savingOrder}
                                 onClick={() => { setDestMenuId(null); moveDestination(dest.id, other.id, (other.destinations || []).length); }}
                                 className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-40">
-                                <CornerDownRight className="w-4 h-4" /> Chuyển sang Ngày {other.dayNumber}
+                                <CornerDownRight className="w-4 h-4" /> {t('place.day.moveToDay', { n: other.dayNumber })}
                               </button>
                             ))}
                             <div className="my-1 border-t border-slate-100" />
@@ -190,7 +191,7 @@ const ItineraryDay = ({
                               className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold text-red-600 transition hover:bg-red-50 disabled:cursor-wait disabled:opacity-50"
                             >
                               <Trash2 className="w-4 h-4" />
-                              {deletingDestId === dest.id ? 'Đang xóa…' : 'Xóa khỏi lịch trình'}
+                              {deletingDestId === dest.id ? t('place.day.deleting') : t('place.day.removeFromItinerary')}
                             </button>
                           </div>
                         </>
@@ -206,7 +207,7 @@ const ItineraryDay = ({
                       readOnly={!canEdit}
                       onBlur={(e) => { if (canEdit) handleUpdateDestProperty(day.id, dest.id, 'note', e.target.value); }}
                       onKeyDown={(e) => { if (e.key === 'Enter') e.target.blur(); }}
-                      placeholder={canEdit ? 'Thêm ghi chú...' : 'Chưa có ghi chú'} 
+                      placeholder={canEdit ? t('place.day.addNote') : t('place.day.noNote')} 
                       className="w-full bg-transparent text-sm text-slate-700 outline-none mb-3 placeholder:text-slate-400 border-b border-transparent focus:border-slate-300 pb-1"
                     />
                   ) : (
@@ -228,7 +229,7 @@ const ItineraryDay = ({
                         className={`flex items-center gap-1.5 text-[13px] font-bold transition-colors ${isVisited ? 'text-slate-400 hover:text-slate-600' : 'text-indigo-600 hover:text-indigo-800'}`}
                       >
                         <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>
-                        {isVisited ? 'Bỏ đánh dấu' : 'Đã đi'}
+                        {isVisited ? t('place.day.unmarkVisited') : t('place.day.visited')}
                       </button>
 
                       <div className="relative">
@@ -244,7 +245,7 @@ const ItineraryDay = ({
                             onClick={() => openTimePicker(dest)}
                             className="flex items-center gap-1.5 text-[13px] font-semibold text-slate-500 hover:text-slate-800 transition-colors"
                           >
-                            <Clock className="w-3.5 h-3.5" /> Thêm giờ
+                            <Clock className="w-3.5 h-3.5" /> {t('place.day.addTime')}
                           </button>
                         )}
 
@@ -260,7 +261,7 @@ const ItineraryDay = ({
                             >
                               <div className="flex items-center gap-2">
                                 <div className={`flex-1 bg-slate-50 rounded-lg p-2 border transition-colors ${timeDraft.focus === 'start' ? 'border-indigo-400' : 'border-slate-100'}`}>
-                                  <span className="text-[10px] font-bold text-slate-400 block mb-0.5">Giờ bắt đầu</span>
+                                  <span className="text-[10px] font-bold text-slate-400 block mb-0.5">{t('place.day.startTime')}</span>
                                   <input
                                     type="time"
                                     value={timeDraft.start}
@@ -271,7 +272,7 @@ const ItineraryDay = ({
                                 </div>
                                 <span className="text-slate-300 font-medium">—</span>
                                 <div className={`flex-1 bg-slate-50 rounded-lg p-2 border transition-colors ${timeDraft.focus === 'end' ? 'border-indigo-400' : 'border-slate-100'}`}>
-                                  <span className="text-[10px] font-bold text-slate-400 block mb-0.5">Giờ kết thúc</span>
+                                  <span className="text-[10px] font-bold text-slate-400 block mb-0.5">{t('place.day.endTime')}</span>
                                   <input
                                     type="time"
                                     value={timeDraft.end}
@@ -288,7 +289,7 @@ const ItineraryDay = ({
                                   <div className="space-y-1 text-[12px]">
                                     <p className="flex items-center gap-1.5 font-semibold text-slate-500">
                                       <Clock className="w-3.5 h-3.5" />
-                                      Giờ mở cửa {DAY_LABELS[weekday]}: {formatDayHours(placeHours, weekday) || 'chưa có'}
+                                      {t('place.day.openingHours', { day: DAY_LABELS[weekday], hours: formatDayHours(placeHours, weekday) || t('place.day.noHours') })}
                                     </p>
                                     {draftCheck && !draftCheck.ok && (
                                       <p className="flex items-start gap-1.5 font-semibold text-amber-700">
@@ -337,13 +338,13 @@ const ItineraryDay = ({
                                   }}
                                   className="px-5 py-2 bg-slate-100 text-slate-600 font-bold text-sm rounded-full hover:bg-slate-200 transition-colors"
                                 >
-                                  Xóa
+                                  {t('place.day.clear')}
                                 </button>
                                 <button
                                   onClick={() => saveTime(day.id, dest.id)}
                                   className="tp-btn-primary px-5 py-2 text-sm rounded-full"
                                 >
-                                  Lưu
+                                  {t('place.day.save')}
                                 </button>
                               </div>
                             </div>
@@ -363,7 +364,7 @@ const ItineraryDay = ({
                           onClick={() => openExpenseDialog({ destinationId: dest.id })} 
                           className="flex items-center gap-1.5 text-[13px] font-semibold text-slate-500 hover:text-slate-800 transition-colors"
                         >
-                          <span className="font-bold text-sm bg-slate-200 w-4 h-4 rounded-full flex items-center justify-center text-[10px]">$</span> Thêm chi phí
+                          <span className="font-bold text-sm bg-slate-200 w-4 h-4 rounded-full flex items-center justify-center text-[10px]">$</span> {t('place.day.addExpense')}
                         </button>
                       )}
                     </div>
@@ -395,17 +396,15 @@ const ItineraryDay = ({
         <div ref={searchRef} className="relative mt-4 pl-12">
           {searchNotice?.dayId === day.id && (
             <div className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] leading-5 text-amber-800">
-              <p className="font-bold">“{searchNotice.name}” là gợi ý tham khảo của AI</p>
+              <p className="font-bold">{t('place.day.aiSuggestion', { name: searchNotice.name })}</p>
               <p className="mt-0.5">
-                Địa điểm chưa được xác nhận nên vị trí cụ thể chưa có trên bản đồ của chúng tôi;
-                tên và khu vực chỉ dựa trên thông tin từ Internet. Hãy kiểm tra kết quả tìm kiếm bên dưới,
-                nếu đúng địa điểm bạn muốn thì chọn để tự thêm vào ngày này.
+                {t('place.day.aiSuggestionNote')}
               </p>
             </div>
           )}
           <div className="flex items-center border border-[#FF5645] rounded-xl px-4 py-3 bg-white shadow-sm ring-4 ring-[#FF5645]/10">
             <Search className="w-5 h-5 text-[#FF5645] mr-3" />
-            <input type="text" autoFocus placeholder="Tìm quán ăn, khách sạn..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="flex-1 outline-none text-base bg-transparent font-medium" />
+            <input type="text" autoFocus placeholder={t('place.day.searchPlaceholder')} value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="flex-1 outline-none text-base bg-transparent font-medium" />
             <button onClick={() => { setAddingDayId(null); setSearchQuery(''); setSearchNotice(null); }} className="p-1 hover:bg-slate-100 rounded-full"><X className="w-5 h-5 text-slate-400" /></button>
           </div>
           
@@ -419,7 +418,7 @@ const ItineraryDay = ({
                       {place.name}
                       {place.source === 'db' && (
                         <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${place.verified ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>
-                          {place.verified ? 'Đối tác đã xác minh' : 'Có trong hệ thống'}
+                          {place.verified ? t('place.day.verifiedPartner') : t('place.day.inSystem')}
                         </span>
                       )}
                     </p>
@@ -432,7 +431,7 @@ const ItineraryDay = ({
         </div>
       ) : (
         canEdit && <div className="pl-12 mt-2">
-          <button onClick={() => setAddingDayId(day.id)} className="w-full py-3 rounded-xl border-2 border-dashed border-slate-300 text-slate-500 text-sm font-bold hover:border-[#FF5645] hover:text-[#FF5645] hover:bg-orange-50/50 transition-colors flex items-center justify-center gap-2"><Plus className="w-5 h-5" /> Thêm địa điểm vào Ngày {day.dayNumber}</button>
+          <button onClick={() => setAddingDayId(day.id)} className="w-full py-3 rounded-xl border-2 border-dashed border-slate-300 text-slate-500 text-sm font-bold hover:border-[#FF5645] hover:text-[#FF5645] hover:bg-orange-50/50 transition-colors flex items-center justify-center gap-2"><Plus className="w-5 h-5" /> {t('place.day.addToDay', { n: day.dayNumber })}</button>
         </div>
       )}
     </div>

@@ -1,8 +1,7 @@
 // Giờ mở cửa của Partner: dayOfWeek 1 = Thứ 2 ... 7 = Chủ nhật, giờ dạng "HH:mm".
+import { lazyLabels, t } from '../i18n';
 
-export const DAY_LABELS = {
-  1: 'Thứ 2', 2: 'Thứ 3', 3: 'Thứ 4', 4: 'Thứ 5', 5: 'Thứ 6', 6: 'Thứ 7', 7: 'Chủ nhật',
-};
+export const DAY_LABELS = lazyLabels('shared.weekday', [1, 2, 3, 4, 5, 6, 7]);
 
 const toMinutes = (hhmm) => {
   const m = /^(\d{1,2}):(\d{2})/.exec(String(hhmm || ''));
@@ -23,8 +22,8 @@ export const formatDayHours = (hours, dayOfWeek) => {
   const slots = slotsForDay(hours, dayOfWeek);
   if (slots.length === 0) return null;
   const open = slots.filter(s => !s.closed && s.openTime && s.closeTime);
-  if (open.length === 0) return 'Đóng cửa';
-  return open.map(s => `${s.openTime} – ${s.closeTime}${s.closesNextDay ? ' (hôm sau)' : ''}`).join(', ');
+  if (open.length === 0) return t('shared.hours.closed');
+  return open.map(s => `${s.openTime} – ${s.closeTime}${s.closesNextDay ? t('shared.hours.nextDay') : ''}`).join(', ');
 };
 
 /** true khi Partner có khai báo ngày đó và cả ngày đều đóng cửa. */
@@ -43,7 +42,7 @@ export const visitWarning = (hours, dayDate, timeRange) => {
   const [start = '', end = ''] = String(timeRange || '').split(' - ').map(s => s.trim());
   const check = start ? checkVisitTime(hours, weekday, start, end) : null;
   if (check && !check.ok) return check.reason;
-  if (!start && isClosedAllDay(hours, weekday)) return `Quán đóng cửa vào ${DAY_LABELS[weekday]}.`;
+  if (!start && isClosedAllDay(hours, weekday)) return t('shared.hours.closedOn', { day: DAY_LABELS[weekday] });
   return null;
 };
 
@@ -60,7 +59,7 @@ export const checkVisitTime = (hours, dayOfWeek, start, end) => {
   const endMin = toMinutes(end);
   const open = slots.filter(s => !s.closed && s.openTime && s.closeTime);
   const label = DAY_LABELS[dayOfWeek];
-  if (open.length === 0) return { ok: false, reason: `Quán đóng cửa vào ${label}.` };
+  if (open.length === 0) return { ok: false, reason: t('shared.hours.closedOn', { day: label }) };
 
   const fits = open.some((s) => {
     const o = toMinutes(s.openTime);
@@ -69,18 +68,18 @@ export const checkVisitTime = (hours, dayOfWeek, start, end) => {
     return endMin == null || endMin <= c;
   });
   if (fits) return { ok: true, reason: null };
-  return { ok: false, reason: `Ngoài giờ mở cửa (${label}: ${formatDayHours(hours, dayOfWeek)}).` };
+  return { ok: false, reason: t('shared.hours.outside', { day: label, hours: formatDayHours(hours, dayOfWeek) }) };
 };
 
-export const PRICE_LEVEL_LABELS = { 1: 'Bình dân', 2: 'Trung bình', 3: 'Khá cao', 4: 'Cao cấp' };
+export const PRICE_LEVEL_LABELS = lazyLabels('shared.priceLevel', [1, 2, 3, 4]);
 
-const OPERATING_LABELS = { TEMPORARILY_CLOSED: 'Tạm ngưng hoạt động', CLOSED_PERMANENTLY: 'Đã ngừng hoạt động' };
+const OPERATING_LABELS = lazyLabels('shared.operating', ['TEMPORARILY_CLOSED', 'CLOSED_PERMANENTLY']);
 
 /** Nhãn trạng thái mở cửa của hồ sơ Partner; null khi chưa đủ dữ liệu. */
 export const openStatusOf = (profile) => {
   if (!profile) return null;
   if (OPERATING_LABELS[profile.operatingStatus]) return { open: false, label: OPERATING_LABELS[profile.operatingStatus] };
-  if (profile.openNow === true) return { open: true, label: 'Đang mở cửa' };
-  if (profile.openNow === false) return { open: false, label: 'Đang đóng cửa' };
+  if (profile.openNow === true) return { open: true, label: t('shared.hours.openNow') };
+  if (profile.openNow === false) return { open: false, label: t('shared.hours.closedNow') };
   return null;
 };

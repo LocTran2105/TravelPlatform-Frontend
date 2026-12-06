@@ -5,10 +5,14 @@ import { Lock, Eye, EyeOff, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { API_BASE_URL } from '../config/api';
 import SiteThemeToggle from './site/SiteThemeToggle';
 import { passwordError } from '../utils/password';
+import LanguageToggle from './LanguageToggle';
+import { useI18n } from '../i18n';
+import { getApiError } from '../api/axiosClient';
 
 const ResetPassword = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const { t } = useI18n();
   const token = searchParams.get('token'); // Lấy token từ URL
 
   const [password, setPassword] = useState('');
@@ -18,7 +22,7 @@ const ResetPassword = () => {
   // Link thiếu token: báo lỗi ngay từ đầu
   const [message, setMessage] = useState(() => (token
     ? { type: '', text: '' }
-    : { type: 'error', text: 'Đường dẫn không hợp lệ. Vui lòng kiểm tra lại link trong email.' }));
+    : { type: 'error', text: t('auth.reset.invalidLink') }));
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -30,7 +34,7 @@ const ResetPassword = () => {
       return;
     }
     if (password !== confirmPassword) {
-      setMessage({ type: 'error', text: 'Mật khẩu xác nhận không khớp' });
+      setMessage({ type: 'error', text: t('auth.password.mismatch') });
       return;
     }
 
@@ -42,10 +46,10 @@ const ResetPassword = () => {
         newPassword: password
       });
       
-      setMessage({ type: 'success', text: 'Đặt lại mật khẩu thành công! Đang chuyển hướng...' });
+      setMessage({ type: 'success', text: t('auth.reset.success') });
       setTimeout(() => navigate('/login'), 2000);
     } catch (error) {
-      setMessage({ type: 'error', text: error.response?.data || 'Có lỗi xảy ra, token có thể đã hết hạn.' });
+      setMessage({ type: 'error', text: getApiError(error, t('auth.reset.failed')) });
     } finally {
       setIsLoading(false);
     }
@@ -53,7 +57,10 @@ const ResetPassword = () => {
 
   return (
     <div className="tp-site relative min-h-screen w-full flex items-center justify-center !bg-[#070b0a] px-4">
-      <SiteThemeToggle className="tp-icon-button absolute right-5 top-5 z-20" />
+      <div className="absolute right-5 top-5 z-20 flex items-center gap-2">
+        <LanguageToggle className="tp-icon-button" />
+        <SiteThemeToggle className="tp-icon-button" />
+      </div>
       {/* Nền làm mờ giống trang Login */}
       <div className="absolute inset-0 bg-cover bg-center blur-md" style={{ backgroundImage: `url('https://images.unsplash.com/photo-1469474968028-56623f02e42e?q=80&w=2400&auto=format&fit=crop')` }} />
       <div className="absolute inset-0 bg-slate-950/55" />
@@ -63,7 +70,7 @@ const ResetPassword = () => {
           <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-orange-50 text-[#E04B3B]">
             <Lock className="h-6 w-6" />
           </div>
-          <h2 className="text-2xl font-bold text-slate-900">Đặt lại mật khẩu mới</h2>
+          <h2 className="text-2xl font-bold text-slate-900">{t('auth.reset.title')}</h2>
         </div>
 
         {message.text && (
@@ -75,30 +82,30 @@ const ResetPassword = () => {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="mb-1.5 block text-xs font-semibold text-slate-700">Mật khẩu mới</label>
+            <label className="mb-1.5 block text-xs font-semibold text-slate-700">{t('auth.reset.newPassword')}</label>
             <div className="relative">
               <Lock className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
-              <input type={showPassword ? 'text' : 'password'} required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Ít nhất 8 ký tự" className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-11 text-sm focus:border-[#FF5645] focus:bg-white focus:outline-none" />
+              <input type={showPassword ? 'text' : 'password'} required value={password} onChange={(e) => setPassword(e.target.value)} placeholder={t('auth.password.placeholder')} className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-11 text-sm focus:border-[#FF5645] focus:bg-white focus:outline-none" />
             </div>
           </div>
           <div>
-            <label className="mb-1.5 block text-xs font-semibold text-slate-700">Xác nhận mật khẩu</label>
+            <label className="mb-1.5 block text-xs font-semibold text-slate-700">{t('auth.reset.confirm')}</label>
             <div className="relative">
               <Lock className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
               <input type={showPassword ? 'text' : 'password'} required value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} placeholder="••••••••" className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-11 text-sm focus:border-[#FF5645] focus:bg-white focus:outline-none" />
-              <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute inset-y-0 right-0 pr-3.5 text-slate-400 hover:text-slate-600">
+              <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute inset-y-0 right-0 pr-3.5 text-slate-400 hover:text-slate-600" title={showPassword ? t('auth.password.hide') : t('auth.password.show')}>
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
             </div>
           </div>
 
           <button type="submit" disabled={isLoading || !token} className="tp-btn-primary group mt-4 w-full px-4 py-3 text-sm disabled:opacity-60">
-            {isLoading ? <span>Đang xử lý...</span> : <span>Lưu mật khẩu mới</span>}
+            {isLoading ? <span>{t('auth.reset.processing')}</span> : <span>{t('auth.reset.submit')}</span>}
           </button>
         </form>
         
         <div className="mt-5 text-center">
-            <Link to="/login" className="text-sm font-medium text-slate-500 hover:text-[#E04B3B]">Quay lại Đăng nhập</Link>
+            <Link to="/login" className="text-sm font-medium text-slate-500 hover:text-[#E04B3B]">{t('auth.reset.backToLogin')}</Link>
         </div>
       </div>
     </div>

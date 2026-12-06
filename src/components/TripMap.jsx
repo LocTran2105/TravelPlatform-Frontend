@@ -10,6 +10,7 @@ import TripVehicles from './TripVehicles';
 import WeatherLayer from './WeatherLayer';
 import MapDayToolbar from './MapDayToolbar';
 import { DAY_COLORS } from '../utils/tripDetail';
+import { t } from '../i18n';
 
 // Phần bản đồ của TripDetail (chip ngày, chỉ đường, Leaflet, cảnh báo thiếu tọa độ). Chỉ hiển thị.
 
@@ -168,7 +169,7 @@ const TripMap = ({
       id: d.id,
       color: d.color,
       positions: (routeData[d.id]?.segments || []).flatMap(seg => seg.positions || []),
-      stops: d.stops.map(s => ({ lat: s.lat, lng: s.lng, name: s.dest?.placeName || 'Địa điểm' })),
+      stops: d.stops.map(s => ({ lat: s.lat, lng: s.lng, name: s.dest?.placeName || t('misc.map.place') })),
     }))
     .filter(r => r.positions.length >= 2);
   return (
@@ -179,9 +180,9 @@ const TripMap = ({
           summary={(() => {
             const dayIndex = (tripDays || []).findIndex(d => d.id === mapDayId);
             const day = dayIndex >= 0 ? tripDays[dayIndex] : null;
-            const parts = [mapDayMode === 'all' ? 'Cả chuyến' : day ? `Ngày ${day.dayNumber}` : 'Theo cuộn'];
-            if (showWeather && hasWeather) parts.push('Thời tiết');
-            if (directions) parts.push('Chỉ đường');
+            const parts = [mapDayMode === 'all' ? t('misc.map.wholeTrip') : day ? t('misc.map.dayN', { n: day.dayNumber }) : t('misc.map.followScroll')];
+            if (showWeather && hasWeather) parts.push(t('misc.map.weather'));
+            if (directions) parts.push(t('misc.map.directions'));
             return (
               <span className="flex items-center gap-1.5">
                 {day && mapDayMode !== 'all' && <span className="h-2 w-2 rounded-full" style={{ backgroundColor: DAY_COLORS[dayIndex % DAY_COLORS.length] }} />}
@@ -193,8 +194,8 @@ const TripMap = ({
           expandSignal={`${activeDestination?.id ?? ''}|${directions ? 1 : 0}|${mapDayMode}`}
         >
           {[
-            { key: 'auto', label: 'Theo cuộn', title: 'Bản đồ đi theo ngày đang xem trong danh sách' },
-            { key: 'all', label: 'Cả chuyến', title: 'Hiện mọi ngày, mỗi ngày một màu' },
+            { key: 'auto', label: t('misc.map.followScroll'), title: t('misc.map.followScrollHint') },
+            { key: 'all', label: t('misc.map.wholeTrip'), title: t('misc.map.wholeTripHint') },
           ].map(option => (
             <button key={option.key} type="button" title={option.title} onClick={() => setMapDayMode(option.key)}
               className={`shrink-0 rounded-xl px-2.5 py-1 text-xs font-bold transition ${mapDayMode === option.key ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'}`}>
@@ -207,7 +208,7 @@ const TripMap = ({
             const empty = !dayHasStops(day.id);
             return (
               <button key={day.id} type="button" disabled={empty}
-                title={empty ? `Ngày ${day.dayNumber} chưa có địa điểm trên bản đồ` : `Xem lộ trình Ngày ${day.dayNumber}`}
+                title={empty ? t('misc.map.dayEmpty', { n: day.dayNumber }) : t('misc.map.dayRoute', { n: day.dayNumber })}
                 onClick={() => { setMapDayMode(day.id); setActiveDestination(null); }}
                 className={`flex shrink-0 items-center gap-1.5 rounded-xl px-2.5 py-1 text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-40 ${selected ? 'text-white' : 'text-slate-600 hover:bg-slate-100'}`}
                 style={selected ? { backgroundColor: color } : undefined}>
@@ -216,18 +217,18 @@ const TripMap = ({
               </button>
             );
           })}
-          {savingOrder && <span className="shrink-0 px-1 text-[11px] font-semibold text-slate-400">Đang lưu…</span>}
+          {savingOrder && <span className="shrink-0 px-1 text-[11px] font-semibold text-slate-400">{t('misc.map.saving')}</span>}
           <span className="mx-0.5 h-5 w-px shrink-0 bg-slate-200" />
           {hasWeather && (
             <button type="button" onClick={toggleWeather} aria-pressed={showWeather}
-              title={showWeather ? 'Ẩn thời tiết trên bản đồ' : 'Hiện thời tiết dự báo tại các điểm (theo giờ ghé)'}
+              title={showWeather ? t('misc.map.hideWeather') : t('misc.map.showWeather')}
               className={`flex shrink-0 items-center gap-1 rounded-xl px-2.5 py-1 text-xs font-bold transition ${showWeather ? 'bg-sky-600 text-white' : 'text-sky-700 hover:bg-sky-50'}`}>
-              <CloudSun className="h-3.5 w-3.5" /> Thời tiết
+              <CloudSun className="h-3.5 w-3.5" /> {t('misc.map.weather')}
             </button>
           )}
           <button type="button" onClick={() => (directions ? setDirections(null) : openDirections())}
             className={`flex shrink-0 items-center gap-1 rounded-xl px-2.5 py-1 text-xs font-bold transition ${directions ? 'bg-[#FF5645] text-white' : 'text-[#FF5645] hover:bg-red-50'}`}>
-            <Navigation className="h-3.5 w-3.5" /> Chỉ đường
+            <Navigation className="h-3.5 w-3.5" /> {t('misc.map.directions')}
           </button>
         </MapDayToolbar>
       )}
@@ -277,7 +278,7 @@ const TripMap = ({
         {/* Nơi ở của chuyến đi */}
         {stays.filter(s => s.latitude != null && s.longitude != null).map(s => (
           <Marker key={`stay-${s.id}`} position={[Number(s.latitude), Number(s.longitude)]} icon={STAY_ICON} zIndexOffset={-100}>
-            <Tooltip direction="top" offset={[0, -14]}>Nơi ở: {s.name}</Tooltip>
+            <Tooltip direction="top" offset={[0, -14]}>{t('misc.map.stay', { name: s.name })}</Tooltip>
           </Marker>
         ))}
 
@@ -334,12 +335,12 @@ const TripMap = ({
       {showWeather && hasWeather && (
         <div key={`credit-${weatherReplay}`} className="wx-credit pointer-events-none absolute bottom-2 left-2 z-[900] flex max-w-[calc(100%-1rem)] items-center gap-1.5 rounded-full bg-white/95 px-3 py-1 text-[11px] font-semibold text-slate-800 shadow-md ring-1 ring-black/10">
           <CloudSun className="h-3.5 w-3.5 shrink-0 text-sky-600" />
-          <span className="truncate">Thời tiết là <strong>dự báo tham khảo</strong> từ Open-Meteo / MET Norway, có thể khác thực tế</span>
+          <span className="truncate">{t('misc.map.weatherCreditBefore')} <strong>{t('misc.map.weatherCreditStrong')}</strong> {t('misc.map.weatherCreditAfter')}</span>
         </div>
       )}
       {unmappedDestinations.length > 0 && (
         <div className="absolute left-4 right-4 bottom-4 z-[900] rounded-xl bg-white/95 border border-amber-200 shadow-lg px-3 py-2 text-xs text-amber-800">
-          <strong>{unmappedDestinations.length} địa điểm chưa xác định được tọa độ:</strong>{' '}
+          <strong>{t('misc.map.unmapped', { n: unmappedDestinations.length, count: unmappedDestinations.length })}</strong>{' '}
           {unmappedDestinations.slice(0, 3).join(', ')}
           {unmappedDestinations.length > 3 ? '…' : ''}
         </div>

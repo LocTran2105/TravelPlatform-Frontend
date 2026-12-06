@@ -12,6 +12,8 @@ import { adminApi } from '../../api/adminApi';
 import ResilientTileLayer from '../../components/ResilientTileLayer';
 import { getApiError } from '../../api/axiosClient';
 import { confirmDialog } from '../../utils/dialog';
+import { getLocale, t } from '../../i18n';
+import { businessTypeLabel } from '../../utils/portalFormat';
 
 const PAGE_SIZE = 20;
 const listOf = (data) => Array.isArray(data)
@@ -19,15 +21,15 @@ const listOf = (data) => Array.isArray(data)
   : data?.content || data?.items || data?.data || [];
 
 const statusMeta = (status) => String(status || '').toUpperCase() === 'APPROVED'
-  ? ['Đã duyệt', 'success']
+  ? [t('admin.subs.status.APPROVED'), 'success']
   : String(status || '').toUpperCase() === 'REJECTED'
-    ? ['Từ chối', 'danger']
-    : ['Chờ duyệt', 'warning'];
+    ? [t('admin.subs.status.REJECTED'), 'danger']
+    : [t('admin.subs.status.PENDING'), 'warning'];
 
 const formatDate = (value) => {
   if (!value) return '—';
   const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? String(value) : parsed.toLocaleString('vi-VN');
+  return Number.isNaN(parsed.getTime()) ? String(value) : parsed.toLocaleString(getLocale());
 };
 
 const safeSnapshot = (value) => {
@@ -42,12 +44,8 @@ const safeSnapshot = (value) => {
 };
 
 const valueOrDash = (value) => value === null || value === undefined || value === '' ? '—' : String(value);
-const dayName = (day) => ({ 1: 'Thứ 2', 2: 'Thứ 3', 3: 'Thứ 4', 4: 'Thứ 5', 5: 'Thứ 6', 6: 'Thứ 7', 7: 'Chủ nhật' })[Number(day)] || `Ngày ${day}`;
-const typeName = (type) => ({
-  HOTEL: 'Khách sạn', HOMESTAY: 'Homestay', RESORT: 'Resort', HOSTEL: 'Hostel', APARTMENT: 'Căn hộ lưu trú',
-  RESTAURANT: 'Nhà hàng', EATERY: 'Quán ăn', CAFE: 'Quán cà phê', COFFEE_SHOP: 'Cửa hàng cà phê',
-  ATTRACTION: 'Điểm tham quan', TOURIST_SITE: 'Khu du lịch', SPA: 'Spa', SHOP: 'Cửa hàng', OTHER: 'Khác',
-})[type] || type || '—';
+const dayName = (day) => (Number(day) >= 1 && Number(day) <= 7 ? t(`shared.weekday.${Number(day)}`) : t('admin.subs.dayN', { n: day }));
+const typeName = (type) => (type ? businessTypeLabel(type) : '—');
 
 // Ghim dạng giọt nước vẽ bằng SVG: mũi nhọn nằm ĐÚNG giữa đáy icon (14, 38) nên iconAnchor trùng tọa độ thật.
 // (Bản cũ xoay một ô vuông 45°, mũi nhọn rơi thấp hơn điểm neo ~10px -> marker trông lệch so với OpenStreetMap.)
@@ -115,7 +113,7 @@ function AdminDecisionMap({
       <KeepMarkerInView position={partnerPosition} />
       {showOriginal && (
         <Marker position={originalPosition} icon={originalPin} zIndexOffset={-100}>
-          <Popup>Vị trí gốc Partner gửi</Popup>
+          <Popup>{t('admin.subs.originalPin')}</Popup>
         </Marker>
       )}
       {partnerPosition && (
@@ -132,7 +130,7 @@ function AdminDecisionMap({
             },
           }}
         >
-          <Popup>{placeMode === 'PARTNER' ? 'Vị trí Admin xác nhận (kéo để chỉnh)' : 'Vị trí Partner gửi'}</Popup>
+          <Popup>{placeMode === 'PARTNER' ? t('admin.subs.adminPin') : t('admin.subs.partnerPin')}</Popup>
         </Marker>
       )}
       {candidates.map((candidate) => {
@@ -144,9 +142,9 @@ function AdminDecisionMap({
             eventHandlers={{ click: () => onSelectOsm(candidate.id) }}>
             <Popup>
               <strong>{candidate.name}</strong><br />
-              {candidate.address || 'Chưa có địa chỉ'}<br />
+              {candidate.address || t('admin.common.noAddress')}<br />
               <button type="button" onClick={() => onSelectOsm(candidate.id)} style={{ marginTop: 6, color: 'var(--p-osm)', fontWeight: 700 }}>
-                Chọn POI này
+                {t('admin.subs.pickPoi')}
               </button>
             </Popup>
           </Marker>
@@ -219,7 +217,7 @@ export default function AdminSubmissions() {
       setRows(listOf(result));
       setTotals({ pages: totalPages, items: result.totalElements ?? listOf(result).length });
     } catch (err) {
-      setError(getApiError(err, 'Không tải được hàng chờ xác minh địa điểm.'));
+      setError(getApiError(err, t('admin.subs.loadFailed')));
     } finally {
       setLoading(false);
     }
@@ -240,7 +238,7 @@ export default function AdminSubmissions() {
       const result = await adminApi.getOsmCandidates(submissionId, { radiusMeters: 2000 });
       setOsmCandidates(listOf(result));
     } catch (err) {
-      setOsmError(getApiError(err, 'Không tìm được POI OSM quanh vị trí này. Admin vẫn có thể xác nhận vị trí PARTNER.'));
+      setOsmError(getApiError(err, t('admin.subs.osmFailed')));
     } finally {
       setOsmLoading(false);
     }
@@ -308,19 +306,19 @@ export default function AdminSubmissions() {
   const review = async (row, action) => {
     const note = reviewNote.trim();
     if (action === 'reject' && !note) {
-      setError('Vui lòng nhập lý do từ chối hoặc nội dung cần Partner cập nhật.');
+      setError(t('admin.subs.noteRequired'));
       return;
     }
 
     let approvalDecision = null;
     if (action === 'approve') {
       if (placeMode !== 'OSM' && placeMode !== 'PARTNER') {
-        setError('Admin phải chủ động chọn Liên kết OSM hoặc Tạo Place PARTNER trước khi phê duyệt.');
+        setError(t('admin.subs.pickMode'));
         return;
       }
       if (placeMode === 'OSM') {
         if (!selectedOsmPlaceId) {
-          setError('Hãy chọn một POI OSM trên bản đồ hoặc chuyển sang xác nhận vị trí PARTNER.');
+          setError(t('admin.subs.pickOsm'));
           return;
         }
         approvalDecision = {
@@ -335,7 +333,7 @@ export default function AdminSubmissions() {
         const lng = Number(partnerLongitude);
         if (!partnerLatitude || !partnerLongitude || !Number.isFinite(lat) || !Number.isFinite(lng)
             || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
-          setError('Vị trí PARTNER cần latitude và longitude hợp lệ. Nhấn lên bản đồ để xác nhận vị trí.');
+          setError(t('admin.subs.badPartnerCoords'));
           return;
         }
         approvalDecision = {
@@ -350,14 +348,14 @@ export default function AdminSubmissions() {
 
     const title = row.businessName || selectedSnapshot.name || `#${row.businessId || row.id}`;
     const confirmation = placeMode === 'OSM'
-      ? `Liên kết với OSM POI đã chọn và phê duyệt địa điểm "${title}"?`
-      : `Tạo Place PARTNER tại tọa độ đã xác nhận và phê duyệt địa điểm "${title}"?`;
+      ? t('admin.subs.confirmOsm', { title })
+      : t('admin.subs.confirmPartner', { title });
     if (action === 'approve' && !(await confirmDialog({
-      title: 'Phê duyệt địa điểm?', message: confirmation, tone: 'success', icon: 'approve', confirmText: 'Phê duyệt',
+      title: t('admin.subs.approveTitle'), message: confirmation, tone: 'success', icon: 'approve', confirmText: t('admin.subs.approve'),
     }))) return;
     if (action === 'reject' && !(await confirmDialog({
-      title: 'Từ chối hồ sơ?', message: `Từ chối hồ sơ "${title}" và gửi phản hồi cho Partner?`,
-      tone: 'danger', icon: 'reject', confirmText: 'Từ chối',
+      title: t('admin.subs.rejectTitle'), message: t('admin.subs.rejectText', { title }),
+      tone: 'danger', icon: 'reject', confirmText: t('admin.subs.reject'),
     }))) return;
 
     setBusyId(row.id);
@@ -372,13 +370,13 @@ export default function AdminSubmissions() {
       refreshPortalCounts();
       setNotice(action === 'approve'
         ? (approvalDecision.placeProvider === 'OSM'
-          ? 'Đã xác nhận liên kết OSM, duyệt Business và duyệt ảnh trong hồ sơ.'
-          : 'Đã tạo Place PARTNER tại vị trí Admin xác nhận, duyệt Business và duyệt ảnh trong hồ sơ.')
-        : 'Đã từ chối và gửi phản hồi cho Partner.');
+          ? t('admin.subs.approvedOsm')
+          : t('admin.subs.approvedPartner'))
+        : t('admin.subs.rejected'));
       setSelected(null);
       await load();
     } catch (err) {
-      setError(getApiError(err, 'Không xử lý được yêu cầu xác minh.'));
+      setError(getApiError(err, t('admin.subs.actionFailed')));
     } finally {
       setBusyId(null);
     }
@@ -388,11 +386,11 @@ export default function AdminSubmissions() {
     <div className="portal-page">
       <div className="portal-page-heading">
         <div>
-          <h1>Duyệt thông tin địa điểm</h1>
-          <p>Kiểm tra hồ sơ Partner gửi lên, đối chiếu thông tin thực tế trước khi đưa vào nguồn dữ liệu công khai.</p>
+          <h1>{t('admin.subs.title')}</h1>
+          <p>{t('admin.subs.subtitle')}</p>
         </div>
         <button className="portal-secondary-button" onClick={load} disabled={loading}>
-          <RefreshCw size={16} className={loading ? 'portal-spin' : ''} /> Làm mới
+          <RefreshCw size={16} className={loading ? 'portal-spin' : ''} /> {t('admin.common.refresh')}
         </button>
       </div>
 
@@ -400,43 +398,43 @@ export default function AdminSubmissions() {
       {notice && <div className="portal-alert success"><Check size={16} />{notice}</div>}
 
       <div className="portal-review-guidance">
-        <strong>Checklist xác minh:</strong>
-        <span>Tên và loại địa điểm</span>
-        <span>Địa chỉ và tọa độ</span>
-        <span>Ảnh thực tế</span>
-        <span>Giờ hoạt động / lưu ý</span>
-        <span>Giá và thời gian áp dụng (nếu có)</span>
+        <strong>{t('admin.subs.checklist')}</strong>
+        <span>{t('admin.subs.check1')}</span>
+        <span>{t('admin.subs.check2')}</span>
+        <span>{t('admin.subs.check3')}</span>
+        <span>{t('admin.subs.check4')}</span>
+        <span>{t('admin.subs.check5')}</span>
       </div>
 
       <div className="portal-filter-row">
-        <label>Trạng thái</label>
+        <label>{t('admin.common.status')}</label>
         <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(0); }}>
-          <option value="PENDING">Chờ duyệt</option>
-          <option value="APPROVED">Đã duyệt</option>
-          <option value="REJECTED">Đã từ chối</option>
-          <option value="ALL">Tất cả</option>
+          <option value="PENDING">{t('admin.subs.status.PENDING')}</option>
+          <option value="APPROVED">{t('admin.subs.status.APPROVED')}</option>
+          <option value="REJECTED">{t('admin.subs.filterRejected')}</option>
+          <option value="ALL">{t('admin.common.all')}</option>
         </select>
-        <span>{totals.items} yêu cầu</span>
+        <span>{t('admin.subs.count', { count: totals.items })}</span>
       </div>
 
       <section className="portal-panel portal-table-panel">
         {loading ? (
-          <SkeletonTable rows={5} columns={5} label="Đang tải yêu cầu" />
+          <SkeletonTable rows={5} columns={5} label={t('admin.subs.loading')} />
         ) : rows.length === 0 ? (
           <div className="portal-empty">
             <div className="portal-empty-icon"><FileCheck2 size={26} /></div>
-            <strong>Không có yêu cầu xét duyệt</strong>
-            <span>Chưa có địa điểm nào cần xử lý theo bộ lọc.</span>
+            <strong>{t('admin.subs.empty')}</strong>
+            <span>{t('admin.subs.emptyText')}</span>
           </div>
         ) : (
           <div className="portal-table-wrap">
             <table className="portal-table">
-              <thead><tr><th>Địa điểm</th><th>Partner</th><th>Loại yêu cầu</th><th>Ngày gửi</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+              <thead><tr><th>{t('admin.subs.colPlace')}</th><th>Partner</th><th>{t('admin.subs.colType')}</th><th>{t('admin.subs.colDate')}</th><th>{t('admin.common.status')}</th><th>{t('admin.common.actions')}</th></tr></thead>
               <tbody>
                 {rows.map((row) => {
                   const [label, tone] = statusMeta(row.status);
                   const snapshot = safeSnapshot(row.submissionData);
-                  const businessName = row.businessName || snapshot.name || `Địa điểm #${row.businessId || row.id}`;
+                  const businessName = row.businessName || snapshot.name || t('admin.subs.placeId', { id: row.businessId || row.id });
                   return (
                     <tr key={row.id}>
                       <td><strong>{businessName}</strong><small>Submission #{row.id}</small></td>
@@ -446,10 +444,10 @@ export default function AdminSubmissions() {
                       <td><span className={`portal-status ${tone}`}>{label}</span></td>
                       <td>
                         <div className="portal-row-actions">
-                          <button className="portal-small-button" onClick={() => openDetail(row)} title="Xem hồ sơ"><Eye size={15} /></button>
+                          <button className="portal-small-button" onClick={() => openDetail(row)} title={t('admin.subs.view')}><Eye size={15} /></button>
                           {String(row.status || '').toUpperCase() === 'PENDING' && (
                             <>
-                              <button className="portal-small-button accent" disabled={busyId === row.id} onClick={() => { openDetail(row); setReviewNote(''); }} title="Xem và phê duyệt"><Check size={15} /></button>
+                              <button className="portal-small-button accent" disabled={busyId === row.id} onClick={() => { openDetail(row); setReviewNote(''); }} title={t('admin.subs.viewApprove')}><Check size={15} /></button>
                             </>
                           )}
                         </div>
@@ -466,10 +464,10 @@ export default function AdminSubmissions() {
       {totals.pages > 1 && (
         <div className="portal-filter-row" style={{ justifyContent: 'flex-end' }}>
           <button type="button" className="portal-small-button" disabled={loading || page === 0}
-            onClick={() => setPage((p) => p - 1)} title="Trang trước"><ChevronLeft size={15} /></button>
-          <span>Trang {page + 1} / {totals.pages}</span>
+            onClick={() => setPage((p) => p - 1)} title={t('admin.common.prevPage')}><ChevronLeft size={15} /></button>
+          <span>{t('admin.common.pageOf', { page: page + 1, total: totals.pages })}</span>
           <button type="button" className="portal-small-button" disabled={loading || page >= totals.pages - 1}
-            onClick={() => setPage((p) => p + 1)} title="Trang sau"><ChevronRight size={15} /></button>
+            onClick={() => setPage((p) => p + 1)} title={t('admin.common.nextPage')}><ChevronRight size={15} /></button>
         </div>
       )}
 
@@ -478,40 +476,40 @@ export default function AdminSubmissions() {
           <div className="portal-modal" style={{ width: 'min(1050px, 96vw)', maxHeight: '92vh', overflowY: 'auto' }}>
             <div className="portal-modal-header">
               <div>
-                <div className="portal-eyebrow">Yêu cầu #{selected.id}</div>
-                <h2>{selectedSnapshot.name || selected.businessName || `Địa điểm #${selected.businessId}`}</h2>
-                <p>Partner gửi lúc {formatDate(selected.submittedAt)} · {selected.submittedByEmail || 'Không có email người gửi'}</p>
+                <div className="portal-eyebrow">{t('admin.subs.requestId', { id: selected.id })}</div>
+                <h2>{selectedSnapshot.name || selected.businessName || t('admin.subs.placeId', { id: selected.businessId })}</h2>
+                <p>{t('admin.subs.sentBy', { date: formatDate(selected.submittedAt), email: selected.submittedByEmail || t('admin.subs.noSender') })}</p>
               </div>
-              <button type="button" className="portal-icon-button" onClick={() => setSelected(null)} disabled={Boolean(busyId)} aria-label="Đóng"><X size={20} /></button>
+              <button type="button" className="portal-icon-button" onClick={() => setSelected(null)} disabled={Boolean(busyId)} aria-label={t('admin.common.close')}><X size={20} /></button>
             </div>
 
             {!snapshotIsDetailed && (
               <div className="portal-alert warning" style={{ marginBottom: 16 }}>
-                Hồ sơ này được gửi trước khi snapshot có ảnh, giờ hoạt động và ghi chú. Admin chỉ có thể xem các trường cơ bản đã được lưu trong lần gửi đó.
+                {t('admin.subs.oldSnapshot')}
               </div>
             )}
 
             <section style={{ marginBottom: 22 }}>
-              <h3>Thông tin địa điểm</h3>
+              <h3>{t('admin.subs.info')}</h3>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 10 }}>
-                <DetailField label="Tên địa điểm" value={selectedSnapshot.name || selected.businessName} />
-                <DetailField label="Loại hình" value={typeName(selectedSnapshot.businessType || selected.businessType)} />
-                <DetailField label="Mô tả ngắn" value={selectedSnapshot.shortDescription} />
-                <DetailField label="Mức giá tham khảo" value={selectedSnapshot.priceLevel ? `${selectedSnapshot.priceLevel}/4` : 'Chưa khai báo'} />
-                <DetailField label="Địa chỉ" value={[
+                <DetailField label={t('admin.subs.name')} value={selectedSnapshot.name || selected.businessName} />
+                <DetailField label={t('admin.subs.type')} value={typeName(selectedSnapshot.businessType || selected.businessType)} />
+                <DetailField label={t('admin.subs.shortDesc')} value={selectedSnapshot.shortDescription} />
+                <DetailField label={t('admin.subs.priceLevel')} value={selectedSnapshot.priceLevel ? `${selectedSnapshot.priceLevel}/4` : t('admin.subs.notDeclared')} />
+                <DetailField label={t('admin.subs.address')} value={[
                   selectedSnapshot.address, selectedSnapshot.ward, selectedSnapshot.district,
                   selectedSnapshot.city, selectedSnapshot.province,
                 ].filter(Boolean).join(', ')} />
-                <DetailField label="Tọa độ" value={selectedSnapshot.latitude != null && selectedSnapshot.longitude != null
-                  ? `${selectedSnapshot.latitude}, ${selectedSnapshot.longitude}` : 'Chưa khai báo'} />
-                <DetailField label="Điện thoại" value={selectedSnapshot.phoneNumber} />
+                <DetailField label={t('admin.subs.coords')} value={selectedSnapshot.latitude != null && selectedSnapshot.longitude != null
+                  ? `${selectedSnapshot.latitude}, ${selectedSnapshot.longitude}` : t('admin.subs.notDeclared')} />
+                <DetailField label={t('admin.subs.phone')} value={selectedSnapshot.phoneNumber} />
                 <DetailField label="Email" value={selectedSnapshot.email} />
                 <DetailField label="Website" value={selectedSnapshot.websiteUrl} />
                 <DetailField label="Facebook" value={selectedSnapshot.facebookUrl} />
                 <DetailField label="Instagram" value={selectedSnapshot.instagramUrl} />
-                <DetailField label="Trạng thái vận hành" value={selectedSnapshot.operatingStatus} />
+                <DetailField label={t('admin.subs.operating')} value={selectedSnapshot.operatingStatus} />
               </div>
-              {selectedSnapshot.description && <div style={{ marginTop: 10, padding: 12, background: 'var(--p-sunken)', borderRadius: 10 }}><strong>Mô tả chi tiết</strong><p style={{ whiteSpace: 'pre-wrap', marginBottom: 0 }}>{selectedSnapshot.description}</p></div>}
+              {selectedSnapshot.description && <div style={{ marginTop: 10, padding: 12, background: 'var(--p-sunken)', borderRadius: 10 }}><strong>{t('admin.subs.fullDesc')}</strong><p style={{ whiteSpace: 'pre-wrap', marginBottom: 0 }}>{selectedSnapshot.description}</p></div>}
               {selectedSnapshot.latitude != null && selectedSnapshot.longitude != null && (
                 <a
                   href={`https://www.openstreetmap.org/?mlat=${encodeURIComponent(selectedSnapshot.latitude)}&mlon=${encodeURIComponent(selectedSnapshot.longitude)}#map=17/${encodeURIComponent(selectedSnapshot.latitude)}/${encodeURIComponent(selectedSnapshot.longitude)}`}
@@ -519,43 +517,43 @@ export default function AdminSubmissions() {
                   rel="noreferrer"
                   className="portal-inline-link"
                   style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginTop: 10 }}
-                ><MapPin size={15} /> Kiểm tra tọa độ trên OpenStreetMap</a>
+                ><MapPin size={15} /> {t('admin.subs.checkOsm')}</a>
               )}
             </section>
 
             <section style={{ marginBottom: 22, padding: 16, border: '1px solid var(--p-line)', borderRadius: 14, background: 'var(--p-sunken)' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
                 <div>
-                  <h3 style={{ marginBottom: 5 }}>Kiểm tra bản đồ và xác nhận Place</h3>
+                  <h3 style={{ marginBottom: 5 }}>{t('admin.subs.mapTitle')}</h3>
                   <p style={{ color: 'var(--p-muted)', fontSize: 13, margin: 0 }}>
-                    Admin chọn địa điểm có sẵn trên bản đồ (OSM hoặc Overture) đúng với Business; nếu chưa có, xác nhận tọa độ Partner để tạo Place PARTNER.
+                    {t('admin.subs.mapText')}
                   </p>
                 </div>
                 <button type="button" className="portal-secondary-button" onClick={() => loadOsmCandidates(selected.id)} disabled={osmLoading}>
-                  <Search size={15} /> {osmLoading ? 'Đang tìm OSM...' : 'Tìm lại POI OSM'}
+                  <Search size={15} /> {osmLoading ? t('admin.subs.searchingOsm') : t('admin.subs.searchOsm')}
                 </button>
               </div>
 
               <div style={{ display: 'flex', gap: 9, flexWrap: 'wrap', margin: '14px 0' }}>
                 <button type="button" className={placeMode === 'OSM' ? 'portal-primary-button' : 'portal-secondary-button'}
                   onClick={() => setPlaceMode('OSM')}>
-                  <MapPin size={15} /> Liên kết điểm có sẵn
+                  <MapPin size={15} /> {t('admin.subs.linkExisting')}
                 </button>
                 <button type="button" className={placeMode === 'PARTNER' ? 'portal-primary-button' : 'portal-secondary-button'}
                   onClick={() => { setPlaceMode('PARTNER'); setSelectedOsmPlaceId(''); }}>
-                  <LocateFixed size={15} /> Tạo Place PARTNER
+                  <LocateFixed size={15} /> {t('admin.subs.createPartner')}
                 </button>
               </div>
 
               {osmError && <div className="portal-alert warning" style={{ marginBottom: 12 }}>{osmError}</div>}
               {placeMode === 'OSM' && (
                 <div style={{ marginBottom: 12, padding: 12, borderRadius: 10, background: 'var(--p-osm-bg)', color: 'var(--p-osm)', fontSize: 13 }}>
-                  Chọn đúng địa điểm (OSM/Overture) bên dưới hoặc bấm marker màu tím trên bản đồ. Chỉ địa điểm được Admin chọn mới được liên kết.
+                  {t('admin.subs.osmHint')}
                 </div>
               )}
               {placeMode === 'PARTNER' && (
                 <div style={{ marginBottom: 12, padding: 12, borderRadius: 10, background: 'var(--p-info-bg)', color: 'var(--p-info)', fontSize: 13 }}>
-                  Tọa độ ban đầu lấy từ Partner/Google Maps. Nhấn trực tiếp lên bản đồ để chỉnh và xác nhận vị trí thực tế; dữ liệu sẽ được lưu với provider = PARTNER, không giả làm OSM.
+                  {t('admin.subs.partnerHint')}
                 </div>
               )}
 
@@ -563,15 +561,15 @@ export default function AdminSubmissions() {
                 <div style={{ minWidth: 0 }}>
                   {placeMode === 'OSM' ? (
                     <>
-                      <strong style={{ display: 'block', marginBottom: 8, fontSize: 13 }}>Địa điểm có sẵn tìm được ({osmCandidates.length})</strong>
-                      {osmLoading ? <div className="portal-empty" style={{ minHeight: 100 }}>Đang truy vấn Overpass...</div>
+                      <strong style={{ display: 'block', marginBottom: 8, fontSize: 13 }}>{t('admin.subs.found', { count: osmCandidates.length })}</strong>
+                      {osmLoading ? <div className="portal-empty" style={{ minHeight: 100 }}>{t('admin.subs.querying')}</div>
                         : osmCandidates.length === 0 ? (
                           <div className="portal-alert warning">
-                            {osmError ? 'Chưa kiểm tra được POI OSM (xem thông báo phía trên).' : 'Không tìm thấy POI OSM phù hợp trong bán kính tìm kiếm.'}
-                            {' '}Nếu đã xác minh vị trí, hãy dùng Place PARTNER.
+                            {osmError ? t('admin.subs.osmUnchecked') : t('admin.subs.osmNone')}
+                            {' '}{t('admin.subs.usePartner')}
                             <button type="button" className="portal-secondary-button" style={{ marginTop: 8 }}
                               onClick={() => { setPlaceMode('PARTNER'); setSelectedOsmPlaceId(''); }}>
-                              <LocateFixed size={15} /> Chuyển sang Tạo Place PARTNER
+                              <LocateFixed size={15} /> {t('admin.subs.switchPartner')}
                             </button>
                           </div>
                         )
@@ -582,11 +580,11 @@ export default function AdminSubmissions() {
                                 <button key={candidate.id} type="button" onClick={() => { setSelectedOsmPlaceId(String(candidate.id)); setPlaceMode('OSM'); }}
                                   style={{ textAlign: 'left', padding: 11, borderRadius: 11, border: active ? '2px solid var(--p-osm)' : '1px solid var(--p-line)', background: active ? 'var(--p-osm-bg)' : 'var(--p-raised)', cursor: 'pointer' }}>
                                   <strong style={{ display: 'block', color: 'var(--p-ink)', fontSize: 13 }}>{candidate.name}</strong>
-                                  <span style={{ display: 'block', color: 'var(--p-muted)', fontSize: 11, marginTop: 3 }}>{candidate.address || 'Chưa có địa chỉ'}</span>
+                                  <span style={{ display: 'block', color: 'var(--p-muted)', fontSize: 11, marginTop: 3 }}>{candidate.address || t('admin.common.noAddress')}</span>
                                   <span style={{ display: 'block', color: 'var(--p-osm)', fontSize: 11, marginTop: 5 }}>
-                                    {candidate.provider === 'OVERTURE' ? 'Overture' : `OSM ${candidate.providerPlaceId}`} · {candidate.distanceMeters == null ? 'Không rõ khoảng cách' : `${Math.round(candidate.distanceMeters)} m`}
+                                    {candidate.provider === 'OVERTURE' ? 'Overture' : `OSM ${candidate.providerPlaceId}`} · {candidate.distanceMeters == null ? t('admin.subs.unknownDistance') : `${Math.round(candidate.distanceMeters)} m`}
                                   </span>
-                                  {active && <span style={{ display: 'block', marginTop: 5, color: 'var(--p-osm)', fontWeight: 800, fontSize: 11 }}>Đang chọn</span>}
+                                  {active && <span style={{ display: 'block', marginTop: 5, color: 'var(--p-osm)', fontWeight: 800, fontSize: 11 }}>{t('admin.subs.selected')}</span>}
                                 </button>
                               );
                             })}
@@ -594,7 +592,7 @@ export default function AdminSubmissions() {
                     </>
                   ) : placeMode === 'PARTNER' ? (
                     <>
-                      <strong style={{ display: 'block', marginBottom: 8, fontSize: 13 }}>Tọa độ Admin xác nhận</strong>
+                      <strong style={{ display: 'block', marginBottom: 8, fontSize: 13 }}>{t('admin.subs.adminCoords')}</strong>
                       <label className="portal-field" style={{ marginBottom: 9 }}>
                         <span>Latitude</span>
                         <input type="number" step="any" min="-90" max="90" value={partnerLatitude}
@@ -609,13 +607,13 @@ export default function AdminSubmissions() {
                       </label>
                       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '4px 0 10px' }}>
                         <button type="button" className="portal-secondary-button" onClick={undoPartnerPosition}
-                          disabled={positionHistory.length === 0} title="Hoàn tác (Ctrl+Z)">
-                          <Undo2 size={15} /> Hoàn tác{positionHistory.length > 0 ? ` (${positionHistory.length})` : ''}
+                          disabled={positionHistory.length === 0} title={t('admin.subs.undoTitle')}>
+                          <Undo2 size={15} /> {t('admin.subs.undo')}{positionHistory.length > 0 ? ` (${positionHistory.length})` : ''}
                         </button>
                         <button type="button" className="portal-secondary-button" onClick={resetToOriginalPosition}
                           disabled={!originalPosition
                             || (originalPosition.lat === partnerLatitude && originalPosition.lng === partnerLongitude)}>
-                          <RotateCcw size={15} /> Về vị trí Partner gửi
+                          <RotateCcw size={15} /> {t('admin.subs.resetPartner')}
                         </button>
                       </div>
                       {(() => {
@@ -625,18 +623,18 @@ export default function AdminSubmissions() {
                         const moved = distanceMeters([Number(originalPosition.lat), Number(originalPosition.lng)], [lat, lng]);
                         return moved >= 1 ? (
                           <p style={{ color: 'var(--p-info)', fontSize: 12, margin: '0 0 8px' }}>
-                            Đã dời <strong>{Math.round(moved)} m</strong> so với vị trí Partner gửi (ghim xám G).
+                            {t('admin.subs.moved', { m: Math.round(moved) })}
                           </p>
                         ) : null;
                       })()}
                       <p style={{ color: 'var(--p-muted)', fontSize: 11, lineHeight: 1.5 }}>
-                        Nhấn lên bản đồ hoặc kéo ghim P để chỉnh vị trí; Ctrl+Z để hoàn tác.
-                        Tọa độ này được lưu trên Place PARTNER; tọa độ OSM không bị sửa.
+                        {t('admin.subs.dragHint')}{' '}
+                        {t('admin.subs.savedOnPartner')}
                       </p>
                     </>
                   ) : (
                     <div className="portal-empty" style={{ minHeight: 180, border: '1px dashed var(--p-line)', borderRadius: 12 }}>
-                      Chọn một trong hai phương án ở phía trên để xác nhận nguồn Place trước khi duyệt.
+                      {t('admin.subs.pickOption')}
                     </div>
                   )}
                 </div>
@@ -666,95 +664,95 @@ export default function AdminSubmissions() {
                         {partnerValid && (
                           <a className="portal-inline-link" style={{ marginTop: 8 }} target="_blank" rel="noreferrer"
                             href={`https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=18/${lat}/${lng}`}>
-                            <ExternalLink size={14} /> Mở vị trí Partner trên OpenStreetMap
+                            <ExternalLink size={14} /> {t('admin.subs.openPartnerOsm')}
                           </a>
                         )}
                       </>
-                    ) : <div className="portal-empty" style={{ minHeight: 260, border: '1px dashed var(--p-line)', borderRadius: 12 }}>Hồ sơ chưa có tọa độ. Nhập latitude/longitude để hiển thị bản đồ và tìm POI OSM.</div>;
+                    ) : <div className="portal-empty" style={{ minHeight: 260, border: '1px dashed var(--p-line)', borderRadius: 12 }}>{t('admin.subs.noCoords')}</div>;
                   })()}
                 </div>
               </div>
               <p style={{ margin: '10px 0 0', color: 'var(--p-faint)', fontSize: 10 }}>
-                Bản đồ nền © OpenStreetMap contributors. Việc tìm ứng viên dùng Overpass; không tìm thấy OSM không đồng nghĩa địa điểm không tồn tại ngoài thực tế.
+                {t('admin.subs.attribution')}
               </p>
             </section>
 
             <section style={{ marginBottom: 22 }}>
-              <h3><ImageIcon size={17} style={{ verticalAlign: 'middle', marginRight: 6 }} />Hình ảnh ({snapshotMedia.length})</h3>
+              <h3><ImageIcon size={17} style={{ verticalAlign: 'middle', marginRight: 6 }} />{t('admin.subs.photos', { count: snapshotMedia.length })}</h3>
               {snapshotMedia.length ? (
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 12 }}>
                   {snapshotMedia.map((item, index) => (
                     <div key={item.id || index} className="portal-panel" style={{ padding: 10 }}>
                       <a href={item.mediaUrl} target="_blank" rel="noreferrer">
-                        <img src={item.thumbnailUrl || item.mediaUrl} alt={item.caption || 'Ảnh địa điểm'} style={{ width: '100%', height: 135, objectFit: 'cover', borderRadius: 9, background: 'var(--p-sunken)' }} />
+                        <img src={item.thumbnailUrl || item.mediaUrl} alt={item.caption || t('admin.common.placePhoto')} style={{ width: '100%', height: 135, objectFit: 'cover', borderRadius: 9, background: 'var(--p-sunken)' }} />
                       </a>
-                      <div style={{ fontSize: 13, marginTop: 7 }}>{item.caption || 'Ảnh địa điểm'}{item.cover ? ' · Ảnh đại diện' : ''}</div>
+                      <div style={{ fontSize: 13, marginTop: 7 }}>{item.caption || t('admin.common.placePhoto')}{item.cover ? t('admin.common.coverSuffix') : ''}</div>
                     </div>
                   ))}
                 </div>
-              ) : <p className="portal-muted-label">Chưa có ảnh trong snapshot gửi duyệt.</p>}
+              ) : <p className="portal-muted-label">{t('admin.subs.noPhotos')}</p>}
             </section>
 
             <section style={{ marginBottom: 22 }}>
-              <h3>Giờ hoạt động ({snapshotHours.length} ngày)</h3>
+              <h3>{t('admin.subs.hours', { count: snapshotHours.length })}</h3>
               {snapshotHours.length ? (
                 <div className="portal-panel" style={{ padding: 12 }}>
                   {snapshotHours.map((item, index) => (
                     <div key={item.id || item.dayOfWeek || index} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '8px 4px', borderBottom: '1px solid var(--p-line-soft)' }}>
                       <strong>{dayName(item.dayOfWeek)}</strong>
-                      <span>{item.closed ? 'Đóng cửa' : `${String(item.openTime || '').slice(0, 5)} – ${String(item.closeTime || '').slice(0, 5)}`}</span>
+                      <span>{item.closed ? t('admin.subs.closed') : `${String(item.openTime || '').slice(0, 5)} – ${String(item.closeTime || '').slice(0, 5)}`}</span>
                     </div>
                   ))}
                 </div>
-              ) : <p className="portal-muted-label">Partner chưa khai báo giờ hoạt động trong snapshot.</p>}
+              ) : <p className="portal-muted-label">{t('admin.subs.noHours')}</p>}
             </section>
 
             <section style={{ marginBottom: 22 }}>
-              <h3>Ghi chú và thông tin giá ({snapshotNotes.length})</h3>
+              <h3>{t('admin.subs.notes', { count: snapshotNotes.length })}</h3>
               {snapshotNotes.length ? snapshotNotes.map((item, index) => (
                 <div key={item.id || index} className="portal-panel" style={{ padding: 13, marginBottom: 9 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}>
-                    <strong>{item.title || 'Ghi chú'}</strong>
+                    <strong>{item.title || t('admin.subs.note')}</strong>
                     <span className="portal-status neutral">{item.noteType || 'TRAVEL_TIP'}</span>
                   </div>
                   <p style={{ whiteSpace: 'pre-wrap', margin: '8px 0 0' }}>{item.content || '—'}</p>
-                  {item.active === false && <small className="portal-muted-label">Ghi chú đã được Partner ẩn tại thời điểm gửi.</small>}
+                  {item.active === false && <small className="portal-muted-label">{t('admin.subs.noteHidden')}</small>}
                 </div>
-              )) : <p className="portal-muted-label">Chưa có ghi chú trong snapshot.</p>}
+              )) : <p className="portal-muted-label">{t('admin.subs.noNotes')}</p>}
             </section>
 
             {selected.reviewNote && (
               <div className="portal-alert warning" style={{ marginBottom: 16 }}>
-                <strong>Phản hồi trước đó:</strong> {selected.reviewNote}
+                <strong>{t('admin.subs.previous')}</strong> {selected.reviewNote}
               </div>
             )}
 
             {selectedStatus === 'PENDING' ? (
               <section style={{ borderTop: '1px solid var(--p-line)', paddingTop: 16 }}>
                 <label className="portal-field full">
-                  <span>Ghi chú cho Partner (không bắt buộc khi duyệt, bắt buộc khi từ chối)</span>
-                  <textarea rows={3} value={reviewNote} onChange={(e) => setReviewNote(e.target.value)} placeholder="Nhập phản hồi hoặc yêu cầu cập nhật thông tin..." />
+                  <span>{t('admin.subs.noteLabel')}</span>
+                  <textarea rows={3} value={reviewNote} onChange={(e) => setReviewNote(e.target.value)} placeholder={t('admin.subs.notePh')} />
                 </label>
                 {/* Lỗi phải hiện NGAY TRONG hộp thoại; thông báo ở đầu trang bị hộp thoại che mất. */}
                 {error && <div className="portal-alert error" style={{ marginTop: 10 }}>{error}</div>}
                 {!error && (placeMode === '' || (placeMode === 'OSM' && !selectedOsmPlaceId)) && (
                   <p style={{ color: 'var(--p-muted)', fontSize: 12, marginTop: 10 }}>
-                    {placeMode === '' ? 'Chọn “Liên kết OSM” hoặc “Tạo Place PARTNER” trước khi phê duyệt.'
-                      : 'Chọn một POI OSM trong danh sách/bản đồ, hoặc chuyển sang “Tạo Place PARTNER”.'}
+                    {placeMode === '' ? t('admin.subs.needMode')
+                      : t('admin.subs.needPoi')}
                   </p>
                 )}
                 <div className="portal-modal-actions">
-                  <button type="button" className="portal-secondary-button" onClick={() => setSelected(null)} disabled={Boolean(busyId)}>Đóng</button>
+                  <button type="button" className="portal-secondary-button" onClick={() => setSelected(null)} disabled={Boolean(busyId)}>{t('admin.common.close')}</button>
                   <button type="button" className="portal-secondary-button" onClick={() => review(selected, 'reject')} disabled={Boolean(busyId)}>
-                    {busyId === selected.id ? <LoaderCircle className="portal-spin" size={16} /> : <X size={16} />} Từ chối
+                    {busyId === selected.id ? <LoaderCircle className="portal-spin" size={16} /> : <X size={16} />} {t('admin.subs.reject')}
                   </button>
                   <button type="button" className="portal-primary-button" onClick={() => review(selected, 'approve')} disabled={Boolean(busyId)}>
-                    {busyId === selected.id ? <LoaderCircle className="portal-spin" size={16} /> : <Check size={16} />} Xác nhận Place & phê duyệt
+                    {busyId === selected.id ? <LoaderCircle className="portal-spin" size={16} /> : <Check size={16} />} {t('admin.subs.confirmApprove')}
                   </button>
                 </div>
               </section>
             ) : (
-              <div className="portal-modal-actions"><button type="button" className="portal-secondary-button" onClick={() => setSelected(null)}>Đóng</button></div>
+              <div className="portal-modal-actions"><button type="button" className="portal-secondary-button" onClick={() => setSelected(null)}>{t('admin.common.close')}</button></div>
             )}
           </div>
         </div>

@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { API_BASE_URL } from '../config/api';
 import { avatarUrl } from '../utils/cover';
+import { t, withLabels, lazyLabels } from '../i18n';
 
 const API = API_BASE_URL;
 
@@ -23,19 +24,19 @@ const API = API_BASE_URL;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MAX_INVITEES = 20;
 
-const ROLE_TABS = [
-  { value: 'EDITOR', label: 'Có thể chỉnh sửa' },
-  { value: 'VIEWER', label: 'Chỉ xem' },
-];
+const ROLE_TABS = withLabels([
+  { value: 'EDITOR' },
+  { value: 'VIEWER' },
+], 'tripTools.share.role', 'value');
 
-const ROLE_LABEL = { OWNER: 'Chủ chuyến đi', EDITOR: 'Có thể chỉnh sửa', VIEWER: 'Chỉ xem' };
+const ROLE_LABEL = lazyLabels('tripTools.share.role', ['OWNER', 'EDITOR', 'VIEWER']);
 
 const authHeaders = () => ({ Authorization: `Bearer ${localStorage.getItem('token')}` });
 
 const errorText = (error, fallback) => {
   const data = error?.response?.data;
   if (typeof data === 'string' && data.trim()) return data;
-  if (!error?.response) return 'Không thể kết nối tới máy chủ. Vui lòng thử lại.';
+  if (!error?.response) return t('tripTools.share.cannotConnect');
   return fallback;
 };
 
@@ -153,7 +154,7 @@ const ShareTripModal = ({ trip, onClose, onChanged, initialView = 'share' }) => 
         if (!cancelled) setLinks(res.data);
       })
       .catch((error) => {
-        if (!cancelled) setLinkError(errorText(error, 'Không tải được link chia sẻ.'));
+        if (!cancelled) setLinkError(errorText(error, t('tripTools.share.linkFailed')));
       });
     return () => {
       cancelled = true;
@@ -175,7 +176,7 @@ const ShareTripModal = ({ trip, onClose, onChanged, initialView = 'share' }) => 
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } else {
-      setNotice({ type: 'error', text: 'Không sao chép được. Hãy bôi đen link rồi sao chép thủ công.' });
+      setNotice({ type: 'error', text: t('tripTools.share.copyFailed') });
     }
   };
 
@@ -186,9 +187,9 @@ const ShareTripModal = ({ trip, onClose, onChanged, initialView = 'share' }) => 
       const res = await axios.post(`${API}/api/trips/${tripId}/share-links/${role}/reset`, {}, { headers: authHeaders() });
       setLinks(res.data);
       setConfirmReset(false);
-      setNotice({ type: 'ok', text: 'Đã tạo link mới. Link cũ không còn dùng được.' });
+      setNotice({ type: 'ok', text: t('tripTools.share.newLinkDone') });
     } catch (error) {
-      setNotice({ type: 'error', text: errorText(error, 'Không tạo được link mới.') });
+      setNotice({ type: 'error', text: errorText(error, t('tripTools.share.newLinkFailed')) });
     } finally {
       setResetting(false);
     }
@@ -235,14 +236,14 @@ const ShareTripModal = ({ trip, onClose, onChanged, initialView = 'share' }) => 
       const email = raw.trim().toLowerCase();
       if (!email) continue;
       if (!EMAIL_REGEX.test(email)) {
-        setInputError(`Email không hợp lệ: ${email}`);
+        setInputError(t('tripTools.share.badEmail', { email }));
         ok = false;
         continue;
       }
       if (me?.email && email === me.email.toLowerCase()) continue;
       if (next.some((c) => c.type === 'email' && c.email === email)) continue;
       if (next.length >= MAX_INVITEES) {
-        setInputError(`Mỗi lần chỉ mời được tối đa ${MAX_INVITEES} người.`);
+        setInputError(t('tripTools.share.maxInvitees', { n: MAX_INVITEES }));
         ok = false;
         break;
       }
@@ -254,7 +255,7 @@ const ShareTripModal = ({ trip, onClose, onChanged, initialView = 'share' }) => 
 
   const addUser = (u) => {
     if (chips.length >= MAX_INVITEES) {
-      setInputError(`Mỗi lần chỉ mời được tối đa ${MAX_INVITEES} người.`);
+      setInputError(t('tripTools.share.maxInvitees', { n: MAX_INVITEES }));
       return;
     }
     setChips((prev) =>
@@ -289,7 +290,7 @@ const ShareTripModal = ({ trip, onClose, onChanged, initialView = 'share' }) => 
         } else if (e.key === 'Enter' && visibleSuggestions.length === 1) {
           addUser(visibleSuggestions[0]);
         } else if (e.key === 'Enter') {
-          setInputError('Hãy chọn một người trong danh sách gợi ý hoặc nhập email.');
+          setInputError(t('tripTools.share.pickSomeone'));
         }
       }
     } else if (e.key === 'Backspace' && !text && chips.length) {
@@ -314,7 +315,7 @@ const ShareTripModal = ({ trip, onClose, onChanged, initialView = 'share' }) => 
     let list = chips;
     if (pending.includes('@')) {
       if (!EMAIL_REGEX.test(pending.toLowerCase())) {
-        setInputError(`Email không hợp lệ: ${pending}`);
+        setInputError(t('tripTools.share.badEmail', { email: pending }));
         return;
       }
       const email = pending.toLowerCase();
@@ -324,7 +325,7 @@ const ShareTripModal = ({ trip, onClose, onChanged, initialView = 'share' }) => 
     }
     if (list.length === 0 || inviting) return;
     if (list.length > MAX_INVITEES) {
-      setInputError(`Mỗi lần chỉ mời được tối đa ${MAX_INVITEES} người.`);
+      setInputError(t('tripTools.share.maxInvitees', { n: MAX_INVITEES }));
       return;
     }
 
@@ -350,11 +351,11 @@ const ShareTripModal = ({ trip, onClose, onChanged, initialView = 'share' }) => 
         type: 'ok',
         text:
           sent > 0
-            ? `Đã gửi ${sent} lời mời.${skipped ? ` Bỏ qua ${skipped} người đã là thành viên hoặc đã được mời.` : ''}`
-            : 'Những người này đã là thành viên hoặc đã được mời rồi.',
+            ? t('tripTools.share.sent', { n: sent, count: sent }) + (skipped ? t('tripTools.share.skipped', { n: skipped, count: skipped }) : '')
+            : t('tripTools.share.allSkipped'),
       });
     } catch (error) {
-      setNotice({ type: 'error', text: errorText(error, 'Không gửi được lời mời, vui lòng thử lại.') });
+      setNotice({ type: 'error', text: errorText(error, t('tripTools.share.sendFailed')) });
     } finally {
       setInviting(false);
     }
@@ -373,7 +374,7 @@ const ShareTripModal = ({ trip, onClose, onChanged, initialView = 'share' }) => 
       setInvitations(i.data || []);
       manageStale.current = false;
     } catch (error) {
-      setManageError(errorText(error, 'Không tải được danh sách bạn đồng hành.'));
+      setManageError(errorText(error, t('tripTools.share.membersFailed')));
     } finally {
       setManageLoading(false);
     }
@@ -394,7 +395,7 @@ const ShareTripModal = ({ trip, onClose, onChanged, initialView = 'share' }) => 
         manageStale.current = false;
       })
       .catch((error) => {
-        if (!cancelled) setManageError(errorText(error, 'Không tải được danh sách bạn đồng hành.'));
+        if (!cancelled) setManageError(errorText(error, t('tripTools.share.membersFailed')));
       })
       .finally(() => {
         if (!cancelled) setManageLoading(false);
@@ -433,7 +434,7 @@ const ShareTripModal = ({ trip, onClose, onChanged, initialView = 'share' }) => 
       );
       setMembers((prev) => prev.map((x) => (x.memberId === member.memberId ? res.data : x)));
       onChanged?.();
-    }, 'Không đổi được quyền.');
+    }, t('tripTools.share.roleFailed'));
 
   const removeMember = (member) =>
     runAction(`m${member.memberId}`, async () => {
@@ -441,25 +442,25 @@ const ShareTripModal = ({ trip, onClose, onChanged, initialView = 'share' }) => 
       setMembers((prev) => prev.filter((x) => x.memberId !== member.memberId));
       setConfirmRemoveId(null);
       onChanged?.();
-    }, 'Không xóa được thành viên.');
+    }, t('tripTools.share.removeFailed'));
 
   const resendInvitation = (inv) =>
     runAction(`i${inv.id}`, async () => {
       const res = await axios.post(`${API}/api/trips/${tripId}/invitations/${inv.id}/resend`, {}, { headers: authHeaders() });
       setInvitations((prev) => prev.map((x) => (x.id === inv.id ? res.data : x)));
-    }, 'Không gửi lại được lời mời.');
+    }, t('tripTools.share.resendFailed'));
 
   const revokeInvitation = (inv) =>
     runAction(`i${inv.id}`, async () => {
       await axios.delete(`${API}/api/trips/${tripId}/invitations/${inv.id}`, { headers: authHeaders() });
       setInvitations((prev) => prev.filter((x) => x.id !== inv.id));
-    }, 'Không thu hồi được lời mời.');
+    }, t('tripTools.share.revokeFailed'));
 
   // ---------- Giao diện ----------
   const roleHint =
     role === 'EDITOR'
-      ? 'Ai có link (và đăng nhập) sẽ xem và chỉnh sửa được chuyến đi.'
-      : 'Ai có link (và đăng nhập) chỉ xem được chuyến đi, không chỉnh sửa.';
+      ? t('tripTools.share.hintEditor')
+      : t('tripTools.share.hintViewer');
 
   return (
     <div
@@ -479,7 +480,7 @@ const ShareTripModal = ({ trip, onClose, onChanged, initialView = 'share' }) => 
         <button
           type="button"
           onClick={onClose}
-          aria-label="Đóng"
+          aria-label={t('tripTools.share.close')}
           className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full bg-slate-100 text-slate-500 transition-colors hover:bg-slate-200"
         >
           <X className="h-4 w-4" />
@@ -488,12 +489,12 @@ const ShareTripModal = ({ trip, onClose, onChanged, initialView = 'share' }) => 
         {view === 'share' ? (
           <>
             <h2 id="share-modal-title" className="px-8 text-center text-xl font-extrabold text-slate-900">
-              Mời bạn đồng hành
+              {t('tripTools.share.title')}
             </h2>
             <p className="mt-1 line-clamp-1 px-8 text-center text-xs text-slate-400">{trip.title}</p>
 
             {/* ----- Quyền ----- */}
-            <div className="mt-5 grid grid-cols-2 rounded-xl bg-slate-100 p-1" role="tablist" aria-label="Quyền của người được mời">
+            <div className="mt-5 grid grid-cols-2 rounded-xl bg-slate-100 p-1" role="tablist" aria-label={t('tripTools.share.roleTabs')}>
               {ROLE_TABS.map((tab) => (
                 <button
                   key={tab.value}
@@ -523,17 +524,17 @@ const ShareTripModal = ({ trip, onClose, onChanged, initialView = 'share' }) => 
                   onClick={retryLinks}
                   className="min-w-0 flex-1 truncate text-left text-sm text-red-600 hover:underline"
                 >
-                  {linkError} Bấm để thử lại.
+                  {linkError} {t('tripTools.share.clickRetry')}
                 </button>
               ) : !links ? (
                 <span className="flex flex-1 items-center gap-2 text-sm text-slate-400" role="status">
-                  <Loader2 className="h-4 w-4 animate-spin" /> Đang tạo link...
+                  <Loader2 className="h-4 w-4 animate-spin" /> {t('tripTools.share.creatingLink')}
                 </span>
               ) : (
                 <input
                   readOnly
                   value={shareUrl}
-                  aria-label="Link chia sẻ"
+                  aria-label={t('tripTools.share.link')}
                   onFocus={(e) => e.target.select()}
                   className="min-w-0 flex-1 bg-transparent text-sm text-slate-700 outline-none"
                 />
@@ -545,7 +546,7 @@ const ShareTripModal = ({ trip, onClose, onChanged, initialView = 'share' }) => 
                 className="tp-btn-primary flex shrink-0 items-center gap-1.5 rounded-lg px-4 py-2 text-sm disabled:opacity-50"
               >
                 {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-                {copied ? 'Đã sao chép' : 'Sao chép link'}
+                {copied ? t('tripTools.share.copied') : t('tripTools.share.copyLink')}
               </button>
             </div>
             <p className="mt-2 text-xs leading-relaxed text-slate-500">{roleHint}</p>
@@ -553,14 +554,14 @@ const ShareTripModal = ({ trip, onClose, onChanged, initialView = 'share' }) => 
             {links &&
               (confirmReset ? (
                 <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
-                  <span className="flex-1">Link cũ sẽ ngừng hoạt động. Người đã tham gia không bị ảnh hưởng.</span>
+                  <span className="flex-1">{t('tripTools.share.oldLinkNote')}</span>
                   <button
                     type="button"
                     onClick={handleReset}
                     disabled={resetting}
                     className="rounded-md bg-amber-600 px-2.5 py-1 font-bold text-white hover:bg-amber-700 disabled:opacity-60"
                   >
-                    {resetting ? 'Đang tạo...' : 'Tạo link mới'}
+                    {resetting ? t('tripTools.share.creating') : t('tripTools.share.newLink')}
                   </button>
                   <button
                     type="button"
@@ -568,7 +569,7 @@ const ShareTripModal = ({ trip, onClose, onChanged, initialView = 'share' }) => 
                     disabled={resetting}
                     className="font-semibold text-amber-800 hover:underline"
                   >
-                    Hủy
+                    {t('tripTools.share.cancel')}
                   </button>
                 </div>
               ) : (
@@ -577,7 +578,7 @@ const ShareTripModal = ({ trip, onClose, onChanged, initialView = 'share' }) => 
                   onClick={() => setConfirmReset(true)}
                   className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-slate-400 hover:text-slate-600"
                 >
-                  <RefreshCw className="h-3 w-3" /> Tạo link mới
+                  <RefreshCw className="h-3 w-3" /> {t('tripTools.share.newLink')}
                 </button>
               ))}
 
@@ -595,7 +596,7 @@ const ShareTripModal = ({ trip, onClose, onChanged, initialView = 'share' }) => 
                     <button
                       type="button"
                       onClick={() => removeChip(c.key)}
-                      aria-label={`Bỏ ${c.label}`}
+                      aria-label={t('tripTools.share.remove', { label: c.label })}
                       className="text-slate-400 hover:text-slate-700"
                     >
                       <X className="h-3 w-3" />
@@ -610,8 +611,8 @@ const ShareTripModal = ({ trip, onClose, onChanged, initialView = 'share' }) => 
                   }}
                   onKeyDown={handleKeyDown}
                   onPaste={handlePaste}
-                  placeholder={chips.length ? '' : 'Mời bằng email hoặc tên người dùng'}
-                  aria-label="Mời bằng email hoặc tên người dùng"
+                  placeholder={chips.length ? '' : t('tripTools.share.invitePlaceholder')}
+                  aria-label={t('tripTools.share.invitePlaceholder')}
                   autoComplete="off"
                   className="min-w-[8rem] flex-1 bg-transparent text-sm text-slate-800 outline-none placeholder:text-slate-400"
                 />
@@ -658,7 +659,7 @@ const ShareTripModal = ({ trip, onClose, onChanged, initialView = 'share' }) => 
                 className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 py-2.5 text-sm font-bold text-white transition-colors hover:bg-slate-800 disabled:opacity-60"
               >
                 {inviting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                {inviting ? 'Đang gửi...' : `Gửi lời mời (${role === 'EDITOR' ? 'có thể chỉnh sửa' : 'chỉ xem'})`}
+                {inviting ? t('tripTools.share.sending') : t('tripTools.share.sendInvites', { role: t(`tripTools.share.roleLower.${role}`) })}
               </button>
             )}
 
@@ -679,7 +680,7 @@ const ShareTripModal = ({ trip, onClose, onChanged, initialView = 'share' }) => 
                 onClick={openManage}
                 className="flex items-center gap-2 text-sm font-bold text-slate-500 transition-colors hover:text-slate-800"
               >
-                <Users className="h-4 w-4" /> Quản lý bạn đồng hành
+                <Users className="h-4 w-4" /> {t('tripTools.share.manage')}
               </button>
             </div>
           </>
@@ -689,13 +690,13 @@ const ShareTripModal = ({ trip, onClose, onChanged, initialView = 'share' }) => 
               <button
                 type="button"
                 onClick={() => setView('share')}
-                aria-label="Quay lại"
+                aria-label={t('tripTools.share.back')}
                 className="flex h-9 w-9 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100"
               >
                 <ArrowLeft className="h-4 w-4" />
               </button>
               <h2 id="share-modal-title" className="text-lg font-extrabold text-slate-900">
-                Quản lý bạn đồng hành
+                {t('tripTools.share.manage')}
               </h2>
             </div>
 
@@ -707,7 +708,7 @@ const ShareTripModal = ({ trip, onClose, onChanged, initialView = 'share' }) => 
 
             {manageLoading ? (
               <div className="flex items-center justify-center gap-2 py-10 text-sm text-slate-500" role="status">
-                <Loader2 className="h-5 w-5 animate-spin text-[#FF5645]" /> Đang tải...
+                <Loader2 className="h-5 w-5 animate-spin text-[#FF5645]" /> {t('tripTools.share.loading')}
               </div>
             ) : (
               <>
@@ -731,14 +732,14 @@ const ShareTripModal = ({ trip, onClose, onChanged, initialView = 'share' }) => 
                             disabled={busyKey === `m${m.memberId}`}
                             className="rounded-md bg-red-600 px-2.5 py-1 font-bold text-white hover:bg-red-700 disabled:opacity-60"
                           >
-                            Xóa
+                            {t('tripTools.share.delete')}
                           </button>
                           <button
                             type="button"
                             onClick={() => setConfirmRemoveId(null)}
                             className="font-semibold text-slate-500 hover:underline"
                           >
-                            Hủy
+                            {t('tripTools.share.cancel')}
                           </button>
                         </div>
                       ) : (
@@ -747,7 +748,7 @@ const ShareTripModal = ({ trip, onClose, onChanged, initialView = 'share' }) => 
                             value={m.role}
                             onChange={(e) => changeMemberRole(m, e.target.value)}
                             disabled={busyKey === `m${m.memberId}`}
-                            aria-label={`Quyền của ${m.fullName}`}
+                            aria-label={t('tripTools.share.roleOf', { name: m.fullName })}
                             className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-semibold text-slate-700 outline-none focus:border-[#FF5645] disabled:opacity-60"
                           >
                             {ROLE_TABS.map((tab) => (
@@ -759,7 +760,7 @@ const ShareTripModal = ({ trip, onClose, onChanged, initialView = 'share' }) => 
                           <button
                             type="button"
                             onClick={() => setConfirmRemoveId(m.memberId)}
-                            aria-label={`Xóa ${m.fullName} khỏi chuyến đi`}
+                            aria-label={t('tripTools.share.removeFromTrip', { name: m.fullName })}
                             className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600"
                           >
                             <Trash2 className="h-4 w-4" />
@@ -771,12 +772,12 @@ const ShareTripModal = ({ trip, onClose, onChanged, initialView = 'share' }) => 
                 </ul>
 
                 {members.length <= 1 && (
-                  <p className="mt-2 text-sm text-slate-500">Chưa có bạn đồng hành nào. Hãy gửi link hoặc lời mời.</p>
+                  <p className="mt-2 text-sm text-slate-500">{t('tripTools.share.noCompanions')}</p>
                 )}
 
                 {invitations.length > 0 && (
                   <div className="mt-5">
-                    <h3 className="text-xs font-bold text-slate-400">Lời mời đang chờ</h3>
+                    <h3 className="text-xs font-bold text-slate-400">{t('tripTools.share.pending')}</h3>
                     <ul className="mt-1 divide-y divide-slate-100">
                       {invitations.map((inv) => (
                         <li key={inv.id} className="flex items-center gap-3 py-2.5">
@@ -786,7 +787,7 @@ const ShareTripModal = ({ trip, onClose, onChanged, initialView = 'share' }) => 
                           <div className="min-w-0 flex-1">
                             <p className="truncate text-sm font-semibold text-slate-800">{inv.email}</p>
                             <p className="text-xs text-slate-400">
-                              {ROLE_LABEL[inv.role] || inv.role} · {inv.status === 'EXPIRED' ? 'Đã hết hạn' : 'Chưa phản hồi'}
+                              {ROLE_LABEL[inv.role] || inv.role} · {inv.status === 'EXPIRED' ? t('tripTools.share.expired') : t('tripTools.share.noResponse')}
                             </p>
                           </div>
                           <button
@@ -795,13 +796,13 @@ const ShareTripModal = ({ trip, onClose, onChanged, initialView = 'share' }) => 
                             disabled={busyKey === `i${inv.id}`}
                             className="rounded-lg px-2 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-100 disabled:opacity-50"
                           >
-                            Gửi lại
+                            {t('tripTools.share.resend')}
                           </button>
                           <button
                             type="button"
                             onClick={() => revokeInvitation(inv)}
                             disabled={busyKey === `i${inv.id}`}
-                            aria-label={`Thu hồi lời mời ${inv.email}`}
+                            aria-label={t('tripTools.share.revoke', { email: inv.email })}
                             className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
                           >
                             <X className="h-4 w-4" />

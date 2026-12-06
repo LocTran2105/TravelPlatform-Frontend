@@ -22,6 +22,7 @@ import { confirmDialog } from '../utils/dialog';
 import { avatarUrl, cloudinaryFit } from '../utils/cover';
 import LoadError from './LoadError';
 import { getApiError } from '../api/axiosClient';
+import { t, withLabels } from '../i18n';
 
 const API = `${API_BASE_URL}/api`;
 
@@ -29,12 +30,12 @@ const API = `${API_BASE_URL}/api`;
 // Hằng số & hàm dùng chung
 // ---------------------------------------------------------------------------
 
-const VISIBILITY_OPTIONS = [
-  { value: 'PUBLIC', Icon: Globe2, label: 'Công khai' },
-  { value: 'FOLLOWERS', Icon: Users, label: 'Người theo dõi' },
-  { value: 'FRIENDS', Icon: Handshake, label: 'Bạn bè' },
-  { value: 'PRIVATE', Icon: Lock, label: 'Chỉ mình tôi' },
-];
+const VISIBILITY_OPTIONS = withLabels([
+  { value: 'PUBLIC', Icon: Globe2 },
+  { value: 'FOLLOWERS', Icon: Users },
+  { value: 'FRIENDS', Icon: Handshake },
+  { value: 'PRIVATE', Icon: Lock },
+], 'community.visibility', 'value');
 
 const getVisibility = (value) =>
   VISIBILITY_OPTIONS.find((o) => o.value === value) || VISIBILITY_OPTIONS[0];
@@ -45,10 +46,10 @@ const getVisibility = (value) =>
 const PAGE_SIZE = 10;
 
 // Hai kiểu bảng tin: xếp hạng theo điểm (backend: sort=ranked) hoặc mới nhất.
-const FEED_SORTS = [
-  { value: 'ranked', Icon: Compass, label: 'Dành cho bạn' },
-  { value: 'latest', Icon: Clock, label: 'Mới nhất' },
-];
+const FEED_SORTS = withLabels([
+  { value: 'ranked', Icon: Compass },
+  { value: 'latest', Icon: Clock },
+], 'community.sort', 'value');
 
 const readStoredSort = () => {
   try {
@@ -132,7 +133,7 @@ const PostMenu = ({ onEdit, onRemoveTrip, onDelete, onReport, reported = false }
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
-        aria-label="Tùy chọn bài viết"
+        aria-label={t('community.postOptions')}
         aria-haspopup="menu"
         aria-expanded={open}
         className="rounded-full p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
@@ -152,7 +153,7 @@ const PostMenu = ({ onEdit, onRemoveTrip, onDelete, onReport, reported = false }
               onClick={() => { setOpen(false); onEdit(); }}
               className="flex w-full items-center gap-2.5 border-b border-slate-100 px-4 py-2.5 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50"
             >
-              <Pencil className="h-4 w-4" /> Chỉnh sửa
+              <Pencil className="h-4 w-4" /> {t('community.edit')}
             </button>
           )}
           {onRemoveTrip && (
@@ -162,7 +163,7 @@ const PostMenu = ({ onEdit, onRemoveTrip, onDelete, onReport, reported = false }
               onClick={() => { setOpen(false); onRemoveTrip(); }}
               className="flex w-full items-center gap-2.5 border-b border-slate-100 px-4 py-2.5 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50"
             >
-              <Unlink className="h-4 w-4" /> Gỡ lịch trình
+              <Unlink className="h-4 w-4" /> {t('community.detachTrip')}
             </button>
           )}
           {onDelete && (
@@ -172,7 +173,7 @@ const PostMenu = ({ onEdit, onRemoveTrip, onDelete, onReport, reported = false }
               onClick={() => { setOpen(false); onDelete(); }}
               className="flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-sm font-semibold text-red-600 hover:bg-red-50"
             >
-              <Trash2 className="h-4 w-4" /> Xóa bài
+              <Trash2 className="h-4 w-4" /> {t('community.deletePost')}
             </button>
           )}
           {onReport && (
@@ -183,7 +184,7 @@ const PostMenu = ({ onEdit, onRemoveTrip, onDelete, onReport, reported = false }
               onClick={() => { setOpen(false); onReport(); }}
               className="flex w-full items-center gap-2.5 px-4 py-2.5 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-default disabled:text-slate-400 disabled:hover:bg-white"
             >
-              <Flag className="h-4 w-4" /> {reported ? 'Đã báo cáo' : 'Báo cáo bài viết'}
+              <Flag className="h-4 w-4" /> {reported ? t('community.reported') : t('community.reportPost')}
             </button>
           )}
         </div>
@@ -239,7 +240,7 @@ const MediaGallery = ({ media, showHeart, onDoubleClick }) => {
       {item.type === 'VIDEO' ? (
         <video key={current} src={item.url} controls preload="metadata" className="h-full w-full object-contain" />
       ) : (
-        <img key={current} src={cloudinaryFit(item.url, 1200)} loading="lazy" alt={`Ảnh ${current + 1}`} className="h-full w-full object-cover" />
+        <img key={current} src={cloudinaryFit(item.url, 1200)} loading="lazy" alt={t('community.photoN', { n: current + 1 })} className="h-full w-full object-cover" />
       )}
 
       {multiple && (
@@ -252,7 +253,7 @@ const MediaGallery = ({ media, showHeart, onDoubleClick }) => {
             type="button"
             onClick={() => go(-1)}
             onDoubleClick={stop}
-            aria-label="Ảnh trước"
+            aria-label={t('community.prevPhoto')}
             className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full bg-white/80 p-1.5 text-slate-800 shadow transition-colors hover:bg-white"
           >
             <ChevronLeft className="h-5 w-5" />
@@ -261,7 +262,7 @@ const MediaGallery = ({ media, showHeart, onDoubleClick }) => {
             type="button"
             onClick={() => go(1)}
             onDoubleClick={stop}
-            aria-label="Ảnh sau"
+            aria-label={t('community.nextPhoto')}
             className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-white/80 p-1.5 text-slate-800 shadow transition-colors hover:bg-white"
           >
             <ChevronRight className="h-5 w-5" />
@@ -306,12 +307,12 @@ const AttachmentTile = ({ attachment, onRemove }) => {
           </span>
         </>
       ) : (
-        <img src={attachment.url} alt="Xem trước" className="h-full w-full object-cover" />
+        <img src={attachment.url} alt={t('community.preview')} className="h-full w-full object-cover" />
       )}
       <button
         type="button"
         onClick={() => onRemove(attachment.id)}
-        aria-label={`Bỏ ${attachment.file.name}`}
+        aria-label={t('community.removeFile', { name: attachment.file.name })}
         className="absolute right-1 top-1 rounded-full bg-black/70 p-1 text-white transition-colors hover:bg-red-500"
       >
         <X className="h-3 w-3" />
@@ -366,16 +367,16 @@ const EditPostModal = ({ post, onClose, onSaved }) => {
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Chỉnh sửa bài viết"
+        aria-label={t('community.editPost')}
         className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl"
       >
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-extrabold text-slate-900">Chỉnh sửa bài viết</h2>
+          <h2 className="text-lg font-extrabold text-slate-900">{t('community.editPost')}</h2>
           <button
             type="button"
             onClick={onClose}
             disabled={saving}
-            aria-label="Đóng"
+            aria-label={t('common.action.close')}
             className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100"
           >
             <X className="h-5 w-5" />
@@ -387,18 +388,18 @@ const EditPostModal = ({ post, onClose, onSaved }) => {
           onChange={(e) => setCaption(e.target.value)}
           rows={5}
           autoFocus
-          placeholder="Bạn đang nghĩ gì về chuyến đi?"
+          placeholder={t('community.whatsOnMind')}
           className="w-full resize-none rounded-2xl border border-slate-200 p-3 text-base outline-none focus:border-[#FF5645]"
         />
 
         {hasMedia && (
           <p className="mt-2 text-xs text-slate-500">
-            Ảnh/video của bài viết được giữ nguyên.
+            {t('community.mediaKept')}
           </p>
         )}
 
         <label className="mt-4 block text-sm font-semibold text-slate-600">
-          Ai có thể xem bài viết này?
+          {t('community.whoCanSeePost')}
           <select
             value={visibility}
             onChange={(e) => setVisibility(e.target.value)}
@@ -423,7 +424,7 @@ const EditPostModal = ({ post, onClose, onSaved }) => {
             disabled={saving}
             className="rounded-full px-5 py-2 text-sm font-bold text-slate-600 hover:bg-slate-100"
           >
-            Hủy
+            {t('community.cancel')}
           </button>
           <button
             type="button"
@@ -431,7 +432,7 @@ const EditPostModal = ({ post, onClose, onSaved }) => {
             disabled={!canSave}
             className="rounded-full bg-slate-900 px-5 py-2 text-sm font-bold text-white transition-all hover:bg-slate-800 disabled:opacity-50"
           >
-            {saving ? 'Đang lưu...' : 'Lưu thay đổi'}
+            {saving ? t('community.saving') : t('community.saveChanges')}
           </button>
         </div>
       </div>
@@ -474,13 +475,13 @@ const HeartBurst = ({ liked }) => {
 /** Chia sẻ bài viết: dùng bảng chia sẻ của thiết bị nếu có, không thì sao chép liên kết. */
 const sharePost = async (post) => {
   const url = `${window.location.origin}/posts/${post.id}`;
-  const text = post.caption ? `${post.authorName}: ${post.caption.slice(0, 120)}` : `Bài viết của ${post.authorName} trên TravelPlatform`;
+  const text = post.caption ? `${post.authorName}: ${post.caption.slice(0, 120)}` : t('community.shareText', { name: post.authorName });
   try {
     if (navigator.share) { await navigator.share({ title: 'TravelPlatform', text, url }); return; }
     await navigator.clipboard.writeText(`${text}\n${url}`);
-    toast.success('Đã sao chép liên kết bài viết.');
+    toast.success(t('community.linkCopied'));
   } catch (error) {
-    if (error?.name !== 'AbortError') toast.error('Không chia sẻ được lúc này.');
+    if (error?.name !== 'AbortError') toast.error(t('community.shareFailed'));
   }
 };
 
@@ -512,7 +513,7 @@ const TripPicker = ({ containerRef, trips, loading, error, selectedId, onSelect,
 
   return (
     <div className="absolute left-0 top-full z-50 mt-2 w-80 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-      <p className="border-b border-slate-100 px-4 py-2.5 text-xs font-medium text-slate-500">Chọn lịch trình của bạn</p>
+      <p className="border-b border-slate-100 px-4 py-2.5 text-xs font-medium text-slate-500">{t('community.pickTrip')}</p>
       <div className="max-h-72 overflow-y-auto">
         {loading && (
           <div className="flex justify-center py-5">
@@ -522,7 +523,7 @@ const TripPicker = ({ containerRef, trips, loading, error, selectedId, onSelect,
         {!loading && error && <p className="px-4 py-3 text-sm text-red-600">{error}</p>}
         {!loading && !error && trips.length === 0 && (
           <p className="px-4 py-3 text-sm text-slate-500">
-            Bạn chưa có chuyến đi nào. <Link to="/plan" className="font-semibold text-[#FF5645] hover:underline">Lên kế hoạch ngay</Link>
+            {t('community.noTripsYet')} <Link to="/plan" className="font-semibold text-[#FF5645] hover:underline">{t('community.planNow')}</Link>
           </p>
         )}
         {!loading && !error && trips.map((trip) => {
@@ -649,7 +650,7 @@ const Community = () => {
       setNextCursor(page.nextCursor);
       setLoadMoreError(false);
     } catch (error) {
-      if (version === feedVersion.current) setFeedError(getApiError(error, 'Không tải được bảng tin.'));
+      if (version === feedVersion.current) setFeedError(getApiError(error, t('community.feedFailed')));
     } finally {
       if (version === feedVersion.current) setLoading(false);
     }
@@ -798,7 +799,7 @@ const Community = () => {
     try {
       setMyTrips(ownTripsOf(await getMyTrips(), user));
     } catch (error) {
-      setTripsError('Không tải được danh sách chuyến đi: ' + errorMessage(error));
+      setTripsError(t('community.tripsFailed', { error: errorMessage(error) }));
     } finally {
       setTripsLoading(false);
     }
@@ -828,7 +829,7 @@ const Community = () => {
         const trip = trips.find((t) => String(t.id) === String(attachTripId));
         if (trip) setAttachedTrip(trip);
       })
-      .catch((error) => toast.error('Không tải được chuyến đi để gắn vào bài: ' + errorMessage(error)));
+      .catch((error) => toast.error(t('community.attachTripFailed', { error: errorMessage(error) })));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [attachTripId]);
 
@@ -855,7 +856,7 @@ const Community = () => {
 
     for (const file of picked) {
       if (!file.type.startsWith('image/') && !file.type.startsWith('video/')) {
-        message = 'Chỉ hỗ trợ ảnh và video.';
+        message = t('community.onlyMedia');
         continue;
       }
       const duplicated = next.some(
@@ -863,11 +864,11 @@ const Community = () => {
       );
       if (duplicated) continue;
       if (next.length >= MAX_FILES) {
-        message = `Mỗi bài tối đa ${MAX_FILES} ảnh/video.`;
+        message = t('community.maxFiles', { n: MAX_FILES });
         break;
       }
       if (totalBytes + file.size > MAX_TOTAL_BYTES) {
-        message = `Tổng dung lượng mỗi bài tối đa ${MAX_TOTAL_MB}MB.`;
+        message = t('community.maxSize', { n: MAX_TOTAL_MB });
         continue;
       }
       totalBytes += file.size;
@@ -903,7 +904,7 @@ const Community = () => {
     if (!caption.trim() && attachments.length === 0 && !attachedTrip) return;
 
     if (!getToken()) {
-      toast.info('Vui lòng đăng nhập để đăng bài');
+      toast.info(t('community.loginToPost'));
       return;
     }
 
@@ -931,7 +932,7 @@ const Community = () => {
       clearAttachments();
       fetchPosts();
     } catch (error) {
-      toast.error('Lỗi khi đăng bài: ' + errorMessage(error));
+      toast.error(t('community.postFailed', { error: errorMessage(error) }));
     } finally {
       setIsPosting(false);
     }
@@ -946,7 +947,7 @@ const Community = () => {
 
   const handleToggleLike = async (postId, currentIsLiked) => {
     if (!getToken()) {
-      toast.info('Vui lòng đăng nhập để thao tác');
+      toast.info(t('community.loginToAct'));
       return;
     }
     if (likeInFlight.current.has(postId)) return;
@@ -978,9 +979,9 @@ const Community = () => {
       patchPost(postId, previous); // hoàn lại đúng trạng thái trước đó
       const status = error.response?.status;
       if (status === 401) {
-        toast.info('Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.');
+        toast.info(t('community.sessionExpired'));
       } else if (status === 404) {
-        toast.error('Bài viết không còn khả dụng.');
+        toast.error(t('community.postUnavailable'));
         fetchPosts();
       }
     } finally {
@@ -991,7 +992,7 @@ const Community = () => {
   // Nhấp đúp vào ảnh: hiện tim to; chưa thích thì thích (đã thích rồi chỉ hiện hiệu ứng)
   const handleDoubleClickLike = (postId, currentIsLiked) => {
     if (!getToken()) {
-      toast.info('Vui lòng đăng nhập để thao tác');
+      toast.info(t('community.loginToAct'));
       return;
     }
     setHeartAnimations((prev) => ({ ...prev, [postId]: true }));
@@ -1021,15 +1022,15 @@ const Community = () => {
 
   const handleDeletePost = async (post) => {
     if (!(await confirmDialog({
-      title: 'Xóa bài viết?',
-      message: 'Bài viết sẽ biến mất khỏi bảng tin và trang cá nhân.',
-      tone: 'danger', icon: 'trash', confirmText: 'Xóa bài viết',
+      title: t('community.deleteTitle'),
+      message: t('community.deleteMessage'),
+      tone: 'danger', icon: 'trash', confirmText: t('community.deleteConfirm'),
     }))) return;
     try {
       await axios.delete(`${API}/posts/${post.id}`, { headers: authHeaders() });
       setPosts((prev) => prev.filter((p) => p.id !== post.id));
     } catch (error) {
-      toast.error('Không thể xóa bài viết: ' + errorMessage(error));
+      toast.error(t('community.deleteFailed', { error: errorMessage(error) }));
     }
   };
 
@@ -1041,15 +1042,15 @@ const Community = () => {
 
   const handleRemoveTrip = async (post) => {
     if (!(await confirmDialog({
-      title: 'Gỡ lịch trình khỏi bài viết?',
-      message: 'Người khác sẽ không xem và sao chép được nữa. Các bản đã sao chép không bị ảnh hưởng.',
-      tone: 'warning', icon: 'unlink', confirmText: 'Gỡ lịch trình',
+      title: t('community.detachTitle'),
+      message: t('community.detachMessage'),
+      tone: 'warning', icon: 'unlink', confirmText: t('community.detachTrip'),
     }))) return;
     try {
       replacePost(await removePostTrip(post.id));
-      toast.success('Đã gỡ lịch trình khỏi bài viết.');
+      toast.success(t('community.detached'));
     } catch (error) {
-      toast.error('Không thể gỡ lịch trình: ' + errorMessage(error));
+      toast.error(t('community.detachFailed', { error: errorMessage(error) }));
     }
   };
 
@@ -1092,8 +1093,8 @@ const Community = () => {
 
       <main className="relative z-10 mx-auto max-w-3xl px-4 py-8 sm:px-6">
         <motion.div className="mb-6" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45 }}>
-          <h1 className="text-3xl font-bold text-slate-900">Cộng đồng</h1>
-          <p className="mt-1 text-sm text-slate-500">Khoảnh khắc, địa điểm hay và kinh nghiệm từ những người đi trước.</p>
+          <h1 className="text-3xl font-bold text-slate-900">{t('community.title')}</h1>
+          <p className="mt-1 text-sm text-slate-500">{t('community.subtitle')}</p>
         </motion.div>
 
         {/* Bài tuyển kiểm duyệt viên được quản trị viên ưu tiên (chỉ hiện khi có) */}
@@ -1113,7 +1114,7 @@ const Community = () => {
                 <textarea
                   value={caption}
                   onChange={(e) => setCaption(e.target.value)}
-                  placeholder="Chia sẻ trải nghiệm du lịch của bạn..."
+                  placeholder={t('community.composePlaceholder')}
                   className="w-full resize-none bg-transparent pt-2 text-base outline-none placeholder:text-slate-400"
                   rows="2"
                 />
@@ -1128,7 +1129,7 @@ const Community = () => {
                     ))}
                   </div>
                   <p className="mt-2 text-xs text-slate-500">
-                    {attachments.length}/{MAX_FILES} ảnh/video
+                    {t('community.fileCount', { n: attachments.length, max: MAX_FILES })}
                   </p>
                 </div>
               )}
@@ -1146,13 +1147,12 @@ const Community = () => {
                       {formatDateRange(attachedTrip.startDate, attachedTrip.endDate)}
                     </p>
                     <p className="mt-0.5 text-xs text-slate-500">
-                      Người xem bài sẽ thấy lịch trình và chi phí (theo quyền của bài viết) và có thể sao chép.
-                      Bài lưu bản tại thời điểm đăng, sửa chuyến đi sau này không làm đổi bài.
+                      {t('community.attachedNote')}
                     </p>
                   </div>
                   <button
                     type="button"
-                    aria-label="Bỏ lịch trình"
+                    aria-label={t('community.removeTrip')}
                     onClick={() => setAttachedTrip(null)}
                     className="shrink-0 text-slate-400 hover:text-red-600"
                   >
@@ -1169,7 +1169,7 @@ const Community = () => {
                     onClick={() => fileInputRef.current?.click()}
                     className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold text-slate-500 transition-colors hover:bg-slate-100"
                   >
-                    <Camera className="h-4 w-4 text-emerald-500" /> Ảnh/Video
+                    <Camera className="h-4 w-4 text-emerald-500" /> {t('community.media')}
                   </button>
                   <input
                     type="file"
@@ -1190,7 +1190,7 @@ const Community = () => {
                         attachedTrip ? 'bg-orange-50 text-[#E04B3B]' : 'text-slate-500 hover:bg-slate-100'
                       }`}
                     >
-                      <Route className="h-4 w-4 text-[#FF5645]" /> Lịch trình
+                      <Route className="h-4 w-4 text-[#FF5645]" /> {t('community.itinerary')}
                     </button>
                     {tripPickerOpen && (
                       <TripPicker
@@ -1213,7 +1213,7 @@ const Community = () => {
                         <span>{locationName}</span>
                         <button
                           type="button"
-                          aria-label="Bỏ địa điểm"
+                          aria-label={t('community.removePlace')}
                           onClick={() => { setLocationName(''); setLatitude(null); setLongitude(null); }}
                           className="ml-1 hover:text-red-700"
                         >
@@ -1249,7 +1249,7 @@ const Community = () => {
                             <div className="flex-1 overflow-hidden">
                               <p className="flex items-center gap-1.5 truncate text-sm font-bold text-slate-800">
                                 <span className="truncate">{place.name}</span>
-                                {place.verified && <span className="shrink-0 rounded-full bg-sky-50 px-1.5 py-0.5 text-[10px] font-bold text-sky-600">Đã xác minh</span>}
+                                {place.verified && <span className="shrink-0 rounded-full bg-sky-50 px-1.5 py-0.5 text-[10px] font-bold text-sky-600">{t('community.verified')}</span>}
                               </p>
                               <p className="truncate text-xs text-slate-500">{place.address}</p>
                             </div>
@@ -1265,7 +1265,7 @@ const Community = () => {
                   <select
                     value={visibility}
                     onChange={(e) => setVisibility(e.target.value)}
-                    aria-label="Quyền hiển thị bài viết"
+                    aria-label={t('community.postVisibility')}
                     className="cursor-pointer rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-xs font-bold text-slate-600 outline-none transition-colors hover:bg-slate-200"
                   >
                     {VISIBILITY_OPTIONS.map((o) => (
@@ -1278,7 +1278,7 @@ const Community = () => {
                     disabled={isPosting || (!caption.trim() && attachments.length === 0 && !attachedTrip)}
                     className="tp-btn-primary px-5 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    {isPosting ? 'Đang đăng...' : <><Send className="h-4 w-4" /> Đăng bài</>}
+                    {isPosting ? t('community.posting') : <><Send className="h-4 w-4" /> {t('community.post')}</>}
                   </button>
                 </div>
               </div>
@@ -1287,7 +1287,7 @@ const Community = () => {
         )}
 
         {/* ================= CHỌN KIỂU BẢNG TIN ================= */}
-        <div role="tablist" aria-label="Kiểu bảng tin" className="tp-feed-tabs mb-5">
+        <div role="tablist" aria-label={t('community.feedType')} className="tp-feed-tabs mb-5">
           {FEED_SORTS.map((tab) => (
             <button
               key={tab.value}
@@ -1307,7 +1307,7 @@ const Community = () => {
 
         {/* ================= DÒNG THỜI GIAN ================= */}
         {loading ? (
-          <div className="space-y-6" aria-label="Đang tải bài viết" role="status">
+          <div className="space-y-6" aria-label={t('community.loadingPosts')} role="status">
             {[0, 1].map((i) => (
               <div key={i} className="rounded-3xl border border-slate-200 bg-white p-5">
                 <div className="flex items-center gap-3"><div className="tp-skeleton h-10 w-10 !rounded-full" /><div className="flex-1 space-y-2"><div className="tp-skeleton h-3.5 w-40" /><div className="tp-skeleton h-3 w-24" /></div></div>
@@ -1321,8 +1321,8 @@ const Community = () => {
         ) : posts.length === 0 ? (
           <div className="rounded-3xl border border-dashed border-slate-200 bg-white py-16 text-center">
             <span className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-orange-50 text-[#E04B3B]"><Camera className="h-7 w-7" /></span>
-            <h3 className="text-lg font-bold text-slate-800">Chưa có bài viết nào</h3>
-            <p className="mt-1 text-sm text-slate-500">Hãy là người đầu tiên chia sẻ hành trình của bạn.</p>
+            <h3 className="text-lg font-bold text-slate-800">{t('community.noPosts')}</h3>
+            <p className="mt-1 text-sm text-slate-500">{t('community.beFirst')}</p>
           </div>
         ) : (
           <div className="space-y-6">
@@ -1361,7 +1361,7 @@ const Community = () => {
                           <span className="max-sm:hidden">•</span>
                           <span>{formatDate(post.createdAt)}</span>
                           <span>•</span>
-                          <span title={`Quyền xem: ${vis.label}`} className="inline-flex items-center gap-1"><vis.Icon className="h-3.5 w-3.5" /> {vis.label}</span>
+                          <span title={t('community.visibilityOf', { label: vis.label })} className="inline-flex items-center gap-1"><vis.Icon className="h-3.5 w-3.5" /> {vis.label}</span>
                         </p>
                       </div>
                     </div>
@@ -1394,7 +1394,7 @@ const Community = () => {
                       {user && !own && (
                         <PostMenu
                           reported={reportedPostIds.has(post.id)}
-                          onReport={() => setReportTarget({ type: 'POST', id: post.id, label: 'bài viết này' })}
+                          onReport={() => setReportTarget({ type: 'POST', id: post.id, label: t('community.thisPost') })}
                         />
                       )}
                     </div>
@@ -1435,7 +1435,7 @@ const Community = () => {
                       type="button"
                       onClick={() => handleToggleLike(post.id, post.isLikedByMe)}
                       aria-pressed={Boolean(post.isLikedByMe)}
-                      title={post.likeCount > 0 ? `${formatCountFull(post.likeCount)} lượt thích` : 'Thích'}
+                      title={post.likeCount > 0 ? t('community.likes', { n: formatCountFull(post.likeCount), count: Number(post.likeCount) }) : t('community.like')}
                       className={`group relative flex items-center gap-2 transition-colors ${post.isLikedByMe ? 'text-rose-500' : 'text-slate-500 hover:text-rose-500'}`}
                     >
                       <HeartBurst liked={Boolean(post.isLikedByMe)} />
@@ -1443,7 +1443,7 @@ const Community = () => {
                         className={`h-6 w-6 transition-all duration-300 group-active:scale-75 ${post.isLikedByMe ? 'scale-110 fill-rose-500' : 'scale-100'}`}
                       />
                       <span className="text-sm font-semibold">
-                        {post.likeCount > 0 ? formatCount(post.likeCount) : 'Thích'}
+                        {post.likeCount > 0 ? formatCount(post.likeCount) : t('community.like')}
                       </span>
                     </button>
 
@@ -1452,16 +1452,16 @@ const Community = () => {
                       type="button"
                       onClick={() => toggleCommentSection(post.id)}
                       aria-expanded={Boolean(openComments[post.id])}
-                      title={post.commentCount > 0 ? `${formatCountFull(post.commentCount)} bình luận` : 'Bình luận'}
+                      title={post.commentCount > 0 ? t('community.commentsN', { n: formatCountFull(post.commentCount), count: Number(post.commentCount) }) : t('community.comment')}
                       className={`flex items-center gap-2 transition-colors ${openComments[post.id] ? 'text-sky-500' : 'text-slate-500 hover:text-sky-500'}`}
                     >
                       <MessageCircle className="h-6 w-6" />
                       <span className="text-sm font-semibold">
-                        {post.commentCount > 0 ? formatCount(post.commentCount) : 'Bình luận'}
+                        {post.commentCount > 0 ? formatCount(post.commentCount) : t('community.comment')}
                       </span>
                     </button>
 
-                    <button type="button" onClick={() => sharePost(post)} aria-label="Chia sẻ bài viết" title="Chia sẻ"
+                    <button type="button" onClick={() => sharePost(post)} aria-label={t('community.sharePost')} title={t('community.share')}
                       className="ml-auto flex items-center gap-2 text-slate-500 transition-colors hover:text-emerald-500">
                       <Share2 className="h-6 w-6" />
                     </button>
@@ -1489,19 +1489,19 @@ const Community = () => {
 
             {hasMore && !loadingMore && loadMoreError && (
               <div className="py-4 text-center">
-                <p className="mb-2 text-sm text-red-500">Không tải thêm được bài viết.</p>
+                <p className="mb-2 text-sm text-red-500">{t('community.loadMoreFailed')}</p>
                 <button
                   type="button"
                   onClick={loadMore}
                   className="tp-btn-primary px-5 py-2 text-sm"
                 >
-                  Thử lại
+                  {t('community.retry')}
                 </button>
               </div>
             )}
 
             {!hasMore && posts.length > PAGE_SIZE && (
-              <p className="py-4 text-center text-sm text-slate-400">Bạn đã xem hết bài viết.</p>
+              <p className="py-4 text-center text-sm text-slate-400">{t('community.allSeen')}</p>
             )}
           </div>
         )}

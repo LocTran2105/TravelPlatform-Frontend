@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { CalendarDays, Pencil, X } from 'lucide-react';
 import axiosClient, { getApiError } from '../api/axiosClient';
 import { toast } from '../utils/toast';
+import { t } from '../i18n';
 
 const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), a[href]';
 const MAX_TRIP_DAYS = 60;
@@ -56,9 +57,9 @@ export default function EditTripDialog({ trip, onClose, onSaved }) {
   const datesChanged = startDate !== toIso(trip?.startDate) || endDate !== toIso(trip?.endDate);
 
   let dateError = '';
-  if ((startDate && !endDate) || (!startDate && endDate)) dateError = 'Chọn cả ngày bắt đầu và ngày kết thúc.';
-  else if (startDate && endDate && endDate < startDate) dateError = 'Ngày kết thúc phải sau ngày bắt đầu.';
-  else if (newDays && newDays > MAX_TRIP_DAYS) dateError = `Chuyến đi dài tối đa ${MAX_TRIP_DAYS} ngày.`;
+  if ((startDate && !endDate) || (!startDate && endDate)) dateError = t('tripDialogs.edit.bothDates');
+  else if (startDate && endDate && endDate < startDate) dateError = t('tripDialogs.edit.endAfterStart');
+  else if (newDays && newDays > MAX_TRIP_DAYS) dateError = t('tripDialogs.edit.maxDays', { n: MAX_TRIP_DAYS });
 
   const canSubmit = !submitting && title.trim() && !dateError;
 
@@ -74,11 +75,11 @@ export default function EditTripDialog({ trip, onClose, onSaved }) {
         startDate: datesChanged && startDate ? startDate : null,
         endDate: datesChanged && endDate ? endDate : null,
       });
-      toast.success('Đã cập nhật thông tin chuyến đi.');
+      toast.success(t('tripDialogs.edit.saved'));
       onSaved?.();
       onClose();
     } catch (e) {
-      setError(getApiError(e, 'Không lưu được thay đổi. Vui lòng thử lại.'));
+      setError(getApiError(e, t('tripDialogs.edit.saveFailed')));
     } finally {
       setSubmitting(false);
     }
@@ -103,7 +104,7 @@ export default function EditTripDialog({ trip, onClose, onSaved }) {
           type="button"
           onClick={onClose}
           disabled={submitting}
-          aria-label="Đóng"
+          aria-label={t('tripDialogs.edit.close')}
           className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100"
         >
           <X className="h-5 w-5" />
@@ -111,22 +112,22 @@ export default function EditTripDialog({ trip, onClose, onSaved }) {
 
         <form onSubmit={submit}>
           <h2 id="edit-trip-title" className="flex items-center gap-2 pr-8 text-lg font-extrabold text-slate-900">
-            <Pencil className="h-5 w-5 text-[#FF5645]" /> Sửa thông tin chuyến đi
+            <Pencil className="h-5 w-5 text-[#FF5645]" /> {t('tripDialogs.edit.title')}
           </h2>
 
-          <label htmlFor="edit-trip-name" className="mt-4 block text-sm font-semibold text-slate-700">Tên chuyến đi</label>
+          <label htmlFor="edit-trip-name" className="mt-4 block text-sm font-semibold text-slate-700">{t('tripDialogs.edit.name')}</label>
           <input id="edit-trip-name" type="text" value={title} maxLength={255} onChange={(e) => setTitle(e.target.value)} className={inputClass} />
 
-          <label htmlFor="edit-trip-destination" className="mt-4 block text-sm font-semibold text-slate-700">Điểm đến</label>
-          <input id="edit-trip-destination" type="text" value={destination} maxLength={255} onChange={(e) => setDestination(e.target.value)} placeholder="VD: Đà Lạt" className={inputClass} />
+          <label htmlFor="edit-trip-destination" className="mt-4 block text-sm font-semibold text-slate-700">{t('tripDialogs.edit.destination')}</label>
+          <input id="edit-trip-destination" type="text" value={destination} maxLength={255} onChange={(e) => setDestination(e.target.value)} placeholder={t('tripDialogs.edit.destinationPlaceholder')} className={inputClass} />
 
           <div className="mt-4 grid grid-cols-2 gap-3">
             <div>
-              <label htmlFor="edit-trip-start" className="block text-sm font-semibold text-slate-700">Ngày bắt đầu</label>
+              <label htmlFor="edit-trip-start" className="block text-sm font-semibold text-slate-700">{t('tripDialogs.edit.start')}</label>
               <input id="edit-trip-start" type="date" value={startDate} max={endDate || undefined} onChange={(e) => setStartDate(e.target.value)} className={inputClass} />
             </div>
             <div>
-              <label htmlFor="edit-trip-end" className="block text-sm font-semibold text-slate-700">Ngày kết thúc</label>
+              <label htmlFor="edit-trip-end" className="block text-sm font-semibold text-slate-700">{t('tripDialogs.edit.end')}</label>
               <input id="edit-trip-end" type="date" value={endDate} min={startDate || undefined} onChange={(e) => setEndDate(e.target.value)} className={inputClass} />
             </div>
           </div>
@@ -137,10 +138,10 @@ export default function EditTripDialog({ trip, onClose, onSaved }) {
             <p className="mt-2 flex items-start gap-1.5 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500">
               <CalendarDays className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               {newDays > currentDays
-                ? `Chuyến đi thành ${newDays} ngày: thêm ${newDays - currentDays} ngày trống ở cuối, các ngày hiện có giữ nguyên địa điểm.`
+                ? t('tripDialogs.edit.grow', { n: newDays, added: newDays - currentDays })
                 : newDays < currentDays
-                  ? `Chuyến đi thành ${newDays} ngày: bỏ ${currentDays - newDays} ngày cuối (chỉ được khi các ngày đó chưa có địa điểm).`
-                  : `Vẫn ${newDays} ngày, chỉ đổi ngày của từng ngày trong lịch trình.`}
+                  ? t('tripDialogs.edit.shrink', { n: newDays, removed: currentDays - newDays })
+                  : t('tripDialogs.edit.same', { n: newDays })}
             </p>
           ) : null}
 
@@ -148,10 +149,10 @@ export default function EditTripDialog({ trip, onClose, onSaved }) {
 
           <div className="mt-6 flex justify-end gap-2">
             <button type="button" onClick={onClose} disabled={submitting} className="rounded-full px-5 py-2.5 text-sm font-bold text-slate-600 hover:bg-slate-100">
-              Hủy
+              {t('tripDialogs.edit.cancel')}
             </button>
             <button type="submit" disabled={!canSubmit} className="tp-btn-primary px-5 py-2.5 text-sm disabled:cursor-not-allowed disabled:opacity-50">
-              {submitting ? 'Đang lưu...' : 'Lưu thay đổi'}
+              {submitting ? t('tripDialogs.edit.saving') : t('tripDialogs.edit.save')}
             </button>
           </div>
         </form>

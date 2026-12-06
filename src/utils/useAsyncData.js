@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getApiMessage } from './moderation';
+import { t } from '../i18n';
 
 /**
  * Tải dữ liệu bất đồng bộ theo khóa (key).
@@ -25,7 +26,7 @@ export default function useAsyncData(fetcher, key) {
       .then(() => fetcherRef.current())
       .then((data) => { if (!cancelled) setResult({ key: fullKey, data, error: '' }); })
       .catch((e) => {
-        if (!cancelled) setResult((prev) => ({ key: fullKey, data: prev.data, error: getApiMessage(e, 'Không tải được dữ liệu.') }));
+        if (!cancelled) setResult((prev) => ({ key: fullKey, data: prev.data, error: getApiMessage(e, t('common.error.loadFailed')) }));
       });
     return () => { cancelled = true; };
   }, [fullKey]);

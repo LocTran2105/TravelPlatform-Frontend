@@ -9,20 +9,17 @@ import { API_BASE_URL } from '../config/api';
 import SiteHeader from './site/SiteHeader';
 import JourneyScene from './site/JourneyScene';
 import { toLocalIsoDate } from '../utils/date';
+import { getLocale, lazyLabels, t } from '../i18n';
+import { getApiError } from '../api/axiosClient';
 
 // Giới hạn độ dài chuyến đi, khớp TripService (backend)
 const MAX_TRIP_DAYS = 60;
 
-const VISIBILITY_LABELS = {
-  PRIVATE: 'Riêng tư: chỉ bạn và người đi cùng',
-  FOLLOWERS: 'Người theo dõi bạn',
-  FRIENDS: 'Bạn bè: hai người theo dõi nhau',
-  PUBLIC: 'Công khai trong cộng đồng',
-};
-const fmtDate = (d) => (d ? d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' }) : null);
+const VISIBILITY_LABELS = lazyLabels('plan.visibility', ['PRIVATE', 'FOLLOWERS', 'FRIENDS', 'PUBLIC']);
+const fmtDate = (d) => (d ? d.toLocaleDateString(getLocale(), { day: '2-digit', month: '2-digit', year: 'numeric' }) : null);
 const fmtMoney = (v) => {
   const n = Number(v);
-  return Number.isFinite(n) && n > 0 ? `${n.toLocaleString('vi-VN')} ₫` : null;
+  return Number.isFinite(n) && n > 0 ? `${n.toLocaleString(getLocale())} ₫` : null;
 };
 const tripDays = (a, b) => (a && b ? Math.round((b - a) / 86400000) + 1 : null);
 
@@ -30,20 +27,20 @@ const tripDays = (a, b) => (a && b ? Math.round((b - a) / 86400000) + 1 : null);
 function TripPreview({ destination, startDate, endDate, budget, mates, visibility }) {
   const days = tripDays(startDate, endDate);
   const when = startDate
-    ? `${fmtDate(startDate)}${endDate ? ` – ${fmtDate(endDate)}` : ''}${days ? `, ${days} ngày` : ''}`
-    : 'Chưa chọn ngày';
+    ? `${fmtDate(startDate)}${endDate ? ` – ${fmtDate(endDate)}` : ''}${days ? t('plan.days', { n: days }) : ''}`
+    : t('plan.noDate');
   const rows = [
-    { icon: Calendar, label: 'Thời gian', value: when },
-    { icon: Wallet, label: 'Ngân sách', value: fmtMoney(budget) || 'Chưa đặt' },
-    { icon: Users, label: 'Đi cùng', value: mates ? `Bạn và ${mates} người được mời` : 'Chỉ mình bạn' },
+    { icon: Calendar, label: t('plan.when'), value: when },
+    { icon: Wallet, label: t('plan.budget'), value: fmtMoney(budget) || t('plan.notSet') },
+    { icon: Users, label: t('plan.with'), value: mates ? t('plan.youAnd', { n: mates }) : t('plan.justYou') },
   ];
   return (
     <JourneyScene className="h-full min-h-[560px] rounded-[1.75rem] border border-slate-200/70" labels={false}>
       <div className="absolute inset-x-5 bottom-5 z-[5] rounded-2xl border border-white/80 bg-white/90 p-5 shadow-[0_24px_50px_-28px_rgba(28,36,33,.6)] backdrop-blur-md">
-        <p className="text-sm font-medium text-slate-500">Xem trước chuyến đi</p>
+        <p className="text-sm font-medium text-slate-500">{t('plan.preview')}</p>
         <motion.p key={destination.trim() || 'empty'} className="mt-1 truncate text-2xl font-bold text-slate-900"
           initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
-          {destination.trim() || 'Điểm đến của bạn'}
+          {destination.trim() || t('plan.yourDestination')}
         </motion.p>
         <dl className="mt-4 space-y-2.5">
           {rows.map(({ icon: Icon, label, value }) => (
@@ -53,7 +50,7 @@ function TripPreview({ destination, startDate, endDate, budget, mates, visibilit
             </div>
           ))}
         </dl>
-        <p className="mt-4 border-t border-slate-100 pt-3 text-xs text-slate-500">Ai xem được: {VISIBILITY_LABELS[visibility]}</p>
+        <p className="mt-4 border-t border-slate-100 pt-3 text-xs text-slate-500">{t('plan.whoCanSee', { label: VISIBILITY_LABELS[visibility] })}</p>
       </div>
     </JourneyScene>
   );
@@ -173,15 +170,15 @@ const PlanTrip = () => {
     setCompanionError('');
 
     if (!EMAIL_REGEX.test(email)) {
-      setCompanionError('Email không hợp lệ.');
+      setCompanionError(t('plan.badEmail'));
       return;
     }
     if (companionEmails.includes(email)) {
-      setCompanionError('Email này đã có trong danh sách.');
+      setCompanionError(t('plan.dupEmail'));
       return;
     }
     if (companionEmails.length >= MAX_COMPANIONS) {
-      setCompanionError(`Chỉ mời được tối đa ${MAX_COMPANIONS} người.`);
+      setCompanionError(t('plan.maxCompanions', { n: MAX_COMPANIONS }));
       return;
     }
     setCompanionEmails((prev) => [...prev, email]);
@@ -202,13 +199,13 @@ const PlanTrip = () => {
       return;
     }
     if (!destination.trim()) {
-      setErrorMsg('Vui lòng nhập điểm đến.');
+      setErrorMsg(t('plan.needDestination'));
       return;
     }
 
     const budgetValue = totalBudget === '' ? 0 : Number(totalBudget);
     if (!Number.isFinite(budgetValue) || budgetValue < 0 || budgetValue > 1_000_000_000_000) {
-      setErrorMsg('Ngân sách không hợp lệ.');
+      setErrorMsg(t('plan.badBudget'));
       return;
     }
 
@@ -218,12 +215,12 @@ const PlanTrip = () => {
     const pendingEmail = companionInput.trim().toLowerCase();
     if (pendingEmail) {
       if (!EMAIL_REGEX.test(pendingEmail)) {
-        setCompanionError('Email không hợp lệ.');
+        setCompanionError(t('plan.badEmail'));
         return;
       }
       if (!finalCompanionEmails.includes(pendingEmail)) {
         if (finalCompanionEmails.length >= MAX_COMPANIONS) {
-          setCompanionError(`Chỉ mời được tối đa ${MAX_COMPANIONS} người.`);
+          setCompanionError(t('plan.maxCompanions', { n: MAX_COMPANIONS }));
           return;
         }
         finalCompanionEmails.push(pendingEmail);
@@ -234,7 +231,7 @@ const PlanTrip = () => {
 
     try {
       const payload = {
-        title: `Chuyến đi đến ${destination.trim()}`,
+        title: t('plan.defaultTitle', { destination: destination.trim() }),
         destination: destination.trim(),
         startDate: startDate ? toLocalIsoDate(startDate) : null,
         endDate: endDate ? toLocalIsoDate(endDate) : null,
@@ -255,7 +252,7 @@ const PlanTrip = () => {
         navigate('/home');
       }
     } catch (error) {
-      setErrorMsg(error.response?.data || 'Có lỗi xảy ra khi tạo chuyến đi.');
+      setErrorMsg(getApiError(error, t('plan.createFailed')));
     } finally {
       setIsLoading(false);
     }
@@ -269,9 +266,9 @@ const PlanTrip = () => {
         <div>
         <motion.h1 className="text-4xl font-bold text-slate-900 sm:text-5xl"
           initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
-          Lên kế hoạch chuyến mới
+          {t('plan.title')}
         </motion.h1>
-        <p className="mt-3 mb-8 text-base text-slate-600">Chỉ cần điểm đến là đủ để bắt đầu. Ngày đi, ngân sách và bạn đồng hành có thể thêm sau.</p>
+        <p className="mt-3 mb-8 text-base text-slate-600">{t('plan.subtitle')}</p>
 
         <form onSubmit={handleStartPlanning} className="w-full space-y-4">
           {errorMsg && (
@@ -283,7 +280,7 @@ const PlanTrip = () => {
           {/* 1. NƠI ĐẾN (Tích hợp Autocomplete Nominatim API) */}
           <div ref={dropdownRef} className="relative z-50">
             <div className="border border-slate-200 rounded-2xl bg-white p-4 sm:p-5 flex items-center bg-white focus-within:border-[#FF5645] focus-within:ring-4 focus-within:ring-[#FF5645]/10 transition-all shadow-sm relative">
-              <span className="font-bold text-gray-900 mr-3 whitespace-nowrap text-lg">Đi đâu?</span>
+              <span className="font-bold text-gray-900 mr-3 whitespace-nowrap text-lg">{t('plan.where')}</span>
               <input
                 type="text"
                 value={destination}
@@ -292,8 +289,8 @@ const PlanTrip = () => {
                   setShowDropdown(true);
                 }}
                 onFocus={() => destination.trim().length >= 2 && setShowDropdown(true)}
-                placeholder="Ví dụ: Đà Lạt, Hà Nội, Sa Pa"
-                aria-label="Điểm đến"
+                placeholder={t('plan.wherePlaceholder')}
+                aria-label={t('plan.destination')}
                 className="outline-none flex-1 text-gray-700 font-medium placeholder-gray-400 bg-transparent w-full text-lg"
                 autoComplete="off"
               />
@@ -332,7 +329,7 @@ const PlanTrip = () => {
           {/* 2. CHỌN NGÀY */}
           <div className="border border-slate-200 rounded-2xl bg-white p-4 relative focus-within:border-[#FF5645] focus-within:ring-4 focus-within:ring-[#FF5645]/10 transition-all shadow-sm">
             <span className="absolute top-2.5 left-5 text-sm font-bold text-gray-900">
-              Ngày đi <span className="font-normal text-slate-400">(không bắt buộc)</span>
+              {t('plan.dates')} <span className="font-normal text-slate-400">{t('plan.optional')}</span>
             </span>
             <div className="flex items-center mt-5 px-1">
               <div className="flex items-center flex-1">
@@ -345,7 +342,7 @@ const PlanTrip = () => {
                   endDate={endDate}
                   maxDate={endDate || undefined}
                   monthsShown={1}
-                  placeholderText="Ngày bắt đầu"
+                  placeholderText={t('plan.startDate')}
                   className="outline-none text-gray-700 w-full text-base font-semibold bg-transparent cursor-pointer"
                   dateFormat="dd/MM/yyyy"
                 />
@@ -362,7 +359,7 @@ const PlanTrip = () => {
                   minDate={startDate}
                   maxDate={startDate ? new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate() + MAX_TRIP_DAYS - 1) : undefined}
                   monthsShown={1}
-                  placeholderText="Ngày kết thúc"
+                  placeholderText={t('plan.endDate')}
                   className="outline-none text-gray-700 w-full text-base font-semibold bg-transparent cursor-pointer"
                   dateFormat="dd/MM/yyyy"
                 />
@@ -372,15 +369,15 @@ const PlanTrip = () => {
 
           {/* 2b. NGÂN SÁCH (không bắt buộc, có thể đặt sau trong tab Budget) */}
           <div className="border border-slate-200 rounded-2xl bg-white p-5 flex items-center focus-within:border-[#FF5645] focus-within:ring-4 focus-within:ring-[#FF5645]/10 transition-all shadow-sm">
-            <span className="text-gray-900 font-bold mr-4 whitespace-nowrap text-base">Ngân sách</span>
+            <span className="text-gray-900 font-bold mr-4 whitespace-nowrap text-base">{t('plan.budget')}</span>
             <input
               type="number"
               min="0"
               step="100000"
               value={totalBudget}
               onChange={(e) => setTotalBudget(e.target.value)}
-              placeholder="Không bắt buộc"
-              aria-label="Tổng ngân sách"
+              placeholder={t('plan.optionalField')}
+              aria-label={t('plan.totalBudget')}
               className="outline-none flex-1 text-gray-700 font-medium placeholder-gray-400 bg-transparent min-w-0"
             />
             <span className="text-gray-400 font-semibold ml-2">₫</span>
@@ -389,7 +386,7 @@ const PlanTrip = () => {
           {/* 3. BẠN ĐỒNG HÀNH */}
           <div className="border border-slate-200 rounded-2xl bg-white p-5 flex flex-col focus-within:border-[#FF5645] focus-within:ring-4 focus-within:ring-[#FF5645]/10 transition-all shadow-sm">
             <div className="flex items-center">
-              <span className="text-gray-900 font-bold mr-4 whitespace-nowrap text-base">Bạn đồng hành</span>
+              <span className="text-gray-900 font-bold mr-4 whitespace-nowrap text-base">{t('plan.companions')}</span>
               <input
                 type="email"
                 value={companionInput}
@@ -398,15 +395,14 @@ const PlanTrip = () => {
                   if (companionError) setCompanionError('');
                 }}
                 onKeyDown={(e) => e.key === 'Enter' && handleAddCompanion(e)}
-                placeholder="Nhập email rồi nhấn Enter"
-                aria-label="Email bạn đồng hành"
+                placeholder={t('plan.companionPlaceholder')}
+                aria-label={t('plan.companionLabel')}
                 className="outline-none flex-1 text-gray-700 font-medium placeholder-gray-400 bg-transparent min-w-0"
               />
             </div>
 
             <p className="mt-2 text-xs leading-relaxed text-gray-400">
-              Mỗi người nhận một email mời. Họ chỉ tham gia chuyến đi khi bấm chấp nhận,
-              chưa có tài khoản thì đăng ký bằng đúng email đó.
+              {t('plan.companionHint')}
             </p>
 
             {companionError && (
@@ -445,7 +441,7 @@ const PlanTrip = () => {
                 value={visibility}
                 onChange={(e) => setVisibility(e.target.value)}
                 className="appearance-none bg-transparent font-bold outline-none cursor-pointer pr-7 text-sm w-full"
-                aria-label="Ai xem được chuyến đi"
+                aria-label={t('plan.whoCanSeeLabel')}
               >
                 {Object.entries(VISIBILITY_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </select>
@@ -457,7 +453,7 @@ const PlanTrip = () => {
               disabled={isLoading}
               className="tp-btn-primary w-full px-9 py-3.5 text-base disabled:opacity-70 sm:w-auto"
             >
-              {isLoading ? <><Loader2 className="h-5 w-5 animate-spin" /> Đang tạo...</> : <>Bắt đầu lên kế hoạch <ArrowRight className="h-5 w-5" /></>}
+              {isLoading ? <><Loader2 className="h-5 w-5 animate-spin" /> {t('plan.creating')}</> : <>{t('plan.start')} <ArrowRight className="h-5 w-5" /></>}
             </button>
           </div>
         </form>

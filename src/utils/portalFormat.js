@@ -1,11 +1,11 @@
-// Định dạng dùng chung cho các trang Admin/Partner portal.
+// Định dạng dùng chung cho các trang Admin/Partner portal. Nhãn ở i18n/messages/labels.js.
+import { getLocale, lazyLabels, t } from '../i18n';
 
-export const BUSINESS_TYPE_LABELS = {
-  HOTEL: 'Khách sạn', HOMESTAY: 'Homestay', RESORT: 'Resort', HOSTEL: 'Hostel', APARTMENT: 'Căn hộ lưu trú',
-  RESTAURANT: 'Nhà hàng', EATERY: 'Quán ăn', CAFE: 'Quán cà phê', COFFEE_SHOP: 'Cửa hàng cà phê',
-  ATTRACTION: 'Điểm tham quan', TOURIST_SITE: 'Khu du lịch', SPA: 'Spa', SHOP: 'Cửa hàng', OTHER: 'Khác',
-};
-export const businessTypeLabel = (type) => BUSINESS_TYPE_LABELS[type] || type || 'Chưa phân loại';
+export const BUSINESS_TYPE_LABELS = lazyLabels('labels.businessType', [
+  'HOTEL', 'HOMESTAY', 'RESORT', 'HOSTEL', 'APARTMENT', 'RESTAURANT', 'EATERY', 'CAFE', 'COFFEE_SHOP',
+  'ATTRACTION', 'TOURIST_SITE', 'SPA', 'SHOP', 'OTHER',
+]);
+export const businessTypeLabel = (type) => BUSINESS_TYPE_LABELS[type] || type || t('labels.businessType.none');
 
 const VN_TZ = 'Asia/Ho_Chi_Minh';
 const vnHour = (date = new Date()) =>
@@ -13,10 +13,10 @@ const vnHour = (date = new Date()) =>
 
 export const greeting = (date = new Date()) => {
   const hour = vnHour(date);
-  if (hour < 11) return 'Chào buổi sáng';
-  if (hour < 13) return 'Chào buổi trưa';
-  if (hour < 18) return 'Chào buổi chiều';
-  return 'Chào buổi tối';
+  if (hour < 11) return t('labels.greeting.morning');
+  if (hour < 13) return t('labels.greeting.noon');
+  if (hour < 18) return t('labels.greeting.afternoon');
+  return t('labels.greeting.evening');
 };
 
 /** "12 phút", "3 giờ", "2 ngày" tính từ thời điểm ISO (giờ Việt Nam, không kèm múi giờ) tới nay. */
@@ -25,10 +25,10 @@ export const ageFrom = (iso, now = Date.now()) => {
   const time = new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(iso) ? iso : `${iso}+07:00`).getTime();
   if (!Number.isFinite(time)) return '';
   const minutes = Math.max(0, Math.round((now - time) / 60000));
-  if (minutes < 60) return `${Math.max(1, minutes)} phút`;
+  if (minutes < 60) return t('labels.age.minutes', { n: Math.max(1, minutes) });
   const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours} giờ`;
-  return `${Math.round(hours / 24)} ngày`;
+  if (hours < 24) return t('labels.age.hours', { n: hours });
+  return t('labels.age.days', { n: Math.round(hours / 24) });
 };
 
 /** "27/11" từ "2026-11-27" */
@@ -37,27 +37,29 @@ export const shortDate = (isoDate) => {
   return d && m ? `${Number(d)}/${Number(m)}` : '';
 };
 
-export const formatNumber = (value) => Number(value || 0).toLocaleString('vi-VN');
+export const formatNumber = (value) => Number(value || 0).toLocaleString(getLocale());
 
 /** Trạng thái xác minh của địa điểm -> [nhãn, tone của portal-status] */
 const BUSINESS_STATUS = {
-  DRAFT: ['Bản nháp', 'neutral'],
-  PENDING_REVIEW: ['Đang chờ duyệt', 'warning'],
-  PENDING: ['Đang chờ duyệt', 'warning'],
-  APPROVED: ['Đã xác minh', 'success'],
-  VERIFIED: ['Đã xác minh', 'success'],
-  REJECTED: ['Cần cập nhật', 'danger'],
+  DRAFT: ['DRAFT', 'neutral'],
+  PENDING_REVIEW: ['PENDING', 'warning'],
+  PENDING: ['PENDING', 'warning'],
+  APPROVED: ['VERIFIED', 'success'],
+  VERIFIED: ['VERIFIED', 'success'],
+  REJECTED: ['REJECTED', 'danger'],
 };
-export const businessStatus = (status) =>
-  BUSINESS_STATUS[String(status || 'DRAFT').toUpperCase()] || [status || 'Chưa xác định', 'neutral'];
+export const businessStatus = (status) => {
+  const hit = BUSINESS_STATUS[String(status || 'DRAFT').toUpperCase()];
+  return hit ? [t(`labels.businessStatus.${hit[0]}`), hit[1]] : [status || t('labels.businessStatus.unknown'), 'neutral'];
+};
 
 /** Trạng thái một lần gửi duyệt -> [nhãn, tone] */
 export const submissionStatus = (status) => {
   switch (String(status || '').toUpperCase()) {
-    case 'APPROVED': return ['Đã duyệt', 'success'];
-    case 'REJECTED': return ['Từ chối', 'danger'];
-    case 'CANCELLED': return ['Đã hủy', 'neutral'];
-    default: return ['Đang chờ duyệt', 'warning'];
+    case 'APPROVED': return [t('labels.submissionStatus.APPROVED'), 'success'];
+    case 'REJECTED': return [t('labels.submissionStatus.REJECTED'), 'danger'];
+    case 'CANCELLED': return [t('labels.submissionStatus.CANCELLED'), 'neutral'];
+    default: return [t('labels.submissionStatus.PENDING'), 'warning'];
   }
 };
 

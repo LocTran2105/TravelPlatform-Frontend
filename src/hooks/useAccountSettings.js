@@ -6,6 +6,7 @@ import useCountdown from './useCountdown';
 import { passwordError } from '../utils/password';
 import { waitForCodeDelivery } from '../utils/codeDelivery';
 import { getStoredUser, storeUser } from '../utils/auth';
+import { t } from '../i18n';
 
 const USERNAME_REGEX = /^[a-z0-9][a-z0-9._-]{1,8}[a-z0-9]$/;
 
@@ -13,7 +14,7 @@ const authHeaders = () => ({ Authorization: `Bearer ${localStorage.getItem('toke
 const errorText = (error, fallback) => {
   const data = error.response?.data;
   if (typeof data === 'string' && data.trim()) return data;
-  return data?.message || (error.response ? fallback : 'Không thể kết nối đến máy chủ.');
+  return data?.message || (error.response ? fallback : t('common.error.cannotConnect'));
 };
 
 /**
@@ -77,7 +78,7 @@ export default function useAccountSettings() {
       .catch((error) => {
         // Lỗi 401 đã được interceptor ở axiosClient xử lý (chuyển về trang đăng nhập)
         if (error.response?.status === 401) return;
-        setMessage({ type: 'error', text: 'Không tải được thông tin mới nhất. Hãy tải lại trang trước khi chỉnh sửa.' });
+        setMessage({ type: 'error', text: t('account.msg.loadLatestFailed') });
       });
   }, [navigate]);
 
@@ -89,7 +90,7 @@ export default function useAccountSettings() {
     if (!USERNAME_REGEX.test(username)) {
       setMessage({
         type: 'error',
-        text: 'Username dài 3–10 ký tự, chỉ gồm chữ thường, số và . _ - ; phải bắt đầu và kết thúc bằng chữ hoặc số (không có khoảng trắng).'
+        text: t('account.msg.badUsername')
       });
       return;
     }
@@ -107,9 +108,9 @@ export default function useAccountSettings() {
       storeUser(updatedUser);
       setUser(updatedUser);
       setFormData((prev) => ({ ...prev, username }));
-      setMessage({ type: 'success', text: 'Cập nhật thông tin thành công' });
+      setMessage({ type: 'success', text: t('account.msg.updated') });
     } catch (error) {
-      setMessage({ type: 'error', text: errorText(error, 'Có lỗi xảy ra khi cập nhật.') });
+      setMessage({ type: 'error', text: errorText(error, t('account.msg.updateFailed')) });
     } finally {
       setIsLoading(false);
     }
@@ -126,7 +127,7 @@ export default function useAccountSettings() {
       if (!result || controller.signal.aborted) return;
       if (result.status !== 'FAILED') {
         // chỉ thay dòng "Đang gửi mã...", không đè thông báo khác hiện ra sau đó
-        setMessage((current) => (current.text.startsWith('Đang gửi mã') ? { type: 'success', text: result.message } : current));
+        setMessage((current) => (/^(Đang gửi mã|Sending)/.test(current.text) ? { type: 'success', text: result.message } : current));
         return;
       }
       setPasswordStep('form');
@@ -145,7 +146,7 @@ export default function useAccountSettings() {
       return;
     }
     if (passwordData.newPassword !== passwordData.confirmPassword) {
-      setMessage({ type: 'error', text: 'Mật khẩu xác nhận không khớp' });
+      setMessage({ type: 'error', text: t('auth.password.mismatch') });
       return;
     }
 
@@ -163,8 +164,8 @@ export default function useAccountSettings() {
       startResendCountdown(data?.resendAfterSeconds || 60);
       setDeliveryId(data?.deliveryId || null);
     } catch (error) {
-      setMessage({ type: 'error', text: errorText(error, 'Không gửi được mã xác nhận.') });
-      startResendCountdown(Number(errorText(error, '').match(/(\d+)\s*giây/)?.[1] || 0));
+      setMessage({ type: 'error', text: errorText(error, t('account.msg.sendCodeFailed')) });
+      startResendCountdown(Number(errorText(error, '').match(/(\d+)\s*(?:giây|seconds?)/i)?.[1] || 0));
     } finally {
       setIsLoading(false);
     }
@@ -173,7 +174,7 @@ export default function useAccountSettings() {
   const confirmPasswordChange = async (code = passwordCode) => {
     if (isLoading) return;
     if (code.length !== 6) {
-      setMessage({ type: 'error', text: 'Vui lòng nhập đủ 6 chữ số.' });
+      setMessage({ type: 'error', text: t('account.msg.needDigits') });
       return;
     }
     setIsLoading(true);
@@ -182,13 +183,13 @@ export default function useAccountSettings() {
       const { data } = await axios.post(`${API_BASE_URL}/api/users/change-password/confirm`, { code }, { headers: authHeaders() });
       // Các phiên cũ bị vô hiệu sau khi đổi mật khẩu: phiên hiện tại dùng token mới
       if (data?.token) localStorage.setItem('token', data.token);
-      setMessage({ type: 'success', text: `Đã đổi mật khẩu. Email thông báo đã được gửi tới ${codeEmail}.` });
+      setMessage({ type: 'success', text: t('account.msg.changed', { email: codeEmail }) });
       setPasswordData({ oldPassword: '', newPassword: '', confirmPassword: '' });
       setPasswordStep('form');
       setPasswordCode('');
       startResendCountdown(0);
     } catch (error) {
-      setMessage({ type: 'error', text: errorText(error, 'Xác nhận thất bại.') });
+      setMessage({ type: 'error', text: errorText(error, t('account.msg.confirmFailed')) });
       setPasswordCode('');
     } finally {
       setIsLoading(false);
@@ -209,8 +210,8 @@ export default function useAccountSettings() {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
-    if (!file.type.startsWith('image/')) { setMessage({ type: 'error', text: 'Vui lòng chọn một tệp ảnh.' }); return; }
-    if (file.size > 5 * 1024 * 1024) { setMessage({ type: 'error', text: 'Ảnh đại diện tối đa 5MB.' }); return; }
+    if (!file.type.startsWith('image/')) { setMessage({ type: 'error', text: t('account.msg.pickImage') }); return; }
+    if (file.size > 5 * 1024 * 1024) { setMessage({ type: 'error', text: t('account.msg.avatarTooBig') }); return; }
     setAvatarBusy(true);
     setMessage({ type: '', text: '' });
     try {
@@ -218,9 +219,9 @@ export default function useAccountSettings() {
       form.append('file', file);
       const { data } = await axios.post(`${API_BASE_URL}/api/users/avatar`, form, { headers: authHeaders() });
       saveAvatar(data?.avatar);
-      setMessage({ type: 'success', text: 'Đã cập nhật ảnh đại diện.' });
+      setMessage({ type: 'success', text: t('account.msg.avatarUpdated') });
     } catch (error) {
-      setMessage({ type: 'error', text: errorText(error, 'Không tải được ảnh lên. Vui lòng thử lại.') });
+      setMessage({ type: 'error', text: errorText(error, t('account.msg.uploadFailed')) });
     } finally {
       setAvatarBusy(false);
     }
@@ -232,9 +233,9 @@ export default function useAccountSettings() {
     try {
       await axios.delete(`${API_BASE_URL}/api/users/avatar`, { headers: authHeaders() });
       saveAvatar(null);
-      setMessage({ type: 'success', text: 'Đã gỡ ảnh đại diện.' });
+      setMessage({ type: 'success', text: t('account.msg.avatarRemoved') });
     } catch (error) {
-      setMessage({ type: 'error', text: errorText(error, 'Không gỡ được ảnh đại diện.') });
+      setMessage({ type: 'error', text: errorText(error, t('account.msg.removeFailed')) });
     } finally {
       setAvatarBusy(false);
     }
@@ -247,13 +248,13 @@ export default function useAccountSettings() {
     try {
       const { data } = await axios.post(`${API_BASE_URL}/api/users/change-password/resend`, {}, { headers: authHeaders() });
       setPasswordCode('');
-      setMessage({ type: 'success', text: data?.message || 'Đang gửi mã xác nhận mới.' });
+      setMessage({ type: 'success', text: data?.message || t('account.msg.newCodeSending') });
       startResendCountdown(data?.resendAfterSeconds || 60);
       setDeliveryId(data?.deliveryId || null);
     } catch (error) {
-      const text = errorText(error, 'Không gửi lại được mã.');
+      const text = errorText(error, t('account.msg.resendFailed'));
       setMessage({ type: 'error', text });
-      startResendCountdown(Number(text.match(/(\d+)\s*giây/)?.[1] || 0));
+      startResendCountdown(Number(text.match(/(\d+)\s*(?:giây|seconds?)/i)?.[1] || 0));
     } finally {
       setResending(false);
     }

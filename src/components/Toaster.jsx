@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react';
 import { subscribeToasts } from '../utils/toast';
+import { useI18n } from '../i18n';
 
 // Chồng thông báo góc trên bên phải; tự tắt sau vài giây (thanh dưới cùng cho biết còn bao lâu),
 // rê chuột vào thì giữ lại. Màu lấy từ biến --p-* nên đổi theo giao diện sáng/tối của portal.
@@ -16,6 +17,7 @@ const MAX_VISIBLE = 4;
 
 const ToastItem = ({ item, onClose }) => {
   const [paused, setPaused] = useState(false);
+  const { t } = useI18n();
   useEffect(() => {
     if (paused) return undefined;
     const timer = setTimeout(() => onClose(item.id), item.duration);
@@ -46,7 +48,7 @@ const ToastItem = ({ item, onClose }) => {
       <p className="flex-1 text-sm font-medium leading-relaxed whitespace-pre-line break-words" style={{ color: 'var(--p-ink, #334155)' }}>
         {item.message}
       </p>
-      <button type="button" onClick={() => onClose(item.id)} aria-label="Đóng thông báo"
+      <button type="button" onClick={() => onClose(item.id)} aria-label={t('common.toast.close')}
         className="-mr-1 rounded-lg p-1 transition hover:opacity-100 opacity-60" style={{ color: 'var(--p-ink, #334155)' }}>
         <X className="h-4 w-4" />
       </button>

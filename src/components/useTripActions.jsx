@@ -3,6 +3,7 @@ import axios from 'axios';
 import { Trash2, AlertTriangle } from 'lucide-react';
 import ShareTripModal from './ShareTripModal';
 import { API_BASE_URL } from '../config/api';
+import { t } from '../i18n';
 
 const apiMessage = (e, fallback) => {
   const data = e?.response?.data;
@@ -46,7 +47,7 @@ export default function useTripActions({ onDeleted, onVisibilityChanged, onShare
       setDialog(null);
       onDeleted?.(trip.id);
     } catch (e) {
-      setDialog({ type: 'error', title: 'Không thể xóa chuyến đi', message: apiMessage(e, 'Không thể xóa chuyến đi, vui lòng thử lại.') });
+      setDialog({ type: 'error', title: t('misc.tripActions.deleteFailedTitle'), message: apiMessage(e, t('misc.tripActions.deleteFailed')) });
     } finally {
       setDeletingId(null);
     }
@@ -61,7 +62,7 @@ export default function useTripActions({ onDeleted, onVisibilityChanged, onShare
         { headers: { Authorization: `Bearer ${token}` } });
       onVisibilityChanged?.(trip.id, res?.data?.visibility || value);
     } catch (e) {
-      setDialog({ type: 'error', title: 'Không thể đổi quyền hiển thị', message: apiMessage(e, 'Không thể đổi quyền hiển thị, vui lòng thử lại.') });
+      setDialog({ type: 'error', title: t('misc.tripActions.visibilityFailedTitle'), message: apiMessage(e, t('misc.tripActions.visibilityFailed')) });
     } finally {
       setVisibilityBusyId(null);
     }
@@ -87,13 +88,12 @@ export default function useTripActions({ onDeleted, onVisibilityChanged, onShare
               {dialog.type === 'confirm' ? <Trash2 className="h-6 w-6" /> : <AlertTriangle className="h-6 w-6" />}
             </div>
             <h3 className="mt-4 text-center text-lg font-extrabold text-slate-900">
-              {dialog.type === 'confirm' ? 'Xóa chuyến đi?' : dialog.title}
+              {dialog.type === 'confirm' ? t('misc.tripActions.deleteTitle') : dialog.title}
             </h3>
             <p className="mt-2 text-center text-sm leading-relaxed text-slate-500">
               {dialog.type === 'confirm' ? (
                 <>
-                  Chuyến đi <span className="font-semibold text-slate-700">“{dialog.trip.title}”</span> cùng toàn bộ lịch trình,
-                  chi tiêu và đánh giá sẽ bị xóa vĩnh viễn. Hành động này không thể hoàn tác.
+                  {t('misc.tripActions.deleteBefore')} <span className="font-semibold text-slate-700">“{dialog.trip.title}”</span> {t('misc.tripActions.deleteAfter')}
                 </>
               ) : (
                 dialog.message
@@ -106,7 +106,7 @@ export default function useTripActions({ onDeleted, onVisibilityChanged, onShare
                   disabled={deletingId !== null}
                   className="flex-1 rounded-full border border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-50"
                 >
-                  Hủy
+                  {t('misc.tripActions.cancel')}
                 </button>
                 <button
                   onClick={confirmDelete}
@@ -114,7 +114,7 @@ export default function useTripActions({ onDeleted, onVisibilityChanged, onShare
                   className="flex flex-1 items-center justify-center gap-2 rounded-full bg-red-500 px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-red-600 disabled:opacity-70"
                 >
                   {deletingId !== null && <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />}
-                  {deletingId !== null ? 'Đang xóa...' : 'Xóa'}
+                  {deletingId !== null ? t('misc.tripActions.deleting') : t('misc.tripActions.delete')}
                 </button>
               </div>
             ) : (
@@ -122,7 +122,7 @@ export default function useTripActions({ onDeleted, onVisibilityChanged, onShare
                 onClick={closeDialog}
                 className="mt-6 w-full rounded-full bg-slate-900 px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-slate-800"
               >
-                Đóng
+                {t('misc.tripActions.close')}
               </button>
             )}
           </div>

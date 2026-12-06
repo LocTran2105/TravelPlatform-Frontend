@@ -5,6 +5,7 @@ import { ArrowUpRight, CalendarDays, MapPin, Plus, Receipt, Search, Users } from
 import JourneyScene from './JourneyScene';
 import { JOURNEY_TOURS } from './journeyTours';
 import { greeting } from '../../utils/portalFormat';
+import { t } from '../../i18n';
 
 const EASE = [0.2, 0.8, 0.2, 1];
 
@@ -21,8 +22,8 @@ function ItineraryCard({ index, reached }) {
         <motion.div key={tour.id}
           initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.35, ease: EASE }}>
           <div className="flex items-center justify-between">
-            <p className="text-sm font-bold text-slate-900">Ngày {tour.day}, {tour.city}</p>
-            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">{tour.stops.length} điểm</span>
+            <p className="text-sm font-bold text-slate-900">{t('home.card.dayCity', { day: tour.day, city: tour.city })}</p>
+            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">{t('home.card.stops', { n: tour.stops.length })}</span>
           </div>
           <ol className="relative mt-3 space-y-2.5 before:absolute before:bottom-1.5 before:left-[5px] before:top-1.5 before:w-px before:bg-slate-200">
             {tour.stops.map((s, i) => {
@@ -42,8 +43,8 @@ function ItineraryCard({ index, reached }) {
             })}
           </ol>
           <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-3 text-xs">
-            <span className="flex items-center gap-1.5 text-slate-500"><Users className="h-3.5 w-3.5" /> {tour.people} người đi cùng</span>
-            <span className="font-semibold tabular-nums text-slate-800">{tour.cost}/người</span>
+            <span className="flex items-center gap-1.5 text-slate-500"><Users className="h-3.5 w-3.5" /> {t('home.card.people', { n: tour.people })}</span>
+            <span className="font-semibold tabular-nums text-slate-800">{t('home.card.perPerson', { cost: tour.cost })}</span>
           </div>
         </motion.div>
       </AnimatePresence>
@@ -63,21 +64,21 @@ export function HomeHero() {
         <div className="relative z-[5] mx-auto flex max-w-7xl px-4 pb-[350px] pt-12 sm:px-6 lg:min-h-[600px] lg:items-center lg:px-8 lg:py-20">
           <div className="max-w-xl">
             <h1 className="text-[2.6rem] font-bold leading-[1.08] text-slate-900 sm:text-6xl">
-              <span className="tp-reveal-line"><span>Tự lên lịch trình</span></span>
-              <span className="tp-reveal-line"><span style={{ animationDelay: '.12s' }}>cho chuyến đi</span></span>
-              <span className="tp-reveal-line"><span style={{ animationDelay: '.24s' }}>của riêng bạn</span></span>
+              <span className="tp-reveal-line"><span>{t('home.hero.line1')}</span></span>
+              <span className="tp-reveal-line"><span style={{ animationDelay: '.12s' }}>{t('home.hero.line2')}</span></span>
+              <span className="tp-reveal-line"><span style={{ animationDelay: '.24s' }}>{t('home.hero.line3')}</span></span>
             </h1>
             <motion.p className="mt-6 max-w-md text-lg leading-relaxed text-slate-600"
               initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.45, duration: 0.6, ease: EASE }}>
-              Ghim địa điểm lên bản đồ, sắp xếp từng ngày, chia tiền với bạn đồng hành và giữ lại từng chặng đường.
+              {t('home.hero.body')}
             </motion.p>
             <motion.div className="mt-9 flex flex-wrap items-center gap-3"
               initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.6, duration: 0.6, ease: EASE }}>
               <Link to="/plan" className="tp-btn-primary group px-7 py-3.5 text-base">
-                Bắt đầu lên kế hoạch
+                {t('home.hero.start')}
                 <ArrowUpRight className="h-5 w-5 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
               </Link>
-              <Link to="/community" className="tp-btn-ghost px-6 py-3.5 text-base">Xem lịch trình cộng đồng</Link>
+              <Link to="/community" className="tp-btn-ghost px-6 py-3.5 text-base">{t('home.hero.community')}</Link>
             </motion.div>
           </div>
         </div>
@@ -98,17 +99,18 @@ function upcomingLine(trips) {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const upcoming = trips
-    .map((t) => ({ t, start: parseDay(t.startDate), end: parseDay(t.endDate) }))
+    .map((trip) => ({ trip, start: parseDay(trip.startDate), end: parseDay(trip.endDate) }))
     .filter((x) => x.start && (x.end || x.start) >= today)
     .sort((a, b) => a.start - b.start);
   if (!upcoming.length) {
-    return trips.length ? 'Chưa có chuyến nào sắp tới. Lên kế hoạch cho chuyến tiếp theo nhé?' : 'Bắt đầu bằng việc chọn điểm đến và ngày đi.';
+    return trips.length ? t('home.upcoming.none') : t('home.upcoming.empty');
   }
-  const { t, start } = upcoming[0];
+  const { trip, start } = upcoming[0];
   const days = Math.round((start - today) / 86400000);
-  const when = days < 0 ? 'đang diễn ra' : days === 0 ? 'bắt đầu hôm nay' : days === 1 ? 'bắt đầu ngày mai' : `bắt đầu sau ${days} ngày`;
-  const more = upcoming.length > 1 ? ` Bạn có ${upcoming.length} chuyến sắp tới.` : '';
-  return `${t.title || 'Chuyến đi gần nhất'} ${when}.${more}`;
+  const when = days < 0 ? t('home.upcoming.ongoing') : days === 0 ? t('home.upcoming.today')
+    : days === 1 ? t('home.upcoming.tomorrow') : t('home.upcoming.inDays', { n: days });
+  const more = upcoming.length > 1 ? t('home.upcoming.more', { n: upcoming.length }) : '';
+  return t('home.upcoming.line', { title: trip.title || t('home.upcoming.nearest'), when, more });
 }
 
 /** Lời chào cho người đã đăng nhập, đặt trên dải bản đồ hành trình. */
@@ -129,8 +131,8 @@ export function HomeGreeting({ user, trips, loading, onExplore }) {
           </motion.p>
           <motion.div className="mt-6 flex flex-wrap gap-3"
             initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.25, duration: 0.5, ease: EASE }}>
-            <Link to="/plan" className="tp-btn-primary px-5 py-2.5 text-sm"><Plus className="h-4 w-4" /> Lên kế hoạch chuyến mới</Link>
-            <button type="button" onClick={onExplore} className="tp-btn-ghost px-5 py-2.5 text-sm"><Search className="h-4 w-4" /> Tra cứu địa điểm</button>
+            <Link to="/plan" className="tp-btn-primary px-5 py-2.5 text-sm"><Plus className="h-4 w-4" /> {t('home.newTrip')}</Link>
+            <button type="button" onClick={onExplore} className="tp-btn-ghost px-5 py-2.5 text-sm"><Search className="h-4 w-4" /> {t('home.explore')}</button>
           </motion.div>
         </div>
       </JourneyScene>
@@ -139,9 +141,10 @@ export function HomeGreeting({ user, trips, loading, onExplore }) {
 }
 
 const STEPS = [
-  { icon: CalendarDays, when: 'Trước chuyến đi', title: 'Lộ trình theo từng ngày', text: 'Chia chuyến đi theo ngày, ghim địa điểm lên bản đồ, xem giờ mở cửa và nhân bản lịch trình từ cộng đồng.', color: '#ff5645' },
-  { icon: Receipt, when: 'Trong chuyến đi', title: 'Chia tiền nhóm tự động', text: 'Ghi lại từng khoản chi, hệ thống tự tính ai cần trả ai bao nhiêu.', color: '#7c5cf0' },
-  { icon: Users, when: 'Sau chuyến đi', title: 'Chia sẻ với cộng đồng', text: 'Đăng hành trình, đánh giá địa điểm và theo dõi những người đi cùng sở thích.', color: '#0f7d68' },
+  // when / title / text: khóa home.steps.<id>When / Title / Text
+  { id: 'before', icon: CalendarDays, color: '#ff5645' },
+  { id: 'during', icon: Receipt, color: '#7c5cf0' },
+  { id: 'after', icon: Users, color: '#0f7d68' },
 ];
 
 function StepCar() {
@@ -167,9 +170,9 @@ export function JourneySteps() {
     <section className="border-t border-slate-100 bg-[var(--tp-paper)]">
       <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6 lg:px-8 lg:py-24">
         <div className="mx-auto max-w-2xl md:text-center">
-          <h2 className="text-3xl font-bold text-slate-900 sm:text-4xl">Một nơi cho cả chuyến đi</h2>
+          <h2 className="text-3xl font-bold text-slate-900 sm:text-4xl">{t('home.steps.title')}</h2>
           <p className="mt-4 text-base leading-relaxed text-slate-600 sm:text-lg">
-            Từ lúc lên ý tưởng đến lúc quay về, mọi phần của chuyến đi đều nằm trong cùng một chỗ.
+            {t('home.steps.sub')}
           </p>
         </div>
 
@@ -192,8 +195,12 @@ export function JourneySteps() {
           </div>
 
           <ol className="grid gap-6 md:grid-cols-3 md:gap-8">
-            {STEPS.map(({ icon: Icon, when, title, text, color }, i) => (
-              <motion.li key={title} className="relative flex flex-col items-start md:items-center md:text-center"
+            {STEPS.map(({ id, icon: Icon, color }, i) => {
+              const when = t(`home.steps.${id}When`);
+              const title = t(`home.steps.${id}Title`);
+              const text = t(`home.steps.${id}Text`);
+              return (
+              <motion.li key={id} className="relative flex flex-col items-start md:items-center md:text-center"
                 initial={{ opacity: 0, y: 22 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '-10% 0px' }}
                 transition={{ delay: i * 0.12, duration: 0.6, ease: EASE }}>
                 <span className="relative z-10 flex h-[60px] w-[60px] items-center justify-center rounded-full border-4 border-[var(--tp-paper)] text-white shadow-lg"
@@ -204,7 +211,8 @@ export function JourneySteps() {
                 <h3 className="mt-1 text-xl font-bold text-slate-900">{title}</h3>
                 <p className="mt-2 max-w-xs text-[0.95rem] leading-relaxed text-slate-600">{text}</p>
               </motion.li>
-            ))}
+              );
+            })}
           </ol>
         </div>
       </div>
@@ -217,10 +225,10 @@ export function SiteFooter() {
     <footer className="bg-white">
       <div className="tp-footer-ribbon" aria-hidden="true" />
       <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 px-4 py-8 text-sm text-slate-500 sm:flex-row sm:px-6 lg:px-8">
-        <p className="flex items-center gap-2"><MapPin className="h-4 w-4 text-[var(--tp-coral)]" /> © 2026 TravelPlatform. Khám phá theo cách của bạn.</p>
+        <p className="flex items-center gap-2"><MapPin className="h-4 w-4 text-[var(--tp-coral)]" /> {t('home.footer.tagline')}</p>
         <p>
-          Bạn kinh doanh quán ăn, lưu trú hay điểm tham quan?{' '}
-          <Link to="/tro-thanh-doi-tac" className="font-semibold text-[var(--tp-coral-deep)] hover:underline">Trở thành đối tác</Link>
+          {t('home.footer.business')}{' '}
+          <Link to="/tro-thanh-doi-tac" className="font-semibold text-[var(--tp-coral-deep)] hover:underline">{t('home.footer.partner')}</Link>
         </p>
       </div>
     </footer>

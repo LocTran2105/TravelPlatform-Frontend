@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { motion } from 'motion/react';
+import { t } from '../../../i18n';
 
 // Bản đồ mini không cần tile: chiếu tọa độ các địa điểm lên khung SVG, nền là đường đồng mức vẽ bằng toán
 // (gợi đồi núi Đà Lạt). Chấm cam nhịp nhẹ = đang chờ duyệt, chấm xám = đang hiển thị cho du khách.
@@ -65,7 +66,7 @@ export default function MiniMap({ points = [], onSelect }) {
   return (
     <div className="dash-map">
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet" role="img"
-        aria-label={`Bản đồ ${projected.length} địa điểm`}>
+        aria-label={t('moderation.portal.mapLabel', { count: projected.length })}>
         <g aria-hidden="true">
           {CONTOURS.map((c, i) => (
             <path key={i} d={c.d} fill="none" stroke="var(--p-contour)" strokeWidth={c.strong ? 1.2 : 0.8} />
@@ -75,7 +76,7 @@ export default function MiniMap({ points = [], onSelect }) {
           const pending = p.state === 'PENDING';
           return (
             <g key={p.id} transform={`translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`}
-              tabIndex={0} role="button" aria-label={`${p.name}${pending ? ', đang chờ duyệt' : ''}`}
+              tabIndex={0} role="button" aria-label={`${p.name}${pending ? t('moderation.portal.pendingSuffix') : ''}`}
               className="dash-map-point"
               onMouseEnter={() => setHover(p.id)} onMouseLeave={() => setHover(null)}
               onFocus={() => setHover(p.id)} onBlur={() => setHover(null)}
@@ -98,10 +99,10 @@ export default function MiniMap({ points = [], onSelect }) {
       {hovered && (
         <div className="dash-map-tip" style={{ left: `${(hovered.x / W) * 100}%`, top: `${(hovered.y / H) * 100}%` }}>
           <strong>{hovered.name}</strong>
-          <span>{hovered.state === 'PENDING' ? 'Đang chờ duyệt' : hovered.state === 'PUBLISHED' ? 'Đang hiển thị' : 'Chưa hiển thị'}</span>
+          <span>{hovered.state === 'PENDING' ? t('moderation.portal.pending') : hovered.state === 'PUBLISHED' ? t('moderation.portal.published') : t('moderation.portal.notPublished')}</span>
         </div>
       )}
-      {projected.length === 0 && <p className="dash-map-empty">Chưa có địa điểm nào có tọa độ.</p>}
+      {projected.length === 0 && <p className="dash-map-empty">{t('moderation.portal.noCoords')}</p>}
     </div>
   );
 }

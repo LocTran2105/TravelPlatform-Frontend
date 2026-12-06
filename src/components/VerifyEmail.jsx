@@ -9,19 +9,21 @@ import { waitForCodeDelivery } from '../utils/codeDelivery';
 import useCountdown from '../hooks/useCountdown';
 import OtpInput from './OtpInput';
 import SiteThemeToggle from './site/SiteThemeToggle';
+import LanguageToggle from './LanguageToggle';
+import { t as translate, useI18n } from '../i18n';
 
 const CODE_LENGTH = 6;
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const serverMessage = (error, fallback) => {
   const data = error?.response?.data;
-  if (typeof data === 'string' && data.trim()) return data.replace(/^Lỗi:\s*/, '');
+  if (typeof data === 'string' && data.trim()) return data.replace(/^(?:Lỗi|Error):\s*/, '');
   if (data && typeof data.message === 'string') return data.message;
-  return error?.response ? fallback : 'Không thể kết nối đến máy chủ.';
+  return error?.response ? fallback : translate('common.error.cannotConnect');
 };
 
-// Máy chủ báo "…đợi 42 giây…" khi gửi lại quá sớm: lấy số giây để đếm ngược tiếp
-const waitSecondsOf = (message) => Number(message.match(/(\d+)\s*giây/)?.[1] || 0);
+// Máy chủ báo "…đợi 42 giây…" / "…wait 42 seconds…" khi gửi lại quá sớm: lấy số giây để đếm ngược tiếp
+const waitSecondsOf = (message) => Number(message.match(/(\d+)\s*(?:giây|seconds?)/i)?.[1] || 0);
 
 /**
  * Trang nhập mã 6 số xác minh email: /verify-email?email=...&redirect=...
@@ -31,6 +33,7 @@ const VerifyEmail = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
+  const { t } = useI18n();
   const redirect = getSafeRedirect(location.search);
   const sentInfo = location.state || {};
 
@@ -41,7 +44,7 @@ const VerifyEmail = () => {
   const [resending, setResending] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState(
-    sentInfo.justRegistered ? `Đang gửi mã xác nhận tới ${searchParams.get('email')}.` : '',
+    sentInfo.justRegistered ? t('auth.verify.sendingTo', { email: searchParams.get('email') }) : '',
   );
   const [resendIn, startResendCountdown] = useCountdown(sentInfo.justRegistered ? sentInfo.resendAfterSeconds || 60 : 0);
 
@@ -67,20 +70,20 @@ const VerifyEmail = () => {
     if (resending || resendIn > 0) return;
     const target = email.trim();
     if (!EMAIL_REGEX.test(target)) {
-      setError('Vui lòng nhập địa chỉ email hợp lệ.');
+      setError(t('auth.verify.badEmail'));
       return;
     }
     setResending(true);
     setError('');
     try {
       const { data } = await axios.post(`${API_BASE_URL}/api/auth/resend-verification`, { email: target });
-      setNotice(data?.message || `Đang gửi mã xác nhận mới tới ${target}.`);
+      setNotice(data?.message || t('auth.verify.sendingNewTo', { email: target }));
       setCode('');
       setEditingEmail(false);
       startResendCountdown(data?.resendAfterSeconds || 60);
       setDeliveryId(data?.deliveryId || null);
     } catch (err) {
-      const message = serverMessage(err, 'Không gửi được mã xác nhận. Vui lòng thử lại.');
+      const message = serverMessage(err, t('auth.verify.resendFailed'));
       setNotice('');
       setError(message);
       startResendCountdown(waitSecondsOf(message));
@@ -103,25 +106,25 @@ const VerifyEmail = () => {
     if (verifying) return;
     const target = email.trim();
     if (!EMAIL_REGEX.test(target)) {
-      setError('Vui lòng nhập địa chỉ email hợp lệ.');
+      setError(t('auth.verify.badEmail'));
       return;
     }
     if (value.length !== CODE_LENGTH) {
-      setError(`Vui lòng nhập đủ ${CODE_LENGTH} chữ số.`);
+      setError(t('auth.verify.needDigits', { n: CODE_LENGTH }));
       return;
     }
     setVerifying(true);
     setError('');
     try {
       await axios.post(`${API_BASE_URL}/api/auth/verify-email`, { email: target, code: value });
-      toast.success('Xác minh email thành công! Hãy đăng nhập để bắt đầu.');
+      toast.success(t('auth.verify.success'));
       navigate(withRedirect('/login', redirect), {
         replace: true,
-        state: { email: target, notice: 'Email đã được xác minh. Đăng nhập để bắt đầu hành trình của bạn' },
+        state: { email: target, notice: t('auth.verify.verifiedNotice') },
       });
     } catch (err) {
       setNotice('');
-      setError(serverMessage(err, 'Xác minh thất bại. Vui lòng thử lại.'));
+      setError(serverMessage(err, t('auth.verify.failed')));
       setCode('');
     } finally {
       setVerifying(false);
@@ -135,7 +138,10 @@ const VerifyEmail = () => {
 
   return (
     <div className="tp-site relative min-h-screen w-full overflow-hidden !bg-[#070b0a] text-slate-800 antialiased">
-      <SiteThemeToggle className="tp-icon-button absolute right-5 top-5 z-20" />
+      <div className="absolute right-5 top-5 z-20 flex items-center gap-2">
+        <LanguageToggle className="tp-icon-button" />
+        <SiteThemeToggle className="tp-icon-button" />
+      </div>
       <div
         className="absolute inset-0 scale-110 bg-cover bg-center blur-md"
         style={{
@@ -158,7 +164,7 @@ const VerifyEmail = () => {
             type="button"
             onClick={() => navigate('/')}
             className="absolute right-5 top-5 text-slate-400 transition-colors hover:text-slate-600"
-            title="Đóng"
+            title={t('common.action.close')}
           >
             <X className="h-5 w-5" />
           </button>
@@ -167,12 +173,12 @@ const VerifyEmail = () => {
             <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-orange-50 text-[#E04B3B]">
               <MailCheck className="h-7 w-7" />
             </div>
-            <h2 className="text-2xl font-bold tracking-tight text-slate-900">Xác minh email</h2>
+            <h2 className="text-2xl font-bold tracking-tight text-slate-900">{t('auth.verify.title')}</h2>
             {editingEmail ? (
-              <p className="mt-1.5 text-sm text-slate-500">Nhập email bạn đã dùng để đăng ký, sau đó bấm Gửi mã.</p>
+              <p className="mt-1.5 text-sm text-slate-500">{t('auth.verify.enterEmail')}</p>
             ) : (
               <p className="mt-1.5 text-sm leading-relaxed text-slate-500">
-                Nhập mã {CODE_LENGTH} số đã gửi tới
+                {t('auth.verify.enterCode', { n: CODE_LENGTH })}
                 <br />
                 <span className="font-semibold text-slate-800">{email}</span>
                 <button
@@ -180,7 +186,7 @@ const VerifyEmail = () => {
                   onClick={() => { setEditingEmail(true); setNotice(''); setError(''); }}
                   className="ml-2 text-xs font-semibold text-[#E04B3B] hover:underline"
                 >
-                  Đổi
+                  {t('auth.verify.change')}
                 </button>
               </p>
             )}
@@ -234,10 +240,10 @@ const VerifyEmail = () => {
               className="tp-btn-primary w-full px-4 py-3 text-sm disabled:cursor-not-allowed disabled:opacity-60"
             >
               {verifying ? (
-                <span>Đang xác minh...</span>
+                <span>{t('auth.verify.verifying')}</span>
               ) : (
                 <>
-                  <span>Xác nhận</span>
+                  <span>{t('auth.verify.submit')}</span>
                   <ArrowRight className="h-4 w-4" />
                 </>
               )}
@@ -245,7 +251,7 @@ const VerifyEmail = () => {
           </form>
 
           <div className="mt-5 text-center text-sm text-slate-500">
-            Chưa nhận được mã?{' '}
+            {t('auth.verify.noCode')}{' '}
             <button
               type="button"
               onClick={resend}
@@ -253,17 +259,17 @@ const VerifyEmail = () => {
               className="inline-flex items-center gap-1 font-semibold text-[#E04B3B] transition-colors hover:text-[#c43d2f] hover:underline disabled:cursor-not-allowed disabled:text-slate-400 disabled:no-underline"
             >
               <RotateCcw className={`h-3.5 w-3.5 ${resending ? 'animate-spin' : ''}`} />
-              {resending ? 'Đang gửi...' : resendIn > 0 ? `Gửi lại sau ${resendIn}s` : editingEmail ? 'Gửi mã' : 'Gửi lại mã'}
+              {resending ? t('auth.verify.sending') : resendIn > 0 ? t('auth.verify.resendIn', { s: resendIn }) : editingEmail ? t('auth.verify.send') : t('auth.verify.resend')}
             </button>
-            <p className="mt-1.5 text-xs text-slate-400">Mã có hiệu lực trong 10 phút. Hãy kiểm tra cả thư mục Spam / Quảng cáo.</p>
+            <p className="mt-1.5 text-xs text-slate-400">{t('auth.verify.validity')}</p>
           </div>
 
           <div className="mt-6 flex items-center justify-between border-t border-slate-100 pt-5 text-xs sm:text-sm">
             <Link to={withRedirect('/register', redirect)} className="font-medium text-slate-500 hover:text-[#E04B3B]">
-              Đăng ký bằng email khác
+              {t('auth.verify.otherEmail')}
             </Link>
             <Link to={withRedirect('/login', redirect)} className="font-semibold text-[#E04B3B] hover:text-[#c43d2f] hover:underline">
-              Quay lại Đăng nhập
+              {t('auth.verify.backToLogin')}
             </Link>
           </div>
         </div>

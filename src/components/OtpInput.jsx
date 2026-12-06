@@ -1,4 +1,5 @@
 import { useRef } from 'react';
+import { useI18n } from '../i18n';
 
 /**
  * Ô nhập mã xác nhận gồm `length` chữ số: tự nhảy ô khi gõ, Backspace lùi ô, dán cả mã một lần.
@@ -8,6 +9,7 @@ import { useRef } from 'react';
  */
 export default function OtpInput({ value, onChange, onComplete, length = 6, disabled = false, invalid = false, autoFocus = false }) {
   const inputsRef = useRef([]);
+  const { t } = useI18n();
   const digits = Array.from({ length }, (_, i) => value[i] || '');
 
   const focusAt = (index) => {
@@ -62,7 +64,7 @@ export default function OtpInput({ value, onChange, onComplete, length = 6, disa
   };
 
   return (
-    <div className="flex justify-center gap-2 sm:gap-2.5" role="group" aria-label="Mã xác nhận">
+    <div className="flex justify-center gap-2 sm:gap-2.5" role="group" aria-label={t('common.otp.group')}>
       {digits.map((digit, index) => (
         <input
           key={index}
@@ -74,7 +76,7 @@ export default function OtpInput({ value, onChange, onComplete, length = 6, disa
           value={digit}
           disabled={disabled}
           autoFocus={autoFocus && index === 0}
-          aria-label={`Chữ số ${index + 1}`}
+          aria-label={t('common.otp.digit', { n: index + 1 })}
           aria-invalid={invalid || undefined}
           onChange={(e) => handleInput(index, e.target.value)}
           onKeyDown={(e) => handleKeyDown(index, e)}

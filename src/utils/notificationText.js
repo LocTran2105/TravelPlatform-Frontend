@@ -1,19 +1,16 @@
 /**
  * Hiển thị thông báo: nội dung, kiểu biểu tượng, thời gian, đường dẫn an toàn.
- * Thuần hàm - không phụ thuộc React để dễ kiểm thử.
+ * Thuần hàm - không phụ thuộc React để dễ kiểm thử. Chữ lấy theo ngôn ngữ đang chọn (i18n/messages/shared.js).
  */
+import { getLocale, t } from '../i18n';
 
-const TARGET_LABELS = {
-  POST: 'Bài viết',
-  POST_COMMENT: 'Bình luận',
-  PLACE_REVIEW: 'Đánh giá địa điểm',
-};
+const TARGETS = ['POST', 'POST_COMMENT', 'PLACE_REVIEW'];
 
-export const targetLabel = (targetType) => TARGET_LABELS[targetType] || 'Nội dung';
+export const targetLabel = (targetType) => t(`shared.notif.target.${TARGETS.includes(targetType) ? targetType : 'default'}`);
 
 /** Tên hiển thị của người thực hiện (người dùng đã bị xóa -> "Một người dùng"). */
 export const actorName = (item) =>
-  item?.actor?.fullName?.trim() || item?.actor?.username || 'Một người dùng';
+  item?.actor?.fullName?.trim() || item?.actor?.username || t('shared.notif.someone');
 
 /**
  * Trả về { icon, tone, name, text, detail }:
@@ -31,68 +28,68 @@ export function describeNotification(item) {
 
   switch (item?.type) {
     case 'FOLLOW':
-      return { icon: 'follow', tone: 'emerald', name, text: ' đã bắt đầu theo dõi bạn', detail: '' };
+      return { icon: 'follow', tone: 'emerald', name, text: t('shared.notif.follow'), detail: '' };
     case 'POST_LIKE':
       return {
         icon: 'like', tone: 'rose', name,
         text: others > 0
-          ? ` và ${others} người khác đã thích bài viết của bạn`
-          : ' đã thích bài viết của bạn',
+          ? t('shared.notif.likeOthers', { n: others })
+          : t('shared.notif.like'),
         detail: '',
       };
     case 'POST_COMMENT':
-      return { icon: 'comment', tone: 'sky', name, text: ' đã bình luận về bài viết của bạn', detail: '' };
+      return { icon: 'comment', tone: 'sky', name, text: t('shared.notif.comment'), detail: '' };
     case 'COMMENT_REPLY':
-      return { icon: 'reply', tone: 'sky', name, text: ' đã trả lời bình luận của bạn', detail: '' };
+      return { icon: 'reply', tone: 'sky', name, text: t('shared.notif.reply'), detail: '' };
     case 'TRIP_COPIED': {
       // targetType POST: sao chép từ lịch trình trong bài viết; TRIP: sao chép trực tiếp chuyến đi
-      const what = item?.targetType === 'POST' ? 'lịch trình trong bài viết của bạn' : 'lịch trình của bạn';
+      const what = item?.targetType === 'POST' ? t('shared.notif.copyPost') : t('shared.notif.copyTrip');
       return {
         icon: 'copy', tone: 'emerald', name,
         text: others > 0
-          ? ` và ${others} người khác đã sao chép ${what}`
-          : ` đã sao chép ${what}`,
+          ? t('shared.notif.copiedOthers', { n: others, what })
+          : t('shared.notif.copied', { what }),
         detail: reason ? `“${reason}”` : '',
       };
     }
     case 'MODERATOR_RECRUITMENT':
       return {
         icon: 'recruit', tone: 'amber', name: '',
-        text: 'Đang tuyển kiểm duyệt viên! Xem chi tiết và ứng tuyển ngay.',
+        text: t('shared.notif.recruitment'),
         detail: reason,
       };
     case 'MODERATOR_APPROVED':
       return {
         icon: 'restored', tone: 'emerald', name: '',
-        text: 'Chúc mừng! Đơn ứng tuyển của bạn đã được duyệt, bạn đã trở thành kiểm duyệt viên.',
-        detail: reason ? `Ghi chú: ${reason}` : '',
+        text: t('shared.notif.approved'),
+        detail: reason ? t('shared.notif.note', { text: reason }) : '',
       };
     case 'MODERATOR_REJECTED':
       return {
         icon: 'report', tone: 'slate', name: '',
-        text: 'Đơn ứng tuyển kiểm duyệt viên của bạn chưa được chấp nhận.',
-        detail: reason ? `Lý do: ${reason}` : '',
+        text: t('shared.notif.rejected'),
+        detail: reason ? t('shared.notif.reason', { text: reason }) : '',
       };
     case 'CONTENT_HIDDEN':
       return {
         icon: 'hidden', tone: 'amber', name: '',
-        text: `${label} của bạn đã bị ẩn do vi phạm quy định cộng đồng.`,
-        detail: reason ? `Lý do: ${reason}` : '',
+        text: t('shared.notif.hidden', { label }),
+        detail: reason ? t('shared.notif.reason', { text: reason }) : '',
       };
     case 'CONTENT_RESTORED':
       return {
         icon: 'restored', tone: 'emerald', name: '',
-        text: `${label} của bạn đã được khôi phục.`,
-        detail: reason ? `Ghi chú: ${reason}` : '',
+        text: t('shared.notif.restored', { label }),
+        detail: reason ? t('shared.notif.note', { text: reason }) : '',
       };
     case 'REPORT_REVIEWED':
       return {
         icon: 'report', tone: 'slate', name: '',
-        text: 'Báo cáo của bạn đã được đội ngũ kiểm duyệt xem xét. Cảm ơn bạn đã giúp cộng đồng an toàn hơn.',
+        text: t('shared.notif.reviewed'),
         detail: '',
       };
     default:
-      return { icon: 'comment', tone: 'slate', name: '', text: 'Bạn có thông báo mới.', detail: '' };
+      return { icon: 'comment', tone: 'slate', name: '', text: t('shared.notif.generic'), detail: '' };
   }
 }
 
@@ -110,14 +107,14 @@ export function timeAgo(value, now = Date.now()) {
   const time = new Date(value).getTime();
   if (Number.isNaN(time)) return '';
   const seconds = Math.max(0, Math.floor((now - time) / 1000));
-  if (seconds < 60) return 'vừa xong';
+  if (seconds < 60) return t('shared.time.justNow');
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes} phút trước`;
+  if (minutes < 60) return t('shared.time.minutesAgo', { n: minutes });
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} giờ trước`;
+  if (hours < 24) return t('shared.time.hoursAgo', { n: hours });
   const days = Math.floor(hours / 24);
-  if (days < 7) return `${days} ngày trước`;
-  return new Date(time).toLocaleDateString('vi-VN');
+  if (days < 7) return t('shared.time.daysAgo', { n: days, count: days });
+  return new Date(time).toLocaleDateString(getLocale());
 }
 
 /** Hiển thị số trên huy hiệu chuông. */

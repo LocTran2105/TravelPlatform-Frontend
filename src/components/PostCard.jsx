@@ -4,6 +4,7 @@ import { visibilityInfo } from '../utils/trips';
 import { cloudinaryResize } from '../utils/cover';
 import { getMedia, formatPostDate } from '../utils/posts';
 import { formatCount, formatCountFull } from './formatCount';
+import { t } from '../i18n';
 
 /**
  * Thẻ bài viết trên trang cá nhân. Cùng kiểu với thẻ chuyến đi (TripCard):
@@ -25,7 +26,7 @@ export default function PostCard({ post, canManage = false, onOpen }) {
   // Chỉ chủ bài nhận moderationStatus từ backend: bài bị kiểm duyệt viên ẩn thì đánh dấu rõ
   const hidden = post.moderationStatus === 'HIDDEN';
 
-  const label = post.caption ? `Mở bài viết: ${post.caption.slice(0, 60)}` : 'Mở bài viết';
+  const label = post.caption ? t('community.card.openWith', { caption: post.caption.slice(0, 60) }) : t('community.card.open');
 
   return (
     <div
@@ -67,7 +68,7 @@ export default function PostCard({ post, canManage = false, onOpen }) {
         {media.length > 1 && (
           <span
             className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-black/60 px-2 py-1 text-[11px] font-bold text-white"
-            title={`${media.length} ảnh/video`}
+            title={t('community.card.mediaCount', { n: media.length })}
           >
             <Images className="h-3.5 w-3.5" />
             {media.length}
@@ -78,9 +79,9 @@ export default function PostCard({ post, canManage = false, onOpen }) {
       {hidden && (
         <span
           className="absolute left-3 top-3 z-10 inline-flex items-center gap-1 rounded-full bg-red-600 px-2.5 py-1 text-[11px] font-bold text-white shadow"
-          title="Bài viết đã bị kiểm duyệt viên ẩn khỏi cộng đồng. Chỉ mình bạn thấy."
+          title={t('community.card.hiddenHint')}
         >
-          <EyeOff className="h-3 w-3" /> Đã bị ẩn
+          <EyeOff className="h-3 w-3" /> {t('community.card.hidden')}
         </span>
       )}
 
@@ -91,7 +92,7 @@ export default function PostCard({ post, canManage = false, onOpen }) {
             {post.caption}
           </h3>
         ) : (
-          <h3 className="text-base font-bold italic text-slate-400">Bài viết không có nội dung</h3>
+          <h3 className="text-base font-bold italic text-slate-400">{t('community.card.empty')}</h3>
         )}
 
         <div className="mt-2 flex min-w-0 items-center gap-1.5 text-xs font-medium text-slate-500">
@@ -108,14 +109,14 @@ export default function PostCard({ post, canManage = false, onOpen }) {
         <div className="mt-3 flex items-center gap-4 border-t border-slate-100 pt-3 text-xs font-bold text-slate-500">
           <span
             className={`inline-flex items-center gap-1.5 ${post.isLikedByMe ? 'text-rose-500' : ''}`}
-            title={likes > 0 ? `${formatCountFull(likes)} lượt thích` : 'Chưa có lượt thích'}
+            title={likes > 0 ? t('community.likes', { n: formatCountFull(likes), count: Number(likes) }) : t('community.noLikes')}
           >
             <Heart className={`h-4 w-4 ${post.isLikedByMe ? 'fill-rose-500' : ''}`} />
             {formatCount(likes)}
           </span>
           <span
             className="inline-flex items-center gap-1.5"
-            title={comments > 0 ? `${formatCountFull(comments)} bình luận` : 'Chưa có bình luận'}
+            title={comments > 0 ? t('community.commentsN', { n: formatCountFull(comments), count: Number(comments) }) : t('community.noComments')}
           >
             <MessageCircle className="h-4 w-4" />
             {formatCount(comments)}
@@ -124,7 +125,7 @@ export default function PostCard({ post, canManage = false, onOpen }) {
           {canManage && (
             <span
               className="ml-auto inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-600"
-              title={`Quyền xem: ${info.label}`}
+              title={t('community.visibilityOf', { label: info.label })}
             >
               <VisIcon className="h-3 w-3" />
               {info.label}

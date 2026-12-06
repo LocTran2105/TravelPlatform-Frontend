@@ -10,18 +10,19 @@ import CountUp from '../../components/portal/CountUp';
 import EmptyState from '../../components/portal/EmptyState';
 import { Skeleton } from '../../components/portal/Skeleton';
 import { ageFrom, businessStatus, businessTypeLabel, greeting, submissionStatus } from '../../utils/portalFormat';
+import { t, withLabels } from '../../i18n';
 
 const readUser = () => { try { return JSON.parse(localStorage.getItem('user') || '{}'); } catch { return {}; } };
 const mediaUrl = (url) => (!url ? '' : /^https?:\/\//.test(url) ? url : `${API_BASE_URL}${url.startsWith('/') ? '' : '/'}${url}`);
 
 // 5 phần của một hồ sơ địa điểm tốt; `tab` là tab cần mở trong trang Địa điểm của tôi
-const CHECKS = [
-  { key: 'description', label: 'Mô tả địa điểm', tab: 'info', done: (b) => b.hasDescription },
-  { key: 'contact', label: 'Số điện thoại hoặc email', tab: 'info', done: (b) => b.hasContact },
-  { key: 'hours', label: 'Giờ mở cửa đủ 7 ngày', tab: 'hours', done: (b) => b.hoursDays >= 7, detail: (b) => `${b.hoursDays}/7 ngày` },
-  { key: 'media', label: 'Ít nhất 3 ảnh thực tế', tab: 'media', done: (b) => b.mediaCount >= 3, detail: (b) => `${b.mediaCount} ảnh` },
-  { key: 'notes', label: 'Ghi chú cho du khách', tab: 'notes', done: (b) => b.notesCount >= 1, detail: (b) => `${b.notesCount} ghi chú` },
-];
+const CHECKS = withLabels([
+  { key: 'description', tab: 'info', done: (b) => b.hasDescription },
+  { key: 'contact', tab: 'info', done: (b) => b.hasContact },
+  { key: 'hours', tab: 'hours', done: (b) => b.hoursDays >= 7, detail: (b) => t('partner.dash.hoursDetail', { n: b.hoursDays }) },
+  { key: 'media', tab: 'media', done: (b) => b.mediaCount >= 3, detail: (b) => t('partner.dash.mediaDetail', { n: b.mediaCount }) },
+  { key: 'notes', tab: 'notes', done: (b) => b.notesCount >= 1, detail: (b) => t('partner.dash.notesDetail', { n: b.notesCount }) },
+], 'partner.dash.check');
 const completeness = (b) => CHECKS.filter((c) => c.done(b)).length / CHECKS.length;
 
 function Ring({ value, size = 64 }) {
@@ -30,7 +31,7 @@ function Ring({ value, size = 64 }) {
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
   return (
-    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label={`Hoàn thiện ${Math.round(value * 100)}%`}>
+    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label={t('partner.dash.completeness', { pct: Math.round(value * 100) })}>
       <defs>
         <linearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
           {value >= 1
@@ -51,21 +52,21 @@ function Ring({ value, size = 64 }) {
 
 function summarySentence(data) {
   const list = data.businesses || [];
-  if (list.length === 0) return 'Bạn chưa có địa điểm nào. Thêm địa điểm đầu tiên để du khách tìm thấy bạn trên bản đồ.';
+  if (list.length === 0) return t('partner.dash.summaryNone');
   if (list.length === 1) {
     const b = list[0];
     const missing = CHECKS.filter((c) => !c.done(b)).map((c) => c.label.toLowerCase());
-    const state = b.publicationStatus === 'PUBLISHED' ? 'đang hiển thị cho du khách' : businessStatus(b.verificationStatus)[0].toLowerCase();
+    const state = b.publicationStatus === 'PUBLISHED' ? t('partner.dash.stateLive') : businessStatus(b.verificationStatus)[0].toLowerCase();
     return missing.length
-      ? `${b.name} ${state}. Còn thiếu: ${missing.join(', ')}.`
-      : `${b.name} ${state} và hồ sơ đã đầy đủ.`;
+      ? t('partner.dash.summaryMissing', { name: b.name, state, missing: missing.join(', ') })
+      : t('partner.dash.summaryComplete', { name: b.name, state });
   }
-  return `${list.length} địa điểm, ${data.publishedBusinesses} đang hiển thị cho du khách, ${data.businessesPendingReview} đang chờ duyệt.`;
+  return t('partner.dash.summaryMany', { count: list.length, published: data.publishedBusinesses, pending: data.businessesPendingReview });
 }
 
 function PartnerSkeleton() {
   return (
-    <div className="portal-page" role="status" aria-label="Đang tải tổng quan">
+    <div className="portal-page" role="status" aria-label={t('partner.dash.loading')}>
       <div className="portal-panel dash-hero">
         <div className="dash-hero-copy" style={{ display: 'grid', gap: 14 }}>
           <Skeleton width="55%" height={34} /><Skeleton width="85%" height={16} /><Skeleton width="40%" height={40} radius={10} />
@@ -87,7 +88,7 @@ export default function PartnerDashboard() {
     setLoading(true);
     setError('');
     try { setData(await partnerApi.getDashboard()); }
-    catch (err) { setError(getApiError(err, 'Không tải được tổng quan đối tác.')); }
+    catch (err) { setError(getApiError(err, t('partner.dash.loadFailed'))); }
     finally { setLoading(false); }
   }, []);
 
@@ -99,8 +100,8 @@ export default function PartnerDashboard() {
     return (
       <div className="portal-page">
         <div className="portal-panel">
-          <EmptyState icon={RefreshCw} title="Chưa tải được tổng quan" action={<Button variant="primary" icon={RefreshCw} onClick={load}>Thử lại</Button>}>
-            {error || 'Kiểm tra kết nối tới máy chủ rồi thử lại.'}
+          <EmptyState icon={RefreshCw} title={t('partner.dash.notLoaded')} action={<Button variant="primary" icon={RefreshCw} onClick={load}>{t('partner.dash.retry')}</Button>}>
+            {error || t('partner.dash.checkConnection')}
           </EmptyState>
         </div>
       </div>
@@ -114,10 +115,10 @@ export default function PartnerDashboard() {
   const photos = businesses.reduce((total, b) => total + (b.mediaCount || 0), 0);
 
   const stats = [
-    { label: 'Địa điểm', value: data.totalBusinesses, note: 'đang quản lý', icon: Store, tone: 'sunset' },
-    { label: 'Đang hiển thị', value: data.publishedBusinesses, note: 'du khách tìm thấy được', icon: Eye, tone: 'pine' },
-    { label: 'Đang chờ duyệt', value: data.businessesPendingReview, note: 'thường xử lý trong 1–2 ngày', icon: Hourglass, tone: 'hydrangea' },
-    { label: 'Ảnh đã đăng', value: photos, note: 'trên tất cả địa điểm', icon: ImageIcon, tone: 'rose' },
+    { id: 'places', label: t('partner.dash.stat.places'), value: data.totalBusinesses, note: t('partner.dash.stat.placesNote'), icon: Store, tone: 'sunset' },
+    { id: 'live', label: t('partner.dash.stat.live'), value: data.publishedBusinesses, note: t('partner.dash.stat.liveNote'), icon: Eye, tone: 'pine' },
+    { id: 'pending', label: t('partner.dash.stat.pending'), value: data.businessesPendingReview, note: t('partner.dash.stat.pendingNote'), icon: Hourglass, tone: 'hydrangea' },
+    { id: 'photos', label: t('partner.dash.stat.photos'), value: photos, note: t('partner.dash.stat.photosNote'), icon: ImageIcon, tone: 'rose' },
   ];
 
   return (
@@ -130,16 +131,16 @@ export default function PartnerDashboard() {
           <h1>{greeting()}{name && name.length <= 18 ? `, ${name}` : null}</h1>
           <p>{summarySentence(data)}</p>
           <div className="portal-page-actions">
-            <Button variant="primary" icon={Plus} to="/partner/businesses?create=1">Thêm địa điểm</Button>
-            <Button variant="secondary" icon={MapPinned} to="/partner/businesses">Địa điểm của tôi</Button>
-            <Button variant="ghost" icon={RefreshCw} onClick={load} loading={loading}>Làm mới</Button>
+            <Button variant="primary" icon={Plus} to="/partner/businesses?create=1">{t('partner.dash.addPlace')}</Button>
+            <Button variant="secondary" icon={MapPinned} to="/partner/businesses">{t('partner.dash.myPlaces')}</Button>
+            <Button variant="ghost" icon={RefreshCw} onClick={load} loading={loading}>{t('partner.dash.refresh')}</Button>
           </div>
         </div>
         {featured ? (
-          <Link className="pd-cover" to={`/partner/businesses?edit=${featured.id}&tab=media`} aria-label={`Ảnh của ${featured.name}`}>
+          <Link className="pd-cover" to={`/partner/businesses?edit=${featured.id}&tab=media`} aria-label={t('partner.dash.photosOf', { name: featured.name })}>
             {featured.coverUrl
               ? <motion.img src={mediaUrl(featured.coverUrl)} alt="" initial={{ scale: 1.06 }} animate={{ scale: 1 }} transition={{ duration: 1.2, ease: [0.2, 0.7, 0.2, 1] }} />
-              : <span className="pd-cover-empty"><ImageIcon size={28} /><span>Thêm ảnh bìa để du khách nhận ra quán</span></span>}
+              : <span className="pd-cover-empty"><ImageIcon size={28} /><span>{t('partner.dash.addCover')}</span></span>}
             <span className="pd-cover-caption">
               <span className={`portal-status ${businessStatus(featured.verificationStatus)[1]}`}>{businessStatus(featured.verificationStatus)[0]}</span>
               <strong>{featured.name}</strong>
@@ -147,13 +148,13 @@ export default function PartnerDashboard() {
             </span>
           </Link>
         ) : (
-          <div className="pd-cover pd-cover-empty"><Store size={28} /><span>Địa điểm của bạn sẽ hiện ở đây</span></div>
+          <div className="pd-cover pd-cover-empty"><Store size={28} /><span>{t('partner.dash.placeholder')}</span></div>
         )}
       </section>
 
       <div className="portal-stat-grid">
         {stats.map((s) => (
-          <div className={`portal-stat-card dash-stat tone-${s.tone}`} key={s.label}>
+          <div className={`portal-stat-card dash-stat tone-${s.tone}`} key={s.id}>
             <span className="dash-stat-top">
               <span className="portal-stat-label">{s.label}</span>
               <span className="portal-stat-icon"><s.icon size={17} aria-hidden="true" /></span>
@@ -168,13 +169,13 @@ export default function PartnerDashboard() {
         <section className="portal-panel">
           <div className="portal-panel-head">
             <div>
-              <h2>Hồ sơ địa điểm</h2>
-              <p>Hồ sơ càng đầy đủ, du khách càng dễ chọn ghé quán</p>
+              <h2>{t('partner.dash.profilesTitle')}</h2>
+              <p>{t('partner.dash.profilesText')}</p>
             </div>
           </div>
           {businesses.length === 0 ? (
-            <EmptyState icon={Store} title="Chưa có địa điểm" action={<Button variant="primary" icon={Plus} to="/partner/businesses?create=1">Thêm địa điểm</Button>}>
-              Điền tên, địa chỉ và vị trí trên bản đồ rồi gửi duyệt.
+            <EmptyState icon={Store} title={t('partner.dash.noPlaces')} action={<Button variant="primary" icon={Plus} to="/partner/businesses?create=1">{t('partner.dash.addPlace')}</Button>}>
+              {t('partner.dash.noPlacesText')}
             </EmptyState>
           ) : (
             <div className="pd-list">
@@ -191,7 +192,7 @@ export default function PartnerDashboard() {
                         <small>{businessTypeLabel(b.businessType)}</small>
                         <span className="pd-badges">
                           <span className={`portal-status ${tone}`}>{statusLabel}</span>
-                          {b.publicationStatus === 'PUBLISHED' && <span className="portal-status info">Đang hiển thị</span>}
+                          {b.publicationStatus === 'PUBLISHED' && <span className="portal-status info">{t('partner.dash.live')}</span>}
                         </span>
                       </div>
                     </div>
@@ -202,7 +203,7 @@ export default function PartnerDashboard() {
                           <li key={c.key} className={done ? 'is-done' : ''}>
                             <span className="pd-check-icon" aria-hidden="true">{done ? <Check size={13} strokeWidth={3} /> : null}</span>
                             <span className="pd-check-label">{c.label}{c.detail ? <em>{c.detail(b)}</em> : null}</span>
-                            {!done && !pending && <Link to={`/partner/businesses?edit=${b.id}&tab=${c.tab}`}>Bổ sung</Link>}
+                            {!done && !pending && <Link to={`/partner/businesses?edit=${b.id}&tab=${c.tab}`}>{t('partner.dash.complete')}</Link>}
                           </li>
                         );
                       })}
@@ -210,9 +211,9 @@ export default function PartnerDashboard() {
                     {b.lastSubmissionStatus && (
                       <p className="pd-last">
                         <Clock3 size={14} aria-hidden="true" />
-                        Lần gửi duyệt gần nhất: {submissionStatus(b.lastSubmissionStatus)[0].toLowerCase()}
-                        {b.lastSubmissionAt ? `, ${ageFrom(b.lastSubmissionAt)} trước` : ''}
-                        {b.lastReviewNote && String(b.lastSubmissionStatus).toUpperCase() === 'REJECTED' ? `. Ghi chú: ${b.lastReviewNote}` : ''}
+                        {t('partner.dash.lastSubmission', { status: submissionStatus(b.lastSubmissionStatus)[0].toLowerCase() })}
+                        {b.lastSubmissionAt ? `, ${t('labels.ago', { age: ageFrom(b.lastSubmissionAt) })}` : ''}
+                        {b.lastReviewNote && String(b.lastSubmissionStatus).toUpperCase() === 'REJECTED' ? t('partner.dash.note', { note: b.lastReviewNote }) : ''}
                       </p>
                     )}
                   </motion.article>
@@ -225,13 +226,13 @@ export default function PartnerDashboard() {
         <section className="portal-panel">
           <div className="portal-panel-head">
             <div>
-              <h2>Xét duyệt gần đây</h2>
-              <p>Kết quả các lần gửi hồ sơ</p>
+              <h2>{t('partner.dash.recentTitle')}</h2>
+              <p>{t('partner.dash.recentText')}</p>
             </div>
-            <Button size="sm" variant="ghost" icon={FileClock} to="/partner/submissions">Xem tất cả</Button>
+            <Button size="sm" variant="ghost" icon={FileClock} to="/partner/submissions">{t('partner.dash.viewAll')}</Button>
           </div>
           {recent.length === 0 ? (
-            <EmptyState icon={FileClock} title="Chưa gửi hồ sơ nào">Sau khi gửi duyệt, kết quả sẽ hiện ở đây.</EmptyState>
+            <EmptyState icon={FileClock} title={t('partner.dash.noSubmissions')}>{t('partner.dash.noSubmissionsText')}</EmptyState>
           ) : (
             <ol className="pd-timeline">
               {recent.map((s) => {
@@ -242,7 +243,7 @@ export default function PartnerDashboard() {
                     <div>
                       <strong>{s.businessName}</strong>
                       <span className={`portal-status ${tone}`}>{label}</span>
-                      <small>{s.at ? `${ageFrom(s.at)} trước` : ''}</small>
+                      <small>{s.at ? t('labels.ago', { age: ageFrom(s.at) }) : ''}</small>
                       {s.reviewNote && <p>{s.reviewNote}</p>}
                     </div>
                   </li>

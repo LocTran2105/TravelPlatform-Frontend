@@ -5,6 +5,7 @@ import {
   AlertTriangle, CheckCircle2, CircleHelp, EyeOff, Link2, Lock, LogOut, RefreshCw, RotateCcw, Send, Trash2, Unlink, X, XCircle,
 } from 'lucide-react';
 import { subscribeDialogs } from '../utils/dialog';
+import { useI18n } from '../i18n';
 
 // Hộp thoại xác nhận / nhập liệu (thay window.confirm, window.prompt), gọi qua utils/dialog.
 // Màu lấy từ biến của giao diện đang dùng: --tp-* ở trang du khách, --p-* ở portal Admin/Partner,
@@ -21,6 +22,7 @@ function DialogPanel({ request, onDone }) {
   const tone = DEFAULT_ICON[request.tone] ? request.tone : 'primary';
   const Icon = ICONS[request.icon] || ICONS[DEFAULT_ICON[tone]];
   const isPrompt = request.kind === 'prompt';
+  const { t } = useI18n();
   const { readOnly = false, multiline = false, required = false, maxLength } = request;
 
   const [value, setValue] = useState(() => String(request.defaultValue ?? ''));
@@ -87,7 +89,7 @@ function DialogPanel({ request, onDone }) {
     return () => window.removeEventListener('keydown', onKey, true);
   }, [multiline]);
 
-  const title = request.title || (isPrompt ? 'Nhập thông tin' : 'Xác nhận');
+  const title = request.title || (isPrompt ? t('common.dialog.inputTitle') : t('common.dialog.confirmTitle'));
   const fieldProps = {
     id: fieldId,
     ref: fieldRef,
@@ -123,7 +125,7 @@ function DialogPanel({ request, onDone }) {
         exit={{ opacity: 0, y: 8, scale: 0.97, transition: { duration: 0.14 } }}
         transition={{ type: 'spring', stiffness: 430, damping: 32 }}
       >
-        <button type="button" className="tp-dialog-close" onClick={cancel} aria-label="Đóng">
+        <button type="button" className="tp-dialog-close" onClick={cancel} aria-label={t('common.action.close')}>
           <X size={16} />
         </button>
 
@@ -143,7 +145,7 @@ function DialogPanel({ request, onDone }) {
             {multiline ? <textarea rows={4} {...fieldProps} /> : <input type="text" {...fieldProps} />}
             <div className="tp-dialog-field-foot">
               <span className={touched && invalid ? 'tp-dialog-error' : ''}>
-                {touched && invalid ? 'Vui lòng nhập nội dung trước khi xác nhận.' : (multiline && !readOnly ? 'Ctrl + Enter để xác nhận' : '')}
+                {touched && invalid ? t('common.dialog.required') : (multiline && !readOnly ? t('common.dialog.ctrlEnter') : '')}
               </span>
               {maxLength && !readOnly && <span>{value.length}/{maxLength}</span>}
             </div>
@@ -153,11 +155,11 @@ function DialogPanel({ request, onDone }) {
         <div className="tp-dialog-actions">
           {!request.hideCancel && (
             <button type="button" className="tp-dialog-btn is-cancel" onClick={cancel}>
-              {request.cancelText || 'Hủy'}
+              {request.cancelText || t('common.action.cancel')}
             </button>
           )}
           <button type="button" ref={confirmRef} className="tp-dialog-btn is-confirm" onClick={submit}>
-            {request.confirmText || 'Đồng ý'}
+            {request.confirmText || t('common.action.confirm')}
           </button>
         </div>
       </motion.div>
