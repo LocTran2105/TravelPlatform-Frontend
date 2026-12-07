@@ -11,6 +11,7 @@ import ReportDialog from './ReportDialog';
 import PostTripCard from './PostTripCard';
 import { avatarUrl } from '../utils/cover';
 import { t } from '../i18n';
+import TranslatableText from './TranslatableText';
 
 const FOCUSABLE = 'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), video[controls], [tabindex]:not([tabindex="-1"])';
 
@@ -160,7 +161,15 @@ export default function PostDialog({ post, currentUser, showVisibility = false, 
             )}
 
             {post.caption ? (
-              <p className="mt-4 whitespace-pre-wrap break-words text-base text-slate-800">{post.caption}</p>
+              <div className="mt-4">
+                <TranslatableText
+                  text={post.caption}
+                  type="post"
+                  id={post.id}
+                  className="whitespace-pre-wrap break-words text-base text-slate-800"
+                  toggleClassName="mt-1.5"
+                />
+              </div>
             ) : (
               <p className="mt-4 text-sm italic text-slate-400">{t('community.dialog.empty')}</p>
             )}

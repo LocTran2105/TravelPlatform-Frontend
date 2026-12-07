@@ -7,6 +7,7 @@ import { API_BASE_URL } from '../config/api';
 import { confirmDialog } from '../utils/dialog';
 import { avatarUrl } from '../utils/cover';
 import LoadError from './LoadError';
+import TranslatableText from './TranslatableText';
 import { getApiError } from '../api/axiosClient';
 import { t, getLocale } from '../i18n';
 
@@ -71,9 +72,13 @@ const CommentItem = ({ comment, isReply = false, canInteract, reportedIds, onRep
         >
           {comment.authorName}
         </Link>
-        <p className="mt-0.5 whitespace-pre-wrap break-words text-sm text-slate-700">
-          {comment.content}
-        </p>
+        <TranslatableText
+          text={comment.content}
+          type="comment"
+          id={comment.id}
+          className="mt-0.5 whitespace-pre-wrap break-words text-sm text-slate-700"
+          toggleClassName="mt-1"
+        />
       </div>
 
       <div className="ml-2 mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-medium text-slate-500">

@@ -23,6 +23,7 @@ import { avatarUrl, cloudinaryFit } from '../utils/cover';
 import LoadError from './LoadError';
 import { getApiError } from '../api/axiosClient';
 import { t, withLabels } from '../i18n';
+import TranslatableText from './TranslatableText';
 
 const API = `${API_BASE_URL}/api`;
 
@@ -1401,7 +1402,15 @@ const Community = () => {
                   </div>
 
                   {post.caption && (
-                    <p className="mb-3 whitespace-pre-wrap text-base text-slate-700">{post.caption}</p>
+                    <div className="mb-3">
+                      <TranslatableText
+                        text={post.caption}
+                        type="post"
+                        id={post.id}
+                        className="whitespace-pre-wrap break-words text-base text-slate-700"
+                        toggleClassName="mt-1.5"
+                      />
+                    </div>
                   )}
 
                   {post.locationName && (
