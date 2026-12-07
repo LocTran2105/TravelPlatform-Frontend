@@ -235,7 +235,15 @@ export default function PostTripCard({ post, currentUser, onPostUpdated }) {
                           <li key={i} className="flex items-start gap-2 text-sm">
                             <Icon className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
                             <div className="min-w-0 flex-1">
-                              <p className="break-words font-semibold text-slate-800">{stop.placeName}</p>
+                              <p className="break-words font-semibold text-slate-800">
+                                {stop.placeName}
+                                {stop.customPin && (
+                                  <span className="ml-1.5 inline-flex items-center rounded-full bg-amber-50 px-1.5 py-0.5 align-middle text-[10px] font-bold text-amber-700"
+                                    title={t('pin.post.badgeTitle')}>
+                                    {t('pin.post.badge')}
+                                  </span>
+                                )}
+                              </p>
                               {(time || stop.note) && (
                                 <p className="break-words text-xs text-slate-500">
                                   {time}{time && stop.note ? ' • ' : ''}{stop.note}

@@ -35,6 +35,7 @@ import ExpenseDialogs from './ExpenseDialogs';
 import LoadError from './LoadError';
 import usePlaceReviews from '../hooks/usePlaceReviews';
 import EditTripDialog from './EditTripDialog';
+import PinPlaceDialog from './PinPlaceDialog';
 import TripReviews from './TripReviews';
 import TripNotesPanel from './TripNotesPanel';
 import useTripNotes from '../hooks/useTripNotes';
@@ -45,7 +46,7 @@ import { toast } from '../utils/toast';
 import SiteThemeToggle from './site/SiteThemeToggle';
 import LanguageToggle from './LanguageToggle';
 import { confirmDialog } from '../utils/dialog';
-import { confirmIfFarFromTrip } from '../utils/tripDistance';
+import { confirmIfFarFromTrip, destinationCenter } from '../utils/tripDistance';
 import { toLocalIsoDate } from '../utils/date';
 import { t } from '../i18n';
 
@@ -260,6 +261,8 @@ const TripDetail = () => {
   // Nơi ở (khách sạn/homestay) và hộp tối ưu lộ trình ({ dayIds } | null)
   const [stays, setStays] = useState([]);
   const [optimizeDialog, setOptimizeDialog] = useState(null);
+  // Hộp thoại "Ghim vị trí" cho địa điểm chưa có trên bản đồ: { dayId, name, center, editDest }
+  const [pinDialog, setPinDialog] = useState(null);
   
   // ================= STATES CHO PANEL TRƯỢT =================
   const [coverImage, setCoverImage] = useState('');
@@ -588,7 +591,10 @@ const TripDetail = () => {
     const fetchPlaces = async () => {
       // Điểm neo cho Photon: địa điểm đầu tiên đã có tọa độ trong chuyến đi.
       const anchorDest = (trip?.tripDays || []).flatMap(d => d.destinations || []).find(hasCoord);
-      const anchor = anchorDest ? { lat: Number(anchorDest.latitude), lng: Number(anchorDest.longitude) } : null;
+      // Chuyến chưa có điểm nào: lấy tâm điểm đến của chuyến làm mốc (không thì Photon ưu tiên kết quả quanh tâm Việt Nam)
+      const anchor = anchorDest ? { lat: Number(anchorDest.latitude), lng: Number(anchorDest.longitude) }
+        : await destinationCenter(trip?.destination);
+      if (controller.signal.aborted) return;
       // Cùng bộ tìm với ô gắn địa điểm ở trang Cộng đồng (utils/placeSearch): DB trước, Photon sau, bỏ trùng.
       const results = await searchPlaces({ q, destination: trip?.destination || '', anchor, signal: controller.signal });
       if (!controller.signal.aborted) setSuggestions(results);
@@ -873,6 +879,7 @@ const TripDetail = () => {
           itemType: dest.itemType ?? null,
           timeRange: dest.timeRange ?? null,
           isVisited: Boolean(dest.isVisited),
+          customPin: Boolean(dest.customPin),
         },
       });
       if (activeDestination?.id === dest.id) {
@@ -1629,6 +1636,25 @@ const TripDetail = () => {
   };
 
   // Props dùng chung cho mọi ngày trong phần Lịch trình (ItineraryDay)
+  // Mở hộp thoại ghim: từ ô tìm kiếm của ngày (điền sẵn tên đang gõ), từ bản đồ (vị trí bấm), hoặc để sửa điểm ghim
+  const openPinDialog = ({ dayId = null, name = '', center = null, editDest = null } = {}) => {
+    if (!canEdit) return;
+    setDestMenuId(null);
+    setPinDialog({ dayId: dayId ?? mapDayId ?? trip?.tripDays?.[0]?.id ?? null, name, center, editDest });
+  };
+
+  const handlePinSaved = ({ created, edited, dayNumber, placeName }) => {
+    setPinDialog(null);
+    if (created?.id != null) {
+      itineraryUndo.push({ kind: 'add', label: t('pin.undoAdd', { name: placeName }), destId: created.id });
+      toast.success(t('pin.added', { name: placeName, n: dayNumber ?? '' }));
+      setAddingDayId(null); setSearchQuery(''); setSuggestions([]); setSearchNotice(null);
+    } else if (edited) {
+      toast.success(t('pin.edited'));
+    }
+    fetchTripDetails();
+  };
+
   const itineraryDayProps = {
     tripDays: trip.tripDays,
     getDayDropProps, dropDayId, focusedDayId, droppingDayId, dayHasStops, openDayDirections,
@@ -1638,7 +1664,7 @@ const TripDetail = () => {
     openTimePicker, activeTimePickerDestId, setActiveTimePickerDestId, timeDraft, setTimeDraft,
     pickTimeSlot, saveTime, expenseStats, openExpenseDialog, routeData, addingDayId, searchRef,
     searchNotice, searchQuery, setSearchQuery, setAddingDayId, setSearchNotice, visibleSuggestions,
-    handleAddDestination, partnerHours, startStayOfDay, openOptimize
+    handleAddDestination, partnerHours, startStayOfDay, openOptimize, openPinDialog
   };
 
   return (
@@ -2097,6 +2123,7 @@ const TripDetail = () => {
           keepHover={keepHover}
           handleDestinationClick={handleDestinationClick}
           unmappedDestinations={unmappedDestinations}
+          onPinRequest={canEdit ? (center) => openPinDialog({ center }) : null}
         />
       </div>
 
@@ -2291,6 +2318,18 @@ const TripDetail = () => {
             <RotateCcw className="h-3.5 w-3.5" /> {t('trip.undo.resetN', { n: itineraryUndo.count })}
           </button>
         </div>
+      )}
+
+      {pinDialog && (
+        <PinPlaceDialog
+          trip={trip}
+          dayId={pinDialog.dayId}
+          initialName={pinDialog.name}
+          initialCenter={pinDialog.center}
+          editDest={pinDialog.editDest}
+          onClose={() => setPinDialog(null)}
+          onSaved={handlePinSaved}
+        />
       )}
 
       {optimizeDialog && (

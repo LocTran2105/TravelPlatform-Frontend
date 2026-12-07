@@ -5,7 +5,7 @@ import { API_BASE_URL } from '../config/api';
 import { searchPlaces } from '../utils/placeSearch';
 import { toast } from '../utils/toast';
 import { confirmDialog } from '../utils/dialog';
-import { confirmIfFarFromTrip } from '../utils/tripDistance';
+import { confirmIfFarFromTrip, destinationCenter } from '../utils/tripDistance';
 import { t } from '../i18n';
 
 // Mục "Nơi ở" của chuyến đi: khách sạn/homestay theo từng khoảng đêm, tách khỏi các điểm đi chơi trong ngày.
@@ -59,9 +59,12 @@ const TripStays = ({ trip, stays, canEdit, onChanged, legacyAccommodations = [] 
     const anchorStay = stays.find((s) => s.latitude != null);
     const anchorDest = (trip?.tripDays || []).flatMap((d) => d.destinations || [])
       .find((d) => d.latitude != null && d.longitude != null);
-    const anchor = anchorStay ? { lat: Number(anchorStay.latitude), lng: Number(anchorStay.longitude) }
+    const known = anchorStay ? { lat: Number(anchorStay.latitude), lng: Number(anchorStay.longitude) }
       : anchorDest ? { lat: Number(anchorDest.latitude), lng: Number(anchorDest.longitude) } : null;
-    const timer = setTimeout(() => {
+    const timer = setTimeout(async () => {
+      // Chưa có điểm nào: lấy tâm điểm đến của chuyến làm mốc cho Photon
+      const anchor = known || await destinationCenter(trip?.destination);
+      if (controller.signal.aborted) return;
       searchPlaces({ q, destination: trip?.destination || '', anchor, signal: controller.signal })
         .then((list) => { if (!controller.signal.aborted) setResults(list); })
         .catch(() => {});

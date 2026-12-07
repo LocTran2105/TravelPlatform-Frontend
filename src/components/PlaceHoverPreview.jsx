@@ -113,6 +113,7 @@ const getTypeMeta = (dest) => {
 };
 
 const getSourceLabel = (dest) => {
+  if (dest?.customPin) return t('pin.hoverSource');
   const provider = String(dest?.place?.provider || '').toUpperCase();
   if (provider === 'PARTNER') return t('place.hover.verifiedPartner');
   if (provider === 'OSM') return 'OpenStreetMap';

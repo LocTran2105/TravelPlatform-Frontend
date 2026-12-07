@@ -95,6 +95,8 @@ async function revert(entry, trip) {
         note: d.note ?? null,
         estimatedCost: d.estimatedCost ?? null,
         itemType: d.itemType ?? null,
+        // điểm tự ghim được tạo lại vẫn là điểm ghim (không gắn Place)
+        customPin: Boolean(d.customPin) && d.placeId == null,
       }, authConfig());
       const newId = res.data?.id;
       if (newId == null) return {};

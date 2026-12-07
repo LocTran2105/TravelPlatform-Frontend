@@ -1,7 +1,7 @@
 import { Fragment } from 'react';
 import {
   MapPin, Plus, Search, X, Car, CheckSquare, Clock, Trash2, ArrowUp, ArrowDown, CornerDownRight, Navigation,
-  AlertTriangle, Wand2, BedDouble
+  AlertTriangle, Wand2, BedDouble, MapPinned
 } from 'lucide-react';
 import { DAY_COLORS, formatFullDate, formatVND } from '../utils/tripDetail';
 import { DAY_LABELS, checkVisitTime, formatDayHours, isoWeekday, visitWarning } from '../utils/openingHours';
@@ -51,7 +51,7 @@ const ItineraryDay = ({
   handleToggleVisited, openTimePicker, activeTimePickerDestId, setActiveTimePickerDestId, timeDraft,
   setTimeDraft, pickTimeSlot, saveTime, expenseStats, openExpenseDialog, routeData, addingDayId,
   searchRef, searchNotice, searchQuery, setSearchQuery, setAddingDayId, setSearchNotice,
-  visibleSuggestions, handleAddDestination, partnerHours = {}, startStayOfDay, openOptimize
+  visibleSuggestions, handleAddDestination, partnerHours = {}, startStayOfDay, openOptimize, openPinDialog
 }) => {
   // Cùng màu với lộ trình của ngày này trên bản đồ
   const dayIndex = Math.max(0, (tripDays || []).findIndex((d) => d.id === day.id));
@@ -142,7 +142,9 @@ const ItineraryDay = ({
                   )}
                 </div>
 
-                <div className={`flex-1 p-3 rounded-2xl transition-all ${isActive ? 'bg-slate-50/80' : 'bg-transparent'}`}>
+                <div className={`flex-1 p-3 rounded-2xl transition-all ${dest.customPin
+                  ? `border border-dashed border-amber-300 ${isActive ? 'bg-amber-50/80' : 'bg-amber-50/40'}`
+                  : isActive ? 'bg-slate-50/80' : 'bg-transparent'}`}>
                   
                   <div className="flex items-center justify-between mb-1">
                     <h4 className={`font-bold text-[15px] transition-colors ${isActive ? 'text-slate-900' : (isVisited ? 'text-slate-600' : 'text-slate-800')}`}>
@@ -182,6 +184,13 @@ const ItineraryDay = ({
                                 <CornerDownRight className="w-4 h-4" /> {t('place.day.moveToDay', { n: other.dayNumber })}
                               </button>
                             ))}
+                            {dest.customPin && openPinDialog && (
+                              <button type="button" role="menuitem"
+                                onClick={() => openPinDialog({ editDest: dest })}
+                                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm font-semibold text-amber-800 transition hover:bg-amber-50">
+                                <MapPinned className="w-4 h-4" /> {t('pin.card.edit')}
+                              </button>
+                            )}
                             <div className="my-1 border-t border-slate-100" />
                             <button
                               type="button"
@@ -199,6 +208,15 @@ const ItineraryDay = ({
                     </div>
                     )}
                   </div>
+
+                  {dest.customPin && (
+                    <p
+                      className="mb-1.5 inline-flex items-center gap-1 rounded-full bg-amber-100/80 px-2 py-0.5 text-[11px] font-bold text-amber-800"
+                      title={t('pin.card.badgeTitle')}
+                    >
+                      <MapPinned className="h-3 w-3" /> {t('pin.card.badge')}
+                    </p>
+                  )}
 
                   {isActive ? (
                     <input 
@@ -408,8 +426,17 @@ const ItineraryDay = ({
             <button onClick={() => { setAddingDayId(null); setSearchQuery(''); setSearchNotice(null); }} className="p-1 hover:bg-slate-100 rounded-full"><X className="w-5 h-5 text-slate-400" /></button>
           </div>
           
-          {visibleSuggestions.length > 0 && (
-            <div className="absolute top-full left-12 right-0 mt-2 bg-white border border-slate-200 rounded-xl shadow-xl z-30 overflow-hidden">
+          {searchQuery.trim().length < 2 && openPinDialog && (
+            <button type="button" onClick={() => openPinDialog({ dayId: day.id })}
+              className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-amber-700 hover:underline">
+              <MapPinned className="h-3.5 w-3.5" /> {t('pin.card.startHint')}
+            </button>
+          )}
+
+          {(visibleSuggestions.length > 0 || (openPinDialog && searchQuery.trim().length >= 2)) && (
+            <div className="absolute top-full left-12 right-0 mt-2 bg-white border border-slate-200 rounded-xl shadow-xl z-30 overflow-hidden flex flex-col max-h-[min(440px,60vh)]">
+              {/* Danh sách kết quả tự cuộn; dòng "Ghim vị trí" luôn thấy ở đáy */}
+              <div className="min-h-0 overflow-y-auto">
               {visibleSuggestions.map((place, idx) => (
                 <div key={place.key || idx} onClick={() => handleAddDestination(place, day.id)} className="px-5 py-4 hover:bg-orange-50 cursor-pointer border-b border-slate-50 last:border-0 flex items-start gap-3">
                   <MapPin className={`w-5 h-5 mt-0.5 flex-shrink-0 ${place.source === 'db' ? 'text-emerald-600' : 'text-[#FF5645]'}`} />
@@ -426,6 +453,17 @@ const ItineraryDay = ({
                   </div>
                 </div>
               ))}
+              </div>
+              {openPinDialog && (
+                <button type="button" onClick={() => openPinDialog({ dayId: day.id, name: searchQuery.trim() })}
+                  className="flex w-full shrink-0 items-start gap-3 border-t border-amber-100 bg-amber-50 px-5 py-3.5 text-left transition hover:bg-amber-100/70">
+                  <MapPinned className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+                  <span>
+                    <span className="block text-sm font-bold text-amber-800">{t('pin.card.searchFooter')}</span>
+                    <span className="block text-xs text-amber-700">{t('pin.card.searchFooterHint')}</span>
+                  </span>
+                </button>
+              )}
             </div>
           )}
         </div>

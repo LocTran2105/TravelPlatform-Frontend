@@ -28,7 +28,8 @@ Object.entries(modules).forEach(([path, mod]) => {
 });
 
 const interpolate = (text, params) => (params
-  ? text.replace(/\{(\w+)\}/g, (match, name) => (params[name] ?? params[name] === 0 ? String(params[name]) : match))
+  // != null: giá trị 0 vẫn được điền ("0 địa điểm"), chỉ bỏ qua khi thiếu tham số
+  ? text.replace(/\{(\w+)\}/g, (match, name) => (params[name] != null ? String(params[name]) : match))
   : text);
 
 /**

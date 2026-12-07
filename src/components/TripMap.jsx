@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { MapContainer, Marker, Tooltip, useMap, useMapEvents, Polyline } from 'react-leaflet';
+import { MapContainer, Marker, Popup, Tooltip, useMap, useMapEvents, Polyline } from 'react-leaflet';
 import L from 'leaflet';
-import { CloudSun, Navigation } from 'lucide-react';
+import { CloudSun, MapPinned, Navigation } from 'lucide-react';
 import { MapHoverPreview } from './PlaceHoverPreview';
 import { getDestPlaceId } from '../utils/place';
 import ResilientTileLayer from './ResilientTileLayer';
@@ -82,6 +82,12 @@ function MapBackgroundClick({ onClick }) {
   return null;
 }
 
+// Chuột phải (máy tính) hoặc nhấn giữ (điện thoại, Leaflet báo thành contextmenu) để ghim một địa điểm mới tại đó.
+function MapPinRequest({ onRequest }) {
+  useMapEvents({ contextmenu: (e) => onRequest({ lat: e.latlng.lat, lng: e.latlng.lng }) });
+  return null;
+}
+
 function MapSizeObserver({ resizeKey }) {
   const map = useMap();
 
@@ -114,14 +120,17 @@ function MapSizeObserver({ resizeKey }) {
   return null;
 }
 
-// Cache icon: cùng (số, trạng thái, màu) dùng lại 1 icon, tránh Leaflet vẽ lại marker ở mỗi lần render
+// Cache icon: cùng (số, trạng thái, màu, điểm ghim) dùng lại 1 icon, tránh Leaflet vẽ lại marker ở mỗi lần render
 const markerIconCache = new Map();
-const getMarkerIcon = (number, isActive, color) => {
-  const key = `${number}|${isActive}|${color}`;
+const getMarkerIcon = (number, isActive, color, customPin = false) => {
+  const key = `${number}|${isActive}|${color}|${customPin}`;
   if (!markerIconCache.has(key)) {
     const size = isActive ? 36 : 24;
-    const shadow = isActive ? `0 4px 10px ${color}99` : '0 2px 5px rgba(0,0,0,0.3)';
-    const border = isActive ? '3px solid white' : '2px solid white';
+    // Điểm tự ghim (chưa có trong hệ thống): viền đứt + vòng hổ phách để phân biệt với địa điểm thật
+    const shadow = customPin
+      ? `0 0 0 2px #f59e0b, ${isActive ? `0 4px 10px ${color}99` : '0 2px 5px rgba(0,0,0,0.3)'}`
+      : isActive ? `0 4px 10px ${color}99` : '0 2px 5px rgba(0,0,0,0.3)';
+    const border = `${isActive ? '3px' : '2px'} ${customPin ? 'dashed' : 'solid'} white`;
     markerIconCache.set(key, L.divIcon({
       className: 'custom-div-icon',
       html: `<div class="tp-marker-pop" style="background-color: ${color}; color: white; width: ${size}px; height: ${size}px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: ${isActive ? '16px' : '12px'}; border: ${border}; box-shadow: ${shadow}; transition: all 0.3s ease;">${number}</div>`,
@@ -148,8 +157,10 @@ const TripMap = ({
   setActiveDestination, savingOrder, directions, setDirections, openDirections, directionStops,
   isSidebarOpen, hideHover, mapStops, boundsKey, routeDays, routeData, hover, selectDestination,
   showHover, destCovers, placeActivity, keepHover, handleDestinationClick, unmappedDestinations, destination,
-  weather = {},
+  weather = {}, onPinRequest = null,
 }) => {
+  // Vị trí vừa chuột phải / nhấn giữ: hiện nút "Ghim địa điểm tại đây"
+  const [pinPrompt, setPinPrompt] = useState(null);
   // Lớp thời tiết: nhớ lựa chọn bật/tắt; bấm bật lại thì cảnh chạy lại từ đầu
   const [showWeather, setShowWeather] = useState(() => {
     try { return localStorage.getItem('trip-map-weather') !== '0'; } catch { return true; }
@@ -248,6 +259,18 @@ const TripMap = ({
         <ResilientTileLayer preset="google" />
         <MapSizeObserver resizeKey={isSidebarOpen} />
         <MapBackgroundClick onClick={() => hideHover(null, { force: true })} />
+        {onPinRequest && <MapPinRequest onRequest={setPinPrompt} />}
+        {onPinRequest && pinPrompt && (
+          <Popup position={[pinPrompt.lat, pinPrompt.lng]} eventHandlers={{ remove: () => setPinPrompt(null) }}>
+            <button
+              type="button"
+              onClick={() => { const at = pinPrompt; setPinPrompt(null); onPinRequest(at); }}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs font-bold text-amber-800 hover:bg-amber-100"
+            >
+              <MapPinned className="h-3.5 w-3.5" /> {t('pin.mapHere')}
+            </button>
+          </Popup>
+        )}
         <DestinationFocus destination={destination} hasStops={mapStops.length > 0} />
         <TripVehicles routes={vehicleRoutes} />
         <MapBounds
@@ -290,7 +313,8 @@ const TripMap = ({
             icon={getMarkerIcon(
               s.number,
               activeDestination?.id === s.id || (hover?.source !== 'map' && hover?.id === s.id),
-              s.color
+              s.color,
+              Boolean(s.dest?.customPin)
             )}
             eventHandlers={{
               click: () => selectDestination(s.dest, s.number - 1),

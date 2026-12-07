@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Plus, X, MoreHorizontal, ChevronLeft, ChevronRight, MessageSquare, Star, Send,
-  Play, Image as ImageIcon, Flag, BadgeCheck
+  Play, Image as ImageIcon, Flag, BadgeCheck, MapPinned
 } from 'lucide-react';
 import PartnerPlaceDetails from './PartnerPlaceDetails';
 import { openStatusOf } from '../utils/openingHours';
@@ -319,6 +319,11 @@ const PlaceInfoPanel = ({
             <div className="absolute bottom-4 left-5 right-5">
               <div className="flex items-center gap-2 mb-2">
                 <span className="bg-[#FF5645] text-white text-xs font-bold px-2.5 py-0.5 rounded-full shadow-sm">{activeDestination.index}</span>
+                {activeDestination.customPin && (
+                  <span className="flex items-center gap-1 rounded-full bg-amber-500 px-2.5 py-0.5 text-xs font-bold text-white shadow-sm">
+                    <MapPinned className="h-3.5 w-3.5" /> {t('pin.panel.chip')}
+                  </span>
+                )}
                 {profile && (
                   <span className="flex items-center gap-1 rounded-full bg-sky-500 px-2.5 py-0.5 text-xs font-bold text-white shadow-sm">
                     <BadgeCheck className="h-3.5 w-3.5" /> {t('place.info.verified')}
@@ -333,6 +338,28 @@ const PlaceInfoPanel = ({
               <h3 className="text-2xl font-extrabold text-white text-shadow-md leading-tight">{activeDestination.placeName}</h3>
             </div>
           </div>
+
+          {activeDestination.customPin && (
+            <div className="flex flex-shrink-0 items-start gap-2 border-b border-amber-100 bg-amber-50 px-5 py-3 text-xs leading-5 text-amber-800">
+              <MapPinned className="mt-0.5 h-4 w-4 shrink-0" />
+              <p>
+                {t('pin.panel.notice')}
+                {activeDestination.latitude != null && activeDestination.longitude != null && (
+                  <>
+                    {' '}
+                    <a
+                      href={`https://www.google.com/maps?q=${activeDestination.latitude},${activeDestination.longitude}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-bold underline"
+                    >
+                      {t('pin.panel.openMaps')}
+                    </a>
+                  </>
+                )}
+              </p>
+            </div>
+          )}
 
           {/* Tabs Menu */}
           <div className="flex border-b border-slate-100 flex-shrink-0 bg-white">
