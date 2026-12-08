@@ -1,0 +1,33 @@
+// Bấm vào icon có sẵn trên nền bản đồ (Google/OSM) -> xem như một địa điểm (MapPlacePicker, TripMap, HomePlaceMap).
+export default {
+  vi: {
+    pickOne: 'Có {count} địa điểm ở đây, bạn muốn xem nơi nào?',
+    back: 'Danh sách',
+    verified: 'Đã xác minh',
+    reviews: '{count} đánh giá',
+    notFound: 'Chưa có địa điểm này trong hệ thống',
+    notFoundHint: 'Có thể nơi này chưa được cập nhật.',
+    notFoundPinHint: 'Có thể nơi này chưa được cập nhật. Bạn vẫn có thể ghim vị trí để thêm vào lịch trình.',
+    failed: 'Không tải được thông tin địa điểm ở đây.',
+    addTo: 'Thêm vào lịch trình',
+    inDays: 'Đã có trong {days}',
+    dayShort: 'N{n}',
+    dayTitle: 'Thêm vào Ngày {n}',
+    directions: 'Chỉ đường (Google Maps)',
+  },
+  en: {
+    pickOne: '{count} places here. Which one do you want to see?',
+    back: 'List',
+    verified: 'Verified',
+    reviews: '{count} reviews',
+    notFound: 'This place is not in our system yet',
+    notFoundHint: 'It may not have been added yet.',
+    notFoundPinHint: 'It may not have been added yet. You can still pin this spot to add it to your itinerary.',
+    failed: 'Could not load place information here.',
+    addTo: 'Add to itinerary',
+    inDays: 'Already in {days}',
+    dayShort: 'D{n}',
+    dayTitle: 'Add to Day {n}',
+    directions: 'Directions (Google Maps)',
+  },
+};

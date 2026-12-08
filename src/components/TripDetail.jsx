@@ -661,6 +661,18 @@ const TripDetail = () => {
     return day;
   };
 
+  // Thêm địa điểm vừa bấm trên nền bản đồ (MapPlacePicker) vào một ngày; true nếu đã thêm.
+  const addPickedPlaceToDay = async (place, dayId) => {
+    try {
+      const added = await addRecommendedPlaceToDay(
+        { placeId: place.id, name: place.name, latitude: place.lat, longitude: place.lng }, dayId);
+      return Boolean(added);
+    } catch (err) {
+      toast.error(getApiError(err, err?.message || t('trip.addPlaceFailed')));
+      return false;
+    }
+  };
+
   const hasPlacePayload = (event) => Array.from(event.dataTransfer?.types || []).includes(PLACE_MIME_TYPE);
 
   // Gợi ý "Tham khảo" của AI chưa có trong DB (chưa có tọa độ) -> không thêm thẳng được.
@@ -2124,6 +2136,7 @@ const TripDetail = () => {
           handleDestinationClick={handleDestinationClick}
           unmappedDestinations={unmappedDestinations}
           onPinRequest={canEdit ? (center) => openPinDialog({ center }) : null}
+          onAddPlace={canEdit ? addPickedPlaceToDay : null}
         />
       </div>
 

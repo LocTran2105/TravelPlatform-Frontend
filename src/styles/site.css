@@ -442,6 +442,22 @@
 .tp-marker-pop { animation: tp-marker-pop .45s cubic-bezier(.3, 1.6, .5, 1) both; }
 @keyframes tp-marker-pop { from { transform: scale(.2); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 
+/* Bấm vào icon trên nền bản đồ (MapPlacePicker): gợn sóng ở chỗ bấm, vòng nhịp ở địa điểm, thẻ trượt lên */
+.tp-pick-ping-wrap { pointer-events: none; }
+.tp-pick-ping { position: absolute; inset: 0; border-radius: 50%; border: 2.5px solid #FF5645; animation: tp-pick-ping .75s ease-out infinite; }
+@keyframes tp-pick-ping { from { transform: scale(.25); opacity: 1; } to { transform: scale(1); opacity: 0; } }
+.leaflet-container path.tp-pick-ring { animation: tp-pick-ring 1.6s ease-in-out infinite; }
+@keyframes tp-pick-ring { 0%, 100% { stroke-opacity: 1; stroke-width: 2.5px; } 50% { stroke-opacity: .45; stroke-width: 6px; } }
+.tp-pick-popup .leaflet-popup-content-wrapper { border-radius: 16px; box-shadow: 0 14px 34px -10px rgba(15, 23, 42, .35), 0 0 0 1px rgba(15, 23, 42, .06); }
+.tp-pick-popup .leaflet-popup-content { margin: 12px 14px; }
+.tp-pick-popup .leaflet-popup-close-button { top: 6px !important; right: 6px !important; border-radius: 8px; }
+.tp-pick-card { animation: tp-pick-card .28s cubic-bezier(.22, 1, .36, 1) both; }
+@keyframes tp-pick-card { from { opacity: 0; transform: translateY(6px) scale(.98); } to { opacity: 1; transform: none; } }
+.tp-pick-row { animation: tp-pick-card .3s cubic-bezier(.22, 1, .36, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .tp-pick-ping, .leaflet-container path.tp-pick-ring, .tp-pick-card, .tp-pick-row { animation: none; }
+}
+
 /* Đường đi tự vẽ ra; xong thì bỏ nét đứt để đường dài vẫn hiện đủ khi phóng to */
 .leaflet-container path.tp-route-line { stroke-dasharray: 4000; stroke-dashoffset: 4000; animation: tp-route-in 1.6s ease-out forwards; }
 @keyframes tp-route-in { 99% { stroke-dasharray: 4000; stroke-dashoffset: 0; } 100% { stroke-dasharray: none; stroke-dashoffset: 0; } }

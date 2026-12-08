@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { MapContainer, Marker, Popup, Tooltip, useMap, useMapEvents, Polyline } from 'react-leaflet';
 import L from 'leaflet';
-import { CloudSun, MapPinned, Navigation } from 'lucide-react';
+import { Check, CloudSun, Loader2, MapPinned, Navigation, Plus } from 'lucide-react';
 import { MapHoverPreview } from './PlaceHoverPreview';
 import { getDestPlaceId } from '../utils/place';
 import ResilientTileLayer from './ResilientTileLayer';
@@ -9,6 +9,7 @@ import DirectionsPanel from './DirectionsPanel';
 import TripVehicles from './TripVehicles';
 import WeatherLayer from './WeatherLayer';
 import MapDayToolbar from './MapDayToolbar';
+import MapPlacePicker from './MapPlacePicker';
 import { DAY_COLORS } from '../utils/tripDetail';
 import { t } from '../i18n';
 
@@ -151,13 +152,63 @@ const STAY_ICON = L.divIcon({
   iconAnchor: [15, 15],
 });
 
+// Hành động trong thẻ địa điểm vừa bấm trên nền bản đồ: báo đã có trong ngày nào, thêm nhanh vào một ngày.
+function PickedPlaceActions({ place, tripDays, mapDayId, onAddPlace, close }) {
+  const [busyDay, setBusyDay] = useState(null);
+  const days = tripDays || [];
+  const inDays = days.filter(d => (d.destinations || []).some(dest => getDestPlaceId(dest) === place.id));
+  const add = async (day) => {
+    setBusyDay(day.id);
+    try {
+      if (await onAddPlace(place, day.id)) close();
+    } finally {
+      setBusyDay(null);
+    }
+  };
+  return (
+    <div className="space-y-2">
+      {inDays.length > 0 && (
+        <p className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700">
+          <Check className="h-3 w-3" aria-hidden="true" />
+          {t('mapPick.inDays', { days: inDays.map(d => t('misc.map.dayN', { n: d.dayNumber })).join(', ') })}
+        </p>
+      )}
+      {onAddPlace && days.length > 0 && (
+        <div>
+          <p className="mb-1 flex items-center gap-1 text-xs font-semibold text-slate-500">
+            <Plus className="h-3 w-3" aria-hidden="true" /> {t('mapPick.addTo')}
+          </p>
+          <div className="flex flex-wrap gap-1">
+            {days.map((day, i) => {
+              const color = DAY_COLORS[i % DAY_COLORS.length];
+              const current = day.id === mapDayId;
+              const already = inDays.some(d => d.id === day.id);
+              return (
+                <button key={day.id} type="button" disabled={busyDay != null || already}
+                  title={t('mapPick.dayTitle', { n: day.dayNumber })} onClick={() => add(day)}
+                  className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-bold transition hover:-translate-y-px disabled:translate-y-0 disabled:cursor-not-allowed disabled:opacity-40 ${current ? 'text-white shadow-sm' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}
+                  style={current ? { backgroundColor: color } : undefined}>
+                  {busyDay === day.id
+                    ? <Loader2 className="h-3 w-3 animate-spin" />
+                    : <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: current ? '#fff' : color }} />}
+                  {t('mapPick.dayShort', { n: day.dayNumber })}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 const TripMap = ({
   stays = [],
   tripDays, activeDestination, isPanelOpen, setMapDayMode, mapDayMode, mapDayId, dayHasStops,
   setActiveDestination, savingOrder, directions, setDirections, openDirections, directionStops,
   isSidebarOpen, hideHover, mapStops, boundsKey, routeDays, routeData, hover, selectDestination,
   showHover, destCovers, placeActivity, keepHover, handleDestinationClick, unmappedDestinations, destination,
-  weather = {}, onPinRequest = null,
+  weather = {}, onPinRequest = null, onAddPlace = null,
 }) => {
   // Vị trí vừa chuột phải / nhấn giữ: hiện nút "Ghim địa điểm tại đây"
   const [pinPrompt, setPinPrompt] = useState(null);
@@ -271,6 +322,20 @@ const TripMap = ({
             </button>
           </Popup>
         )}
+        {/* Bấm vào icon quán/khách sạn trên nền bản đồ -> thẻ địa điểm (thêm thẳng vào một ngày) */}
+        <MapPlacePicker
+          shouldSkip={() => Boolean(hover)}
+          emptyHint={onPinRequest ? t('mapPick.notFoundPinHint') : undefined}
+          renderActions={(place, close) => (
+            <PickedPlaceActions place={place} tripDays={tripDays} mapDayId={mapDayId} onAddPlace={onAddPlace} close={close} />
+          )}
+          renderEmptyActions={onPinRequest ? (at, close) => (
+            <button type="button" onClick={() => { close(); onPinRequest(at); }}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs font-bold text-amber-800 hover:bg-amber-100">
+              <MapPinned className="h-3.5 w-3.5" /> {t('pin.mapHere')}
+            </button>
+          ) : null}
+        />
         <DestinationFocus destination={destination} hasStops={mapStops.length > 0} />
         <TripVehicles routes={vehicleRoutes} />
         <MapBounds

@@ -2,8 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { MapContainer, Marker, Popup, useMap } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
-import { Search, MapPin, Loader2, ExternalLink } from 'lucide-react';
+import { Search, MapPin, Loader2, ExternalLink, Navigation } from 'lucide-react';
 import ResilientTileLayer from './ResilientTileLayer';
+import MapPlacePicker from './MapPlacePicker';
 import { t } from '../i18n';
 
 // Cùng nguồn với bản đồ ở trang chi tiết chuyến đi: tìm địa điểm bằng Photon (OpenStreetMap) ngay trên trình duyệt.
@@ -212,6 +213,19 @@ export default function HomePlaceMap() {
           <ResilientTileLayer preset="google" />
           <FitBounds points={points} />
           <FlyTo target={flyTarget} />
+          {/* Bấm vào icon quán/khách sạn trên nền bản đồ -> thẻ địa điểm từ dữ liệu của hệ thống */}
+          <MapPlacePicker
+            renderActions={(place) => (
+              <a
+                href={`https://www.google.com/maps/dir/?api=1&destination=${place.lat},${place.lng}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#FF5645] px-2.5 py-1.5 text-xs font-bold !text-white transition hover:bg-[#e84a3a]"
+              >
+                <Navigation className="h-3.5 w-3.5" /> {t('mapPick.directions')}
+              </a>
+            )}
+          />
           {places.map((p, i) => (
             <Marker
               key={p.key}
