@@ -87,7 +87,7 @@ const Home = () => {
     localStorage.removeItem('user');
     setUser(null);
     setMyTrips([]);
-    navigate('/');
+    navigate('/login', { replace: true });
   };
 
   const scrollToMap = () => {

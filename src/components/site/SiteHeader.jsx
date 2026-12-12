@@ -23,7 +23,7 @@ const readStoredUser = () => {
 /**
  * Header dùng chung cho các trang du khách: nền kính mờ có dải màu loang chuyển động,
  * viền dưới chảy màu (đậm hơn khi cuộn trang), viên thuốc đánh dấu trang đang mở và menu cho điện thoại.
- * `user`/`onLogout` không bắt buộc: thiếu thì tự đọc tài khoản đang lưu và tự đăng xuất về trang chủ.
+ * `user`/`onLogout` không bắt buộc: thiếu thì tự đọc tài khoản đang lưu và tự đăng xuất về trang đăng nhập.
  */
 export default function SiteHeader({ user: userProp, onLogout, search = true }) {
   const { pathname } = useLocation();
@@ -56,7 +56,7 @@ export default function SiteHeader({ user: userProp, onLogout, search = true }) 
     localStorage.removeItem('token');
     localStorage.removeItem('user');
     setStoredUser(null);
-    navigate('/');
+    navigate('/login', { replace: true });
   };
 
   return (
