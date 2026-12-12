@@ -38,9 +38,10 @@ export const formatDateTime = (value) => {
 // Thời gian tương đối ngắn gọn: "vừa xong", "5 phút trước", "3 giờ trước", "2 ngày trước", sau 7 ngày thì hiện ngày giờ.
 export const formatRelative = (value, now = Date.now()) => {
   if (!value) return '';
-  const t = new Date(value).getTime();
-  if (Number.isNaN(t)) return '';
-  const diff = Math.max(0, now - t);
+  // Không đặt tên biến là `t`: sẽ che hàm dịch t() bên dưới (trang Hàng đợi kiểm duyệt từng bị sập vì lỗi này)
+  const time = new Date(value).getTime();
+  if (Number.isNaN(time)) return '';
+  const diff = Math.max(0, now - time);
   const minute = 60 * 1000;
   if (diff < minute) return t('shared.time.justNow');
   if (diff < 60 * minute) return t('shared.time.minutesAgo', { n: Math.floor(diff / minute) });
