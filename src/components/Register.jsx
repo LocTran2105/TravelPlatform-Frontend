@@ -77,7 +77,7 @@ const Register = () => {
         password: formData.password,
       });
 
-      // Tài khoản demo (email @example.com...): backend không gửi mã, đăng nhập được ngay
+      // Chỉ xảy ra khi backend bật ALLOW_DEMO_SIGNUP để seed dữ liệu: không gửi mã, đăng nhập được ngay
       if (data?.verificationRequired === false) {
         navigate(withRedirect('/login', redirect), {
           state: { email: data?.email || email, notice: data?.message || t('auth.register.createdNotice') },

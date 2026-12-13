@@ -1,0 +1,29 @@
+# DOMAIN: ten mien that -> Caddy tu xin chung chi HTTPS (Let's Encrypt).
+#         ":80" -> chi HTTP (thu tren may / chua co ten mien).
+# API_UPSTREAM: dia chi backend trong mang Docker.
+{$DOMAIN::80} {
+	encode zstd gzip
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		X-Frame-Options SAMEORIGIN
+		-Server
+	}
+
+	# API: chuyen nguyen sang Spring Boot (Caddy tu ghi X-Forwarded-For bang IP that cua nguoi dung)
+	handle /api/* {
+		reverse_proxy {$API_UPSTREAM:backend:8080}
+	}
+
+	# Frontend (SPA): file co ma bam trong ten -> luu cache 1 nam; con lai (index.html) luon hoi lai
+	handle {
+		root * /srv
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		@pages not path /assets/*
+		header @pages Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+}
