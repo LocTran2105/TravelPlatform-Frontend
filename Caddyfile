@@ -11,6 +11,12 @@
 		-Server
 	}
 
+	# Kiem tra song cho giam sat ben ngoai (CI/CD, uptime): chi tra {"status":"UP"}, khong lo chi tiet
+	handle /health {
+		rewrite * /actuator/health
+		reverse_proxy {$API_UPSTREAM:backend:8080}
+	}
+
 	# API: chuyen nguyen sang Spring Boot (Caddy tu ghi X-Forwarded-For bang IP that cua nguoi dung)
 	handle /api/* {
 		reverse_proxy {$API_UPSTREAM:backend:8080}

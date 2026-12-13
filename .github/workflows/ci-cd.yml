@@ -1,0 +1,155 @@
+# CI/CD frontend: moi lan push / mo Pull Request vao main.
+#   1. Lint       ESLint (0 loi)
+#   2. Build      vite build (ban production, goi API cung ten mien)
+#   3. Phan tich  CodeQL (JavaScript)
+#   4. Bao mat    npm audit (thu vien co lo hong High tro len thi do) + gitleaks
+#   5. Docker     image Caddy + frontend, day len GitHub Container Registry (chi khi push vao main)
+#   6. Deploy     SSH vao may chu, keo image moi, kiem tra trang chu tu Internet
+# Deploy chi chay khi da dat bien DEPLOY_HOST (Settings > Secrets and variables > Actions).
+
+name: CI/CD Frontend
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: frontend-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/loctran2105/travelplatform-web
+
+jobs:
+  lint:
+    name: 1. Lint (ESLint)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx eslint . --max-warnings 0
+
+  build:
+    name: 2. Build
+    runs-on: ubuntu-latest
+    env:
+      VITE_API_BASE_URL: /
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - name: Dung luong cac goi JS lon nhat (gzip)
+        run: |
+          { echo '### Dung luong build (gzip)'; echo '| KB | File |'; echo '|---|---|'
+            for f in dist/assets/*.js dist/assets/*.css; do echo "$(( $(gzip -c "$f" | wc -c) / 1024 )) | $(basename "$f")"; done | sort -rn | head -12 | sed 's/^/| /; s/$/ |/'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  analyze:
+    name: 3. Phan tich tinh (CodeQL)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: github/codeql-action/init@v3
+        with:
+          languages: javascript-typescript
+          queries: security-and-quality
+      - uses: github/codeql-action/analyze@v3
+        with:
+          category: /language:javascript-typescript
+
+  security:
+    name: 4. Quet bao mat
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: npm audit - thu vien co lo hong High/Critical
+        run: npm audit --audit-level=high
+      - name: gitleaks - tim khoa bi mat trong lich su git
+        run: |
+          docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:latest \
+            git /repo --redact --no-banner --verbose
+
+  docker:
+    name: 5. Docker image
+    needs: [lint, build, analyze, security]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Dang nhap GitHub Container Registry
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build (PR) / build + day image (main)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: ${{ github.event_name != 'pull_request' }}
+          build-args: |
+            VITE_API_BASE_URL=/
+            VITE_GOOGLE_CLIENT_ID=${{ vars.VITE_GOOGLE_CLIENT_ID }}
+          tags: |
+            ${{ env.IMAGE }}:${{ github.sha }}
+            ${{ env.IMAGE }}:latest
+          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy:
+    name: 6. Deploy staging
+    needs: docker
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.DEPLOY_HOST != ''
+    runs-on: ubuntu-latest
+    environment:
+      name: staging
+      url: ${{ vars.PUBLIC_URL }}
+    steps:
+      - name: Chuan bi SSH
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H "${{ vars.DEPLOY_HOST }}" >> ~/.ssh/known_hosts
+      - name: Keo image moi va khoi dong lai web
+        run: |
+          ssh -i ~/.ssh/deploy_key "${{ vars.DEPLOY_USER || 'ubuntu' }}@${{ vars.DEPLOY_HOST }}" \
+            "IMAGE=${{ env.IMAGE }}:${{ github.sha }} bash -s" <<'REMOTE'
+          set -euo pipefail
+          cd ~/TravelPlatform-Frontend && git pull -q --ff-only origin main
+          cd ~/TravelPlatform-Backend/deploy
+          export WEB_IMAGE="$IMAGE"
+          docker compose pull -q web
+          docker compose up -d --no-build --no-deps web
+          docker image prune -f >/dev/null
+          REMOTE
+      - name: Kiem tra tu Internet
+        if: vars.PUBLIC_URL != ''
+        run: |
+          curl -fsS -o /dev/null --retry 5 --retry-delay 5 "${{ vars.PUBLIC_URL }}/"
+          curl -fsS --retry 5 --retry-delay 5 "${{ vars.PUBLIC_URL }}/health" | grep -q '"UP"'
