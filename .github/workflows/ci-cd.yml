@@ -84,9 +84,22 @@ jobs:
       - name: npm audit - thu vien co lo hong High/Critical
         run: npm audit --audit-level=high
       - name: gitleaks - tim khoa bi mat trong lich su git
+        # Moi phat hien hien thanh chu thich tren trang Actions (gia tri da che). Khoa da xac minh khong con dung:
+        # dua fingerprint vao .gitleaksignore kem ly do.
         run: |
-          docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:latest \
-            git /repo --redact --no-banner --verbose
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:latest \
+            git /repo --redact --no-banner --exit-code 0 --report-format json --report-path /repo/gitleaks.json
+          python3 - <<'PY'
+          import json, os, sys
+          if not os.path.exists('gitleaks.json'):
+              print('::error title=gitleaks::gitleaks khong chay duoc (khong co bao cao)'); sys.exit(1)
+          findings = json.load(open('gitleaks.json'))
+          for f in findings:
+              print(f"::error file={f['File']},line={f['StartLine']},title=gitleaks {f['RuleID']}::"
+                    f"commit {f['Commit'][:7]} ({f['Date'][:10]}) fingerprint {f['Fingerprint']}")
+          print(f'gitleaks: {len(findings)} phat hien')
+          sys.exit(1 if findings else 0)
+          PY
 
   docker:
     name: 5. Docker image
