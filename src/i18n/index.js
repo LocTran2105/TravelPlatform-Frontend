@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
-import { DEFAULT_LANG, getLang, getLocale, setLang, subscribeLang } from './store';
+import { DEFAULT_LANG, getLang, getLocale, setLang, setLanguageLoader, subscribeLang } from './store';
 
 export { LANGUAGES, getLang, getLocale, setLang, subscribeLang } from './store';
 
@@ -8,8 +8,12 @@ export { LANGUAGES, getLang, getLocale, setLang, subscribeLang } from './store';
  *   export default { vi: { title: 'Xin chào {name}' }, en: { title: 'Hello {name}' } }
  * -> t('tênfile.title', { name: 'An' }). Khóa lồng nhau được nối bằng dấu chấm.
  * Thiếu bản tiếng Anh thì dùng bản tiếng Việt; thiếu cả hai thì trả lại chính khóa (dễ thấy để bổ sung).
+ *
+ * Lúc build, plugin trong vite.config.js tách mỗi file theo `?lang=`: bản tiếng Việt (mặc định, cũng là bản dự phòng)
+ * nằm trong gói chính; bản tiếng Anh là một file riêng, chỉ tải khi người dùng chọn English.
  */
-const modules = import.meta.glob('./messages/*.js', { eager: true });
+const viModules = import.meta.glob('./messages/*.js', { eager: true, query: { lang: 'vi' }, import: 'default' });
+const LOADERS = { en: () => import('./lang/en.js').then((mod) => mod.default) };
 
 const flatten = (prefix, value, out) => {
   if (value && typeof value === 'object' && !Array.isArray(value)) {
@@ -21,11 +25,28 @@ const flatten = (prefix, value, out) => {
 };
 
 const dictionaries = { vi: {}, en: {} };
-Object.entries(modules).forEach(([path, mod]) => {
-  const namespace = path.match(/\/([^/]+)\.js$/)[1];
-  const messages = mod.default || {};
-  Object.keys(dictionaries).forEach((lang) => flatten(namespace, messages[lang] || {}, dictionaries[lang]));
+const fill = (lang, modules) => Object.entries(modules).forEach(([path, messages]) => {
+  const namespace = path.match(/\/([^/?]+)\.js(?:\?|$)/)[1];
+  flatten(namespace, (messages || {})[lang] || {}, dictionaries[lang]);
 });
+fill('vi', viModules);
+
+const loading = {};
+/** Tải từ điển một ngôn ngữ (một lần). Lỗi mạng thì vẫn resolve: giao diện dùng bản tiếng Việt dự phòng. */
+export function loadLanguage(lang) {
+  if (!LOADERS[lang]) return Promise.resolve();
+  loading[lang] ??= LOADERS[lang]()
+    .then((modules) => fill(lang, modules))
+    .catch((error) => {
+      delete loading[lang]; // lần chọn sau thử tải lại
+      if (import.meta.env.DEV) console.warn(`[i18n] không tải được từ điển ${lang}`, error);
+    });
+  return loading[lang];
+}
+setLanguageLoader(loadLanguage);
+
+/** main.jsx chờ promise này trước khi vẽ trang: người chọn English không thấy chữ Việt chớp qua. */
+export const languageReady = loadLanguage(getLang());
 
 const interpolate = (text, params) => (params
   // != null: giá trị 0 vẫn được điền ("0 địa điểm"), chỉ bỏ qua khi thiếu tham số

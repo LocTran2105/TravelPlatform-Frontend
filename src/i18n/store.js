@@ -38,13 +38,27 @@ export const subscribeLang = (fn) => {
   return () => listeners.delete(fn);
 };
 
+// Từ điển tải theo ngôn ngữ (i18n/index.js đăng ký). Chỉ đổi giao diện khi từ điển đã sẵn sàng.
+let loadLanguage = () => Promise.resolve();
+let wanted = current;
+export const setLanguageLoader = (loader) => { loadLanguage = loader; };
+
+const switchWhenLoaded = (lang) => {
+  wanted = lang;
+  loadLanguage(lang).finally(() => {
+    // Bấm đổi liên tiếp: chỉ áp dụng lựa chọn cuối cùng
+    if (wanted !== lang || lang === current) return;
+    current = lang;
+    applyToDocument();
+    listeners.forEach((fn) => fn());
+  });
+};
+
 export const setLang = (next) => {
   const lang = normalize(next);
-  if (!lang || lang === current) return;
-  current = lang;
+  if (!lang || lang === wanted) return;
   try { localStorage.setItem(STORAGE_KEY, lang); } catch { /* chế độ riêng tư: chỉ giữ trong phiên */ }
-  applyToDocument();
-  listeners.forEach((fn) => fn());
+  switchWhenLoaded(lang);
 };
 
 // Đổi ngôn ngữ ở tab khác thì tab này cũng đổi theo
@@ -52,10 +66,6 @@ if (typeof window !== 'undefined') {
   window.addEventListener('storage', (event) => {
     if (event.key !== STORAGE_KEY) return;
     const lang = normalize(event.newValue);
-    if (lang && lang !== current) {
-      current = lang;
-      applyToDocument();
-      listeners.forEach((fn) => fn());
-    }
+    if (lang && lang !== wanted) switchWhenLoaded(lang);
   });
 }
