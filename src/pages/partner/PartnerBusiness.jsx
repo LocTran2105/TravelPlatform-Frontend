@@ -40,6 +40,23 @@ const unwrapList = (data) => {
 
 const displayStatus = businessStatus;
 const isPendingReview = (status) => String(status || '').toUpperCase() === 'PENDING_REVIEW';
+const isApproved = (status) => String(status || '').toUpperCase() === 'APPROVED';
+// Sau khi đổi ảnh/giờ/ghi chú: địa điểm đã duyệt giữ nguyên trạng thái, còn lại ở bản nháp chờ gửi duyệt.
+const statusAfterMinorChange = (status) => (isApproved(status) ? status : 'DRAFT');
+
+// Các trường Admin đã kiểm tra khi duyệt vị trí (khớp PartnerBusinessService.identityChanged ở backend).
+const IDENTITY_TEXT_FIELDS = ['name', 'address', 'ward', 'district', 'city', 'province'];
+function identityChanged(original, form) {
+  if (!original) return false;
+  const text = (value) => String(value ?? '').trim();
+  const upper = (value) => text(value).toUpperCase();
+  const coord = (value) => (text(value) === '' ? '' : Number(value).toFixed(7));
+  return IDENTITY_TEXT_FIELDS.some((key) => text(original[key]) !== text(form[key]))
+    || upper(original.businessType) !== upper(form.businessType)
+    || (upper(original.countryCode) || 'VN') !== (upper(form.countryCode) || 'VN')
+    || coord(original.latitude) !== coord(form.latitude)
+    || coord(original.longitude) !== coord(form.longitude);
+}
 
 function toPayload(form) {
   const payload = { ...form };
@@ -241,13 +258,13 @@ export default function PartnerBusiness() {
     loadBusinessDetails(item.id);
   }
 
-  // Sửa một địa điểm đang hiển thị công khai sẽ đưa nó về bản nháp (ẩn khỏi du khách) cho tới khi Admin duyệt lại.
-  // Hỏi một lần cho mỗi lần mở hộp thoại chỉnh sửa.
+  // Địa điểm đã duyệt chỉ về bản nháp (ẩn khỏi du khách) khi đổi tên, loại hình, địa chỉ hoặc tọa độ.
+  // Ảnh, giờ mở cửa, ghi chú, mô tả, liên hệ cập nhật ngay nên không hỏi. Hỏi một lần cho mỗi lần mở hộp thoại.
   const [offlineAcknowledged, setOfflineAcknowledged] = useState(false);
   const confirmTakeOffline = async () => {
     const current = businesses.find((b) => b.id === editingId);
-    const isLive = current && (current.publicationStatus === 'PUBLISHED' || current.verificationStatus === 'APPROVED');
-    if (!isLive || offlineAcknowledged) return true;
+    if (!current || !isApproved(current.verificationStatus) || offlineAcknowledged) return true;
+    if (!identityChanged(current, form)) return true;
     const ok = await confirmDialog({
       title: t('partner.biz.offlineTitle'),
       message: t('partner.biz.offlineText'),
@@ -276,9 +293,9 @@ export default function PartnerBusiness() {
     try {
       const payload = toPayload(form);
       if (editingId) {
-        await partnerApi.updateBusiness(editingId, payload);
+        const updated = await partnerApi.updateBusiness(editingId, payload);
         setModalOpen(false);
-        setNotice(t('partner.biz.savedDraft'));
+        setNotice(t(isApproved(updated?.verificationStatus) ? 'partner.biz.savedLive' : 'partner.biz.savedDraft'));
         await loadBusinesses();
       } else {
         const createdBusiness = await partnerApi.createBusiness(payload);
@@ -362,7 +379,6 @@ export default function PartnerBusiness() {
       setDetailsError(t('partner.biz.tooLarge'));
       return;
     }
-    if (!(await confirmTakeOffline())) return;
 
     setChildSaving(true);
     setDetailsError('');
@@ -398,9 +414,9 @@ export default function PartnerBusiness() {
       setMediaForm(EMPTY_MEDIA_FORM);
       setSelectedMediaFile(null);
       await loadBusinessDetails(editingId);
-      setChildNotice(t('partner.biz.uploaded'));
+      setChildNotice(t(isApproved(editingStatus) ? 'partner.biz.uploadedLive' : 'partner.biz.uploaded'));
       await loadBusinesses();
-      setEditingStatus('DRAFT');
+      setEditingStatus(statusAfterMinorChange);
     } catch (err) {
       const message = err?.response
         ? getApiError(err, t('partner.biz.uploadFailed'))
@@ -431,16 +447,15 @@ export default function PartnerBusiness() {
     if (!(await confirmDialog({
       title: t('partner.biz.deleteImageTitle'), message: t('partner.biz.deleteImageText'), tone: 'danger', icon: 'trash', confirmText: t('partner.biz.deleteImageConfirm'),
     }))) return;
-    if (!(await confirmTakeOffline())) return;
     setChildSaving(true);
     setDetailsError('');
     setChildNotice('');
     try {
       await axiosClient.delete(`${BUSINESS_BASE}/${editingId}/media/${mediaItem.id}`);
       await loadBusinessDetails(editingId);
-      setChildNotice(t('partner.biz.imageDeleted'));
+      setChildNotice(t(isApproved(editingStatus) ? 'partner.biz.imageDeletedLive' : 'partner.biz.imageDeleted'));
       await loadBusinesses();
-      setEditingStatus('DRAFT');
+      setEditingStatus(statusAfterMinorChange);
     } catch (err) {
       setDetailsError(getApiError(err, t('partner.biz.deleteImageFailed')));
     } finally {
@@ -451,7 +466,6 @@ export default function PartnerBusiness() {
   const saveHours = async (event) => {
     event.preventDefault();
     if (!editingId) return;
-    if (!(await confirmTakeOffline())) return;
     setChildSaving(true);
     setDetailsError('');
     setChildNotice('');
@@ -464,9 +478,9 @@ export default function PartnerBusiness() {
       }));
       await axiosClient.put(`${BUSINESS_BASE}/${editingId}/hours`, payload);
       await loadBusinessDetails(editingId);
-      setChildNotice(t('partner.biz.hoursSaved'));
+      setChildNotice(t(isApproved(editingStatus) ? 'partner.biz.hoursSavedLive' : 'partner.biz.hoursSaved'));
       await loadBusinesses();
-      setEditingStatus('DRAFT');
+      setEditingStatus(statusAfterMinorChange);
     } catch (err) {
       setDetailsError(getApiError(err, t('partner.biz.hoursFailed')));
     } finally {
@@ -477,7 +491,6 @@ export default function PartnerBusiness() {
   const saveNote = async (event) => {
     event.preventDefault();
     if (!editingId) return;
-    if (!(await confirmTakeOffline())) return;
     setChildSaving(true);
     setDetailsError('');
     setChildNotice('');
@@ -496,9 +509,9 @@ export default function PartnerBusiness() {
       setNoteForm(EMPTY_NOTE_FORM);
       setEditingNoteId(null);
       await loadBusinessDetails(editingId);
-      setChildNotice(t('partner.biz.noteSaved'));
+      setChildNotice(t(isApproved(editingStatus) ? 'partner.biz.noteSavedLive' : 'partner.biz.noteSaved'));
       await loadBusinesses();
-      setEditingStatus('DRAFT');
+      setEditingStatus(statusAfterMinorChange);
     } catch (err) {
       setDetailsError(getApiError(err, t('partner.biz.noteFailed')));
     } finally {
@@ -519,16 +532,15 @@ export default function PartnerBusiness() {
     if (!(await confirmDialog({
       title: t('partner.biz.hideNoteTitle'), message: t('partner.biz.hideNoteText', { title: note.title }), tone: 'warning', icon: 'hide', confirmText: t('partner.biz.hideNoteConfirm'),
     }))) return;
-    if (!(await confirmTakeOffline())) return;
     setChildSaving(true);
     setDetailsError('');
     setChildNotice('');
     try {
       await axiosClient.delete(`${BUSINESS_BASE}/${editingId}/notes/${note.id}`);
       await loadBusinessDetails(editingId);
-      setChildNotice(t('partner.biz.noteHidden'));
+      setChildNotice(t(isApproved(editingStatus) ? 'partner.biz.noteHiddenLive' : 'partner.biz.noteHidden'));
       await loadBusinesses();
-      setEditingStatus('DRAFT');
+      setEditingStatus(statusAfterMinorChange);
     } catch (err) {
       setDetailsError(getApiError(err, t('partner.biz.hideNoteFailed')));
     } finally {

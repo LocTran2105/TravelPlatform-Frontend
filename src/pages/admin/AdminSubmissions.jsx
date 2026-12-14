@@ -236,7 +236,14 @@ export default function AdminSubmissions() {
     setSelectedOsmPlaceId('');
     try {
       const result = await adminApi.getOsmCandidates(submissionId, { radiusMeters: 2000 });
-      setOsmCandidates(listOf(result));
+      const list = listOf(result);
+      setOsmCandidates(list);
+      // Duyệt lại địa điểm đã có liên kết: chọn sẵn địa điểm cũ để Admin chỉ cần xác nhận.
+      const current = list.find((item) => item.currentLink);
+      if (current) {
+        setSelectedOsmPlaceId(String(current.id));
+        setPlaceMode('OSM');
+      }
     } catch (err) {
       setOsmError(getApiError(err, t('admin.subs.osmFailed')));
     } finally {
@@ -582,8 +589,11 @@ export default function AdminSubmissions() {
                                   <strong style={{ display: 'block', color: 'var(--p-ink)', fontSize: 13 }}>{candidate.name}</strong>
                                   <span style={{ display: 'block', color: 'var(--p-muted)', fontSize: 11, marginTop: 3 }}>{candidate.address || t('admin.common.noAddress')}</span>
                                   <span style={{ display: 'block', color: 'var(--p-osm)', fontSize: 11, marginTop: 5 }}>
-                                    {candidate.provider === 'OVERTURE' ? 'Overture' : `OSM ${candidate.providerPlaceId}`} · {candidate.distanceMeters == null ? t('admin.subs.unknownDistance') : `${Math.round(candidate.distanceMeters)} m`}
+                                    {candidate.provider === 'OVERTURE' ? 'Overture'
+                                      : candidate.provider === 'PARTNER' ? t('admin.subs.partnerPlace')
+                                        : `OSM ${candidate.providerPlaceId}`} · {candidate.distanceMeters == null ? t('admin.subs.unknownDistance') : `${Math.round(candidate.distanceMeters)} m`}
                                   </span>
+                                  {candidate.currentLink && <span style={{ display: 'block', marginTop: 5, color: 'var(--p-ink)', fontWeight: 700, fontSize: 11 }}>{t('admin.subs.currentLink')}</span>}
                                   {active && <span style={{ display: 'block', marginTop: 5, color: 'var(--p-osm)', fontWeight: 800, fontSize: 11 }}>{t('admin.subs.selected')}</span>}
                                 </button>
                               );
