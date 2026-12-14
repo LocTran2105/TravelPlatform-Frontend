@@ -37,7 +37,7 @@ const UserMenu = ({ user, onLogout }) => {
     }
     localStorage.removeItem('token');
     localStorage.removeItem('user');
-    navigate('/');
+    navigate('/login', { replace: true });
   };
 
   const initial = user?.fullName?.trim().charAt(0).toUpperCase() || 'U';
