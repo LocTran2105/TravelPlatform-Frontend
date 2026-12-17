@@ -18,7 +18,7 @@ export default {
       stepsTitle: 'Quy trình đăng ký',
       readyTitle: 'Sẵn sàng gửi hồ sơ?',
       readyText: 'Mỗi tài khoản gửi được một hồ sơ tại một thời điểm. Nếu hồ sơ cần bổ sung, phản hồi của Admin sẽ hiện ở mục Lịch sử đăng ký.',
-      footer: '© 2026 TravelPlatform. Khám phá thế giới theo cách của bạn.',
+      footer: '© 2026 TripMates. Khám phá thế giới theo cách của bạn.',
       req: {
         tax: 'Mã số thuế hợp lệ',
         tax_text: 'Doanh nghiệp, chi nhánh hoặc hộ kinh doanh đã đăng ký, có mã số thuế còn hoạt động.',
@@ -371,7 +371,7 @@ export default {
       stepsTitle: 'How to apply',
       readyTitle: 'Ready to apply?',
       readyText: 'Each account can have one application at a time. If it needs more information, the admin’s feedback appears under Application history.',
-      footer: '© 2026 TravelPlatform. Explore the world your way.',
+      footer: '© 2026 TripMates. Explore the world your way.',
       req: {
         tax: 'A valid tax code',
         tax_text: 'A registered company, branch or household business with an active tax code.',

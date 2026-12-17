@@ -217,7 +217,7 @@ export default function PortalLayout({ type }) {
         <aside className={`portal-sidebar ${mobileOpen ? 'is-open' : ''} ${collapsed ? 'is-collapsed' : ''}`} aria-label={t('portal.mainMenu')}>
           <div className="portal-brand">
             <div className="portal-brand-mark"><Compass size={20} aria-hidden="true" /></div>
-            <div className="portal-brand-text"><strong>Travel Platform</strong><span>{t(config.name)}</span></div>
+            <div className="portal-brand-text"><strong>TripMates</strong><span>{t(config.name)}</span></div>
             <button type="button" className="portal-icon-button portal-mobile-close" onClick={closeMobile} aria-label={t('portal.closeMenu')}>
               <X size={18} />
             </button>

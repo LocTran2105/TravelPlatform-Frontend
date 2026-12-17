@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useI18n } from '../../i18n';
 
-const SITE = 'TravelPlatform';
+const SITE = 'TripMates';
 
 // Tiêu đề tab theo đường dẫn (khớp tiền tố dài nhất trước). Trang nào cần tiêu đề riêng
 // (vd. tên chuyến đi) có thể tự đặt document.title sau khi tải dữ liệu.

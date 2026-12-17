@@ -12,7 +12,7 @@ export default {
     },
     login: {
       title: 'Đăng nhập',
-      subtitle: 'Chào mừng bạn trở lại! Sẵn sàng cho những chuyến đi mới cùng TravelPlatform.',
+      subtitle: 'Chào mừng bạn trở lại! Sẵn sàng cho những chuyến đi mới cùng TripMates.',
       failedTitle: 'Đăng nhập chưa thành công',
       closeNotice: 'Đóng thông báo',
       missingFields: 'Vui lòng nhập đầy đủ địa chỉ email và mật khẩu.',
@@ -116,7 +116,7 @@ export default {
     },
     login: {
       title: 'Log in',
-      subtitle: 'Welcome back! Ready for your next adventure with TravelPlatform.',
+      subtitle: 'Welcome back! Ready for your next adventure with TripMates.',
       failedTitle: 'Could not log you in',
       closeNotice: 'Dismiss message',
       missingFields: 'Please enter both your email address and password.',

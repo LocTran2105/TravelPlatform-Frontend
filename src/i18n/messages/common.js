@@ -20,7 +20,7 @@ export default {
       main: 'Điều hướng chính',
       openMenu: 'Mở menu',
       closeMenu: 'Đóng menu',
-      logoHome: 'TravelPlatform, về trang chủ',
+      logoHome: 'TripMates, về trang chủ',
       backHome: 'Về trang chủ',
     },
     action: {
@@ -141,7 +141,7 @@ export default {
       main: 'Main navigation',
       openMenu: 'Open menu',
       closeMenu: 'Close menu',
-      logoHome: 'TravelPlatform, go to home page',
+      logoHome: 'TripMates, go to home page',
       backHome: 'Back to home',
     },
     action: {

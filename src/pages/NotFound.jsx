@@ -21,7 +21,7 @@ export default function NotFound() {
   const portalKey = user ? HOME_LABELS[normalizeRole(user.role)] : null;
   const portalLabel = portalKey ? t(portalKey) : null;
 
-  useEffect(() => { document.title = `${t('common.notFound.docTitle')} · TravelPlatform`; }, [pathname, t]);
+  useEffect(() => { document.title = `${t('common.notFound.docTitle')} · TripMates`; }, [pathname, t]);
 
   return (
     <div className="tp-site min-h-screen">
