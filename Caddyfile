@@ -1,6 +1,15 @@
 # DOMAIN: ten mien that -> Caddy tu xin chung chi HTTPS (Let's Encrypt).
 #         ":80" -> chi HTTP (thu tren may / chua co ten mien).
 # API_UPSTREAM: dia chi backend trong mang Docker.
+# REDIRECT_DOMAINS: cac ten mien phu, cach nhau dau phay (vd "www.tripmates.id.vn, 52-64-13-69.sslip.io").
+#         Moi ten mien phu duoc cap HTTPS rieng va chuyen vinh vien (301) ve https://DOMAIN, giu nguyen duong dan.
+#         DNS cua ten mien phu phai tro ve may chu, neu khong Caddy khong xin duoc chung chi.
+#         Khong dat -> khoi chuyen huong chi nghe ten noi bo "redirect.localhost" qua HTTP, khong anh huong gi.
+
+{$REDIRECT_DOMAINS:http://redirect.localhost} {
+	redir https://{$DOMAIN}{uri} permanent
+}
+
 {$DOMAIN::80} {
 	encode zstd gzip
 
