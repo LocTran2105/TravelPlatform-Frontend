@@ -64,7 +64,7 @@ export default function SiteHeader({ user: userProp, onLogout, search = true }) 
       <div className="tp-header-inner mx-auto flex max-w-7xl items-center gap-4 px-4 py-3 sm:px-6 lg:px-8">
         <Link to="/" className="tp-logo flex flex-shrink-0 items-center gap-2.5" aria-label={t('common.nav.logoHome')}>
           <span className="tp-logo-mark"><Compass className="h-5 w-5" aria-hidden="true" /></span>
-          <span className="tp-logo-word">TravelPlatform</span>
+          <span className="tp-logo-word">TripMates</span>
         </Link>
 
         <nav className="ml-2 hidden items-center gap-1 lg:flex" aria-label={t('common.nav.main')} onMouseLeave={() => setHovered(null)}>

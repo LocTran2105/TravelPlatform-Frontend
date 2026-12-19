@@ -86,7 +86,7 @@ const Landing = () => {
                 <Compass className="h-5 w-5" />
               </div>
               <span className="text-lg font-semibold tracking-tight text-white">
-                TravelPlatform
+                TripMates
               </span>
             </div>
 
@@ -215,7 +215,7 @@ const Landing = () => {
       </div>
 
       <footer className="border-t border-[#E4E7E3] px-6 py-8 text-center text-xs text-[#8A968F] sm:px-10">
-        © 2026 TravelPlatform
+        © 2026 TripMates
       </footer>
 
       {/* Font phụ trợ cho tiêu đề — bỏ khối này nếu không muốn tải font ngoài */}

@@ -54,7 +54,7 @@ export default {
       afterText: 'Đăng hành trình, đánh giá địa điểm và theo dõi những người đi cùng sở thích.',
     },
     footer: {
-      tagline: '© 2026 TravelPlatform. Khám phá theo cách của bạn.',
+      tagline: '© 2026 TripMates. Khám phá theo cách của bạn.',
       business: 'Bạn kinh doanh quán ăn, lưu trú hay điểm tham quan?',
       partner: 'Trở thành đối tác',
     },
@@ -158,7 +158,7 @@ export default {
       afterText: 'Post your journey, review places and follow people with similar tastes.',
     },
     footer: {
-      tagline: '© 2026 TravelPlatform. Explore your way.',
+      tagline: '© 2026 TripMates. Explore your way.',
       business: 'Run a restaurant, accommodation or attraction?',
       partner: 'Become a partner',
     },

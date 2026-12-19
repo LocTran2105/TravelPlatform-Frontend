@@ -155,7 +155,7 @@ const VerifyEmail = () => {
         <div className="tp-logo-mark">
           <Compass className="h-5 w-5" />
         </div>
-        <span className="text-lg font-bold text-white">TravelPlatform</span>
+        <span className="text-lg font-bold text-white">TripMates</span>
       </Link>
 
       <div className="relative z-10 flex min-h-[calc(100vh-84px)] items-center justify-center px-4 pb-10">

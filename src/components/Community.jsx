@@ -478,7 +478,7 @@ const sharePost = async (post) => {
   const url = `${window.location.origin}/posts/${post.id}`;
   const text = post.caption ? `${post.authorName}: ${post.caption.slice(0, 120)}` : t('community.shareText', { name: post.authorName });
   try {
-    if (navigator.share) { await navigator.share({ title: 'TravelPlatform', text, url }); return; }
+    if (navigator.share) { await navigator.share({ title: 'TripMates', text, url }); return; }
     await navigator.clipboard.writeText(`${text}\n${url}`);
     toast.success(t('community.linkCopied'));
   } catch (error) {
