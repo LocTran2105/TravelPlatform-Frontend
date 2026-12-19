@@ -6,7 +6,7 @@ import 'leaflet/dist/leaflet.css';
 import { 
   ArrowLeft, Calendar, MapPin, Plus, 
   X, Users, Receipt,
-  Share2, Megaphone,
+  UserPlus, Megaphone,
   LayoutDashboard, CalendarDays, Wallet, Camera,
   Star,
   Trash2, Pencil, Wand2, Undo2, RotateCcw, Menu, Map as MapIcon, ListTree
@@ -1846,7 +1846,7 @@ const TripDetail = () => {
                       onClick={() => setShareModalView('share')}
                       className="tp-btn-primary px-4 py-2 text-sm"
                     >
-                      <Share2 className="w-4 h-4" /> {t('trip.share')}
+                      <UserPlus className="w-4 h-4" /> {t('trip.share')}
                     </button>
                   )}
                   {/* Đăng lịch trình lên Cộng đồng: bài lưu bản chụp lịch trình + chi phí, ai xem được bài thì sao chép được */}
