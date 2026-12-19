@@ -195,13 +195,6 @@ const Login = () => {
     }
   };
 
-  // Điền nhanh tài khoản thử nghiệm (tiện lợi khi test/chấm điểm)
-  const handleQuickFillDemo = () => {
-    setEmail('demo.traveler@example.com');
-    setPassword('travel123456');
-    setErrorMessage('');
-  };
-
   // Xử lý gửi yêu cầu quên mật khẩu
   const handleForgotSubmit = async (e) => {
     e.preventDefault();
@@ -348,7 +341,6 @@ const Login = () => {
                     setEmail(e.target.value);
                     if (errorMessage) setErrorMessage('');
                   }}
-                  placeholder="traveler@example.com"
                   autoComplete="email"
                   className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-4 text-sm text-slate-800 placeholder-slate-400 transition-all focus:border-[#FF5645] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#FF5645]/25"
                 />
@@ -383,7 +375,6 @@ const Login = () => {
                     setPassword(e.target.value);
                     if (errorMessage) setErrorMessage('');
                   }}
-                  placeholder="••••••••"
                   autoComplete="current-password"
                   className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-11 text-sm text-slate-800 placeholder-slate-400 transition-all focus:border-[#FF5645] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#FF5645]/25"
                 />
@@ -398,7 +389,7 @@ const Login = () => {
               </div>
             </div>
 
-            <div className="flex items-center justify-between pt-1">
+            <div className="flex items-center pt-1">
               <label className="flex cursor-pointer select-none items-center gap-2">
                 <input
                   type="checkbox"
@@ -408,15 +399,6 @@ const Login = () => {
                 />
                 <span className="text-xs font-medium text-slate-600">{t('auth.login.remember')}</span>
               </label>
-
-              <button
-                type="button"
-                onClick={handleQuickFillDemo}
-                className="flex items-center gap-1 text-xs font-medium text-slate-500 transition-colors hover:text-[#E04B3B]"
-                title={t('auth.login.demoHint')}
-              >
-                <span>{t('auth.login.demo')}</span>
-              </button>
             </div>
 
             <button
