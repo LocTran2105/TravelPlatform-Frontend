@@ -29,6 +29,26 @@ const ROLE_TABS = withLabels([
   { value: 'VIEWER' },
 ], 'tripTools.share.role', 'value');
 
+// Bộ chọn quyền (Có thể chỉnh sửa / Chỉ xem); hộp thoại có hai bộ: cho lời mời và cho link
+const RoleTabs = ({ value, onChange, label }) => (
+  <div className="grid grid-cols-2 rounded-xl bg-slate-100 p-1" role="tablist" aria-label={label}>
+    {ROLE_TABS.map((tab) => (
+      <button
+        key={tab.value}
+        type="button"
+        role="tab"
+        aria-selected={value === tab.value}
+        onClick={() => onChange(tab.value)}
+        className={`rounded-lg py-2 text-sm font-semibold transition-all ${
+          value === tab.value ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'
+        }`}
+      >
+        {tab.label}
+      </button>
+    ))}
+  </div>
+);
+
 const ROLE_LABEL = lazyLabels('tripTools.share.role', ['OWNER', 'EDITOR', 'VIEWER']);
 
 const authHeaders = () => ({ Authorization: `Bearer ${localStorage.getItem('token')}` });
@@ -91,7 +111,9 @@ const Avatar = ({ src, name, size = 'h-9 w-9' }) =>
  */
 const ShareTripModal = ({ trip, onClose, onChanged, initialView = 'share' }) => {
   const [view, setView] = useState(initialView); // share | manage
-  const [role, setRole] = useState('EDITOR');
+  // Hai quyền tách riêng: mời qua email thường để cùng sửa, còn link dễ bị chuyển tiếp nên mặc định chỉ xem
+  const [inviteRole, setInviteRole] = useState('EDITOR');
+  const [linkRole, setLinkRole] = useState('VIEWER');
 
   // ----- link chia sẻ -----
   const [links, setLinks] = useState(null);
@@ -166,8 +188,14 @@ const ShareTripModal = ({ trip, onClose, onChanged, initialView = 'share' }) => 
     setLinkReload((n) => n + 1);
   };
 
-  const currentToken = links ? (role === 'EDITOR' ? links.editorToken : links.viewerToken) : null;
+  const currentToken = links ? (linkRole === 'EDITOR' ? links.editorToken : links.viewerToken) : null;
   const shareUrl = currentToken ? `${window.location.origin}/share/${currentToken}` : '';
+
+  const changeLinkRole = (value) => {
+    setLinkRole(value);
+    setConfirmReset(false);
+    setCopied(false);
+  };
 
   const handleCopy = async () => {
     if (!shareUrl) return;
@@ -184,7 +212,7 @@ const ShareTripModal = ({ trip, onClose, onChanged, initialView = 'share' }) => 
     setResetting(true);
     setNotice(null);
     try {
-      const res = await axios.post(`${API}/api/trips/${tripId}/share-links/${role}/reset`, {}, { headers: authHeaders() });
+      const res = await axios.post(`${API}/api/trips/${tripId}/share-links/${linkRole}/reset`, {}, { headers: authHeaders() });
       setLinks(res.data);
       setConfirmReset(false);
       setNotice({ type: 'ok', text: t('tripTools.share.newLinkDone') });
@@ -338,7 +366,7 @@ const ShareTripModal = ({ trip, onClose, onChanged, initialView = 'share' }) => 
         {
           emails: list.filter((c) => c.type === 'email').map((c) => c.email),
           userIds: list.filter((c) => c.type === 'user').map((c) => c.userId),
-          role,
+          role: inviteRole,
         },
         { headers: authHeaders() }
       );
@@ -458,7 +486,7 @@ const ShareTripModal = ({ trip, onClose, onChanged, initialView = 'share' }) => 
 
   // ---------- Giao diện ----------
   const roleHint =
-    role === 'EDITOR'
+    linkRole === 'EDITOR'
       ? t('tripTools.share.hintEditor')
       : t('tripTools.share.hintViewer');
 
@@ -493,97 +521,13 @@ const ShareTripModal = ({ trip, onClose, onChanged, initialView = 'share' }) => 
             </h2>
             <p className="mt-1 line-clamp-1 px-8 text-center text-xs text-slate-400">{trip.title}</p>
 
-            {/* ----- Quyền ----- */}
-            <div className="mt-5 grid grid-cols-2 rounded-xl bg-slate-100 p-1" role="tablist" aria-label={t('tripTools.share.roleTabs')}>
-              {ROLE_TABS.map((tab) => (
-                <button
-                  key={tab.value}
-                  type="button"
-                  role="tab"
-                  aria-selected={role === tab.value}
-                  onClick={() => {
-                    setRole(tab.value);
-                    setConfirmReset(false);
-                    setCopied(false);
-                  }}
-                  className={`rounded-lg py-2 text-sm font-semibold transition-all ${
-                    role === tab.value ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
+            {/* ----- Mời qua email / tên người dùng: đặt trên cùng vì đây là việc người dùng tìm trước ----- */}
+            <div className="mb-2 mt-5 flex items-center gap-2 text-sm font-bold text-slate-700">
+              <Mail className="h-4 w-4 text-[#FF5645]" /> {t('tripTools.share.inviteHeading')}
             </div>
+            <RoleTabs value={inviteRole} onChange={setInviteRole} label={t('tripTools.share.inviteRoleTabs')} />
 
-            {/* ----- Link ----- */}
-            <div className="mt-3 flex items-center gap-2 rounded-xl border border-slate-200 p-1.5 pl-3">
-              <Link2 className="h-4 w-4 shrink-0 text-slate-400" />
-              {linkError ? (
-                <button
-                  type="button"
-                  onClick={retryLinks}
-                  className="min-w-0 flex-1 truncate text-left text-sm text-red-600 hover:underline"
-                >
-                  {linkError} {t('tripTools.share.clickRetry')}
-                </button>
-              ) : !links ? (
-                <span className="flex flex-1 items-center gap-2 text-sm text-slate-400" role="status">
-                  <Loader2 className="h-4 w-4 animate-spin" /> {t('tripTools.share.creatingLink')}
-                </span>
-              ) : (
-                <input
-                  readOnly
-                  value={shareUrl}
-                  aria-label={t('tripTools.share.link')}
-                  onFocus={(e) => e.target.select()}
-                  className="min-w-0 flex-1 bg-transparent text-sm text-slate-700 outline-none"
-                />
-              )}
-              <button
-                type="button"
-                onClick={handleCopy}
-                disabled={!shareUrl}
-                className="tp-btn-primary flex shrink-0 items-center gap-1.5 rounded-lg px-4 py-2 text-sm disabled:opacity-50"
-              >
-                {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-                {copied ? t('tripTools.share.copied') : t('tripTools.share.copyLink')}
-              </button>
-            </div>
-            <p className="mt-2 text-xs leading-relaxed text-slate-500">{roleHint}</p>
-
-            {links &&
-              (confirmReset ? (
-                <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
-                  <span className="flex-1">{t('tripTools.share.oldLinkNote')}</span>
-                  <button
-                    type="button"
-                    onClick={handleReset}
-                    disabled={resetting}
-                    className="rounded-md bg-amber-600 px-2.5 py-1 font-bold text-white hover:bg-amber-700 disabled:opacity-60"
-                  >
-                    {resetting ? t('tripTools.share.creating') : t('tripTools.share.newLink')}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmReset(false)}
-                    disabled={resetting}
-                    className="font-semibold text-amber-800 hover:underline"
-                  >
-                    {t('tripTools.share.cancel')}
-                  </button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setConfirmReset(true)}
-                  className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-slate-400 hover:text-slate-600"
-                >
-                  <RefreshCw className="h-3 w-3" /> {t('tripTools.share.newLink')}
-                </button>
-              ))}
-
-            {/* ----- Mời bằng email hoặc người dùng ----- */}
-            <div className="relative mt-4">
+            <div className="relative mt-3">
               <div className="flex min-h-[3rem] flex-wrap items-center gap-1.5 rounded-xl bg-slate-100 px-3 py-2 focus-within:ring-2 focus-within:ring-[#FF5645]/40">
                 <Mail className="h-4 w-4 shrink-0 text-slate-400" />
                 {chips.map((c) => (
@@ -659,7 +603,7 @@ const ShareTripModal = ({ trip, onClose, onChanged, initialView = 'share' }) => 
                 className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 py-2.5 text-sm font-bold text-white transition-colors hover:bg-slate-800 disabled:opacity-60"
               >
                 {inviting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                {inviting ? t('tripTools.share.sending') : t('tripTools.share.sendInvites', { role: t(`tripTools.share.roleLower.${role}`) })}
+                {inviting ? t('tripTools.share.sending') : t('tripTools.share.sendInvites', { role: t(`tripTools.share.roleLower.${inviteRole}`) })}
               </button>
             )}
 
@@ -673,6 +617,82 @@ const ShareTripModal = ({ trip, onClose, onChanged, initialView = 'share' }) => 
                 {notice.text}
               </p>
             )}
+
+            {/* ----- Link chia sẻ: quyền riêng, mặc định Chỉ xem ----- */}
+            <div className="mb-2 mt-6 flex items-center gap-3 text-xs font-bold text-slate-400">
+              <span className="h-px flex-1 bg-slate-100" />
+              <span className="flex items-center gap-1.5">
+                <Link2 className="h-3.5 w-3.5" /> {t('tripTools.share.linkHeading')}
+              </span>
+              <span className="h-px flex-1 bg-slate-100" />
+            </div>
+            <RoleTabs value={linkRole} onChange={changeLinkRole} label={t('tripTools.share.linkRoleTabs')} />
+
+            <div className="mt-3 flex items-center gap-2 rounded-xl border border-slate-200 p-1.5 pl-3">
+              <Link2 className="h-4 w-4 shrink-0 text-slate-400" />
+              {linkError ? (
+                <button
+                  type="button"
+                  onClick={retryLinks}
+                  className="min-w-0 flex-1 truncate text-left text-sm text-red-600 hover:underline"
+                >
+                  {linkError} {t('tripTools.share.clickRetry')}
+                </button>
+              ) : !links ? (
+                <span className="flex flex-1 items-center gap-2 text-sm text-slate-400" role="status">
+                  <Loader2 className="h-4 w-4 animate-spin" /> {t('tripTools.share.creatingLink')}
+                </span>
+              ) : (
+                <input
+                  readOnly
+                  value={shareUrl}
+                  aria-label={t('tripTools.share.link')}
+                  onFocus={(e) => e.target.select()}
+                  className="min-w-0 flex-1 bg-transparent text-sm text-slate-700 outline-none"
+                />
+              )}
+              <button
+                type="button"
+                onClick={handleCopy}
+                disabled={!shareUrl}
+                className="tp-btn-primary flex shrink-0 items-center gap-1.5 rounded-lg px-4 py-2 text-sm disabled:opacity-50"
+              >
+                {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                {copied ? t('tripTools.share.copied') : t('tripTools.share.copyLink')}
+              </button>
+            </div>
+            <p className="mt-2 text-xs leading-relaxed text-slate-500">{roleHint}</p>
+
+            {links &&
+              (confirmReset ? (
+                <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                  <span className="flex-1">{t('tripTools.share.oldLinkNote')}</span>
+                  <button
+                    type="button"
+                    onClick={handleReset}
+                    disabled={resetting}
+                    className="rounded-md bg-amber-600 px-2.5 py-1 font-bold text-white hover:bg-amber-700 disabled:opacity-60"
+                  >
+                    {resetting ? t('tripTools.share.creating') : t('tripTools.share.newLink')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmReset(false)}
+                    disabled={resetting}
+                    className="font-semibold text-amber-800 hover:underline"
+                  >
+                    {t('tripTools.share.cancel')}
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmReset(true)}
+                  className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-slate-400 hover:text-slate-600"
+                >
+                  <RefreshCw className="h-3 w-3" /> {t('tripTools.share.newLink')}
+                </button>
+              ))}
 
             <div className="mt-5 border-t border-slate-100 pt-4">
               <button
