@@ -513,7 +513,8 @@ const TripDetail = () => {
   // Đánh giá chuyến đi: thành viên đã tham gia (không phải người chỉ xem), sau ngày kết thúc
   const todayIso = toLocalIsoDate(new Date());
   // Khoản chi ghi muộn nhất là hôm nay hoặc ngày kết thúc chuyến đi (tiền cọc trả trước vẫn ghi được)
-  const maxExpenseDate = [todayIso, String(trip?.endDate || '').slice(0, 10)].sort().pop();
+  const tripEndIso = String(trip?.endDate || '').slice(0, 10);
+  const maxExpenseDate = tripEndIso > todayIso ? tripEndIso : todayIso;
   const tripEnded = Boolean(trip?.endDate) && String(trip.endDate).slice(0, 10) <= todayIso;
   const isParticipant = myRole === 'OWNER' || myRole === 'EDITOR' || myRole === 'MEMBER';
   const reviewHint = !isParticipant ? ''

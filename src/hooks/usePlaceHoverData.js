@@ -71,7 +71,7 @@ export function usePlaceActivity(trip) {
   const [activity, setActivity] = useState({});
   const names = [...new Set((trip?.tripDays || [])
     .flatMap((day) => (day.destinations || []).map((dest) => String(dest?.placeName || '').trim()))
-    .filter(Boolean))].sort();
+    .filter(Boolean))].sort((a, b) => a.localeCompare(b));
   const namesKey = names.join('\u0001');
 
   useEffect(() => {
