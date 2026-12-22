@@ -39,7 +39,7 @@ export const subscribeLang = (fn) => {
 };
 
 // Từ điển tải theo ngôn ngữ (i18n/index.js đăng ký). Chỉ đổi giao diện khi từ điển đã sẵn sàng.
-let loadLanguage = () => Promise.resolve();
+let loadLanguage = (lang) => Promise.resolve(lang);
 let wanted = current;
 export const setLanguageLoader = (loader) => { loadLanguage = loader; };
 
