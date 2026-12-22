@@ -145,8 +145,9 @@ const ShareTripModal = ({ trip, onClose, onChanged, initialView = 'share' }) => 
   const searchSeq = useRef(0);
   const [me] = useState(readStoredUser);
 
-  // Mã hoá trước khi ghép vào đường dẫn API (tránh giá trị lạ làm đổi đường dẫn)
-  const tripId = encodeURIComponent(trip.id);
+  // Mã chuyến đi luôn là số: ép kiểu trước khi ghép vào đường dẫn API để giá trị lạ (vd "..")
+  // không thể làm đổi đường dẫn; encodeURIComponent không mã hoá dấu chấm nên chưa đủ.
+  const tripId = Number(trip.id);
 
   // ---------- Đóng bằng Esc, khóa cuộn nền (chỉ chạy một lần khi mở) ----------
   const onCloseRef = useRef(onClose);
