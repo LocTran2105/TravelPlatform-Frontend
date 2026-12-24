@@ -482,7 +482,8 @@
 .tp-day-badge::before { content: ''; width: .5rem; height: .5rem; border-radius: 50%; background: var(--day); box-shadow: 0 0 0 3px color-mix(in srgb, var(--day) 25%, transparent); }
 .tp-stop-number { background: var(--day); box-shadow: 0 4px 10px -4px var(--day); }
 .tp-stop-line { border-left: 2px dashed color-mix(in srgb, var(--day) 45%, transparent); }
-.tp-stop-row { animation: tp-rise .5s cubic-bezier(.2, .8, .2, 1) both; }
+/* Chỉ dùng backwards: giữ trạng thái cuối (both) làm mỗi dòng thành một lớp xếp chồng riêng, dòng sau sẽ che menu 3 chấm / ô chọn giờ của dòng trước */
+.tp-stop-row { animation: tp-rise .5s cubic-bezier(.2, .8, .2, 1) backwards; }
 
 /* Viên trượt đánh dấu mục đang xem ở thanh bên */
 .tp-side-pill { position: absolute; inset: 0; z-index: -1; border-radius: .75rem; background: color-mix(in srgb, #ff5645 10%, transparent); }

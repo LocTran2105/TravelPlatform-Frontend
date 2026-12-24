@@ -25,6 +25,9 @@ import { postMatchesPlace } from '../utils/place';
 import { searchPlaces } from '../utils/placeSearch';
 import ItineraryDay from './ItineraryDay';
 import PlaceInfoPanel, { MediaPicker } from './PlaceInfoPanel';
+import PostDialog from './PostDialog';
+import usePostActions from './usePostActions';
+import { getStoredUser } from '../utils/auth';
 import ReportDialog from './ReportDialog';
 import TripMap from './TripMap';
 import TripStays from './TripStays';
@@ -270,6 +273,10 @@ const TripDetail = () => {
   const placeReviews = usePlaceReviews();
   const [placePosts, setPlacePosts] = useState([]); 
   const [placePostsError, setPlacePostsError] = useState(false);
+  // Bài đang xem trong hộp thoại: lấy từ placePosts để số tim / bình luận luôn đồng bộ
+  const [openPostId, setOpenPostId] = useState(null);
+  const postActions = usePostActions(setPlacePosts);
+  const openPost = openPostId != null ? placePosts.find(p => p.id === openPostId) : null;
   const [infoTab, setInfoTab] = useState('intro');
   // Báo cáo đánh giá địa điểm vi phạm: reportTarget = đánh giá đang mở hộp thoại; reportedReviewIds = các đánh giá đã báo cáo trong phiên này
   const [reportTarget, setReportTarget] = useState(null);
@@ -956,6 +963,7 @@ const TripDetail = () => {
     const partnerCover = destCovers[String(getDestPlaceId(dest))] || null;
     setCoverImage(partnerCover || fallbackImage);
     setPlacePosts([]);
+    setOpenPostId(null);
     loadPlacePosts(dest, requestId);
     placeReviews.load(dest.placeName);
 
@@ -2103,6 +2111,7 @@ const TripDetail = () => {
           onRetryPosts={() => loadPlacePosts(activeDestination)}
           onReportReview={openReviewReport}
           reportedReviewIds={reportedReviewIds}
+          onOpenPost={(postId) => { postActions.clearNotice(); setOpenPostId(postId); }}
         />
 
         <TripMap
@@ -2290,6 +2299,19 @@ const TripDetail = () => {
           initialView={shareModalView}
           onChanged={() => setMembersReload((n) => n + 1)}
           onClose={() => { setShareModalView(null); setMembersReload((n) => n + 1); }}
+        />
+      )}
+
+      {/* Xem bài đăng của địa điểm ngay tại trang chuyến đi (không chuyển sang Cộng đồng) */}
+      {openPost && (
+        <PostDialog
+          post={openPost}
+          currentUser={getStoredUser()}
+          showVisibility={openPost.relationship === 'SELF'}
+          notice={postActions.notice}
+          onClose={() => setOpenPostId(null)}
+          onToggleLike={postActions.toggleLike}
+          onCommentCount={postActions.setCommentCount}
         />
       )}
 

@@ -47,6 +47,7 @@ export default {
       noCheckins: 'Chưa có bài check-in nào.',
       checkinHint: 'Đăng bài ở Cộng đồng và gắn địa điểm này để bài hiện ở đây.',
       checkinPhoto: 'Ảnh check-in',
+      viewPost: 'Xem bài viết của {name}',
     },
     day: {
       minutes: '{n} phút',
@@ -169,6 +170,7 @@ export default {
       noCheckins: 'No check-ins yet.',
       checkinHint: 'Post in the Community and tag this place to see it here.',
       checkinPhoto: 'Check-in photo',
+      viewPost: "View {name}'s post",
     },
     day: {
       minutes: '{n} min',
