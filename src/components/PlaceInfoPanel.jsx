@@ -278,7 +278,7 @@ const PlaceInfoPanel = ({
   placePosts, placePostsError, onRetryPosts, placeInfo, showReviewForm, setShowReviewForm, setNewReviewRating,
   newReviewRating, newReviewText, setNewReviewText, newReviewFiles, setNewReviewFiles,
   isSubmittingReview, submitReview, uploadLabel,
-  onReportReview, reportedReviewIds
+  onReportReview, reportedReviewIds, onOpenPost
 }) => {
   // Hồ sơ Partner đã xác minh của địa điểm đang mở (null khi địa điểm không có Partner).
   // Chỉ dùng kết quả khớp placeId hiện tại, nên đổi địa điểm không cần reset state đồng bộ trong effect.
@@ -567,27 +567,29 @@ const PlaceInfoPanel = ({
                       // Bài chỉ có chữ: thẻ trích dẫn chiếm cả hàng (trước đây bị ẩn dù vẫn được đếm)
                       if (!post.imageUrls || post.imageUrls.length === 0) {
                         return (
-                          <div key={post.id} className="col-span-2 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-                            <div className="flex items-center gap-2.5">
+                          <button key={post.id} type="button" onClick={() => onOpenPost(post.id)} aria-label={t('place.info.viewPost', { name: post.authorName })}
+                            className="col-span-2 block w-full cursor-pointer rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-slate-300 hover:shadow-md">
+                            <span className="flex items-center gap-2.5">
                               {post.authorAvatar
                                 ? <img src={avatarUrl(post.authorAvatar)} loading="lazy" alt="" className="h-8 w-8 rounded-full object-cover" />
                                 : <span className="flex h-8 w-8 items-center justify-center rounded-full bg-orange-50 text-sm font-bold text-[#E04B3B]">{String(post.authorName || '?').charAt(0).toUpperCase()}</span>}
-                              <div className="min-w-0">
-                                <p className="truncate text-sm font-bold text-slate-800">{post.authorName}</p>
-                                {post.createdAt && <p className="text-xs text-slate-400">{new Date(post.createdAt).toLocaleDateString('vi-VN')}</p>}
-                              </div>
-                            </div>
-                            {post.caption && <p className="mt-2.5 line-clamp-4 whitespace-pre-line text-sm leading-relaxed text-slate-700">{post.caption}</p>}
-                          </div>
+                              <span className="min-w-0">
+                                <span className="block truncate text-sm font-bold text-slate-800">{post.authorName}</span>
+                                {post.createdAt && <span className="block text-xs text-slate-400">{new Date(post.createdAt).toLocaleDateString('vi-VN')}</span>}
+                              </span>
+                            </span>
+                            {post.caption && <span className="mt-2.5 line-clamp-4 whitespace-pre-line text-sm leading-relaxed text-slate-700">{post.caption}</span>}
+                          </button>
                         );
                       }
                       return (
-                        <div key={post.id} className="relative aspect-[4/5] rounded-2xl overflow-hidden group cursor-pointer shadow-sm border border-slate-200">
+                        <button key={post.id} type="button" onClick={() => onOpenPost(post.id)} aria-label={t('place.info.viewPost', { name: post.authorName })}
+                          className="relative block w-full aspect-[4/5] rounded-2xl overflow-hidden group cursor-pointer shadow-sm border border-slate-200 text-left">
                           <img src={cloudinaryFit(post.imageUrls[0], 500)} loading="lazy" className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" alt={t('place.info.checkinPhoto')} />
-                          <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex flex-col justify-end p-3 text-white">
+                          <span className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity flex flex-col justify-end p-3 text-white">
                             <span className="text-xs font-bold truncate drop-shadow-md">@{post.authorName}</span>
-                          </div>
-                        </div>
+                          </span>
+                        </button>
                       )
                     })}
                   </div>
